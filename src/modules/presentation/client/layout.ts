@@ -128,8 +128,8 @@ export function computeLayout(stats: PublicStats): PlanLayout {
     (a, b) => rank(a) - rank(b) || a.localeCompare(b),
   );
   const n = stats.companyNodes.length;
-  const nodeR = n <= 24 ? 8 : n <= 50 ? 6.5 : n <= 80 ? 5.2 : 4.4;
-  const tenderSize = sortedT.length <= 18 ? 12 : sortedT.length <= 30 ? 9 : 7;
+  const nodeR = n <= 24 ? 11 : n <= 50 ? 8.5 : n <= 80 ? 6.5 : 5.4;
+  const tenderSize = sortedT.length <= 18 ? 17 : sortedT.length <= 30 ? 13 : 10;
 
   const GAP = lands.length > 1 ? 0.07 : 0;
   const total = Math.PI * 2 - GAP * lands.length;

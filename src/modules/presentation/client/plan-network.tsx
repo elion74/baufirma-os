@@ -59,7 +59,7 @@ const anchorFor = (a: number) => {
 
 /** Statischer Plan-Untergrund: Raster, Vermessungsringe, Fadenkreuz */
 const PlanGround = memo(function PlanGround() {
-  const ticks = Array.from({ length: 72 }, (_, i) => (i / 72) * Math.PI * 2);
+  const ticks = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2);
   return (
     <svg
       viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
@@ -112,8 +112,8 @@ const PlanGround = memo(function PlanGround() {
       <path
         d={`M${C.x - 430} ${C.y}H${C.x - 112}M${C.x + 112} ${C.y}H${C.x + 430}M${C.x} ${C.y - 430}V${C.y - 112}M${C.x} ${C.y + 112}V${C.y + 430}M${C.x - 8} ${C.y - 96}h16M${C.x - 8} ${C.y + 96}h16`}
         stroke={CHALK}
-        strokeOpacity="0.13"
-        strokeWidth="1"
+        strokeOpacity="0.2"
+        strokeWidth="1.2"
       />
       {/* Vermessungsringe */}
       {[R_TENDER, 230, R_COMPANY, 400].map((r, i) => (
@@ -124,17 +124,17 @@ const PlanGround = memo(function PlanGround() {
           r={r}
           fill="none"
           stroke={CHALK}
-          strokeOpacity={r === R_TENDER || r === R_COMPANY ? 0.16 : 0.07}
-          strokeWidth="1"
+          strokeOpacity={r === R_TENDER || r === R_COMPANY ? 0.3 : 0.12}
+          strokeWidth={r === R_TENDER || r === R_COMPANY ? 1.5 : 1}
           strokeDasharray={i % 2 ? undefined : "2 6"}
         />
       ))}
 
       {/* Gradskala */}
       {ticks.map((a, i) => {
-        const long = i % 6 === 0;
-        const p0 = polar(410, a);
-        const p1 = polar(long ? 424 : 416, a);
+        const long = i % 2 === 0;
+        const p0 = polar(406, a);
+        const p1 = polar(long ? 430 : 420, a);
         return (
           <line
             key={i}
@@ -143,31 +143,11 @@ const PlanGround = memo(function PlanGround() {
             x2={rd(p1.x)}
             y2={rd(p1.y)}
             stroke={CHALK}
-            strokeOpacity={long ? 0.3 : 0.14}
+            strokeOpacity={long ? 0.45 : 0.3}
+            strokeWidth="2"
           />
         );
       })}
-      {/* Ringbeschriftungen */}
-      <text
-        x={C.x + 8}
-        y={C.y - R_TENDER - 10}
-        fill={CHALK}
-        fillOpacity="0.36"
-        fontSize="11"
-        style={{ fontFamily: "var(--font-mono)", letterSpacing: "0.14em" }}
-      >
-        R1 · AUSSCHREIBUNGEN
-      </text>
-      <text
-        x={C.x + 8}
-        y={C.y - 400 - 8}
-        fill={CHALK}
-        fillOpacity="0.3"
-        fontSize="11"
-        style={{ fontFamily: "var(--font-mono)", letterSpacing: "0.14em" }}
-      >
-        R2 · UNTERNEHMEN
-      </text>
     </svg>
   );
 });
@@ -250,8 +230,8 @@ export function PlanNetwork({
   );
   const spot = !!spotlightId;
   const nC = layout?.companies.length ?? 0;
-  const strongOp = nC > 60 ? 0.3 : nC > 30 ? 0.4 : 0.55;
-  const weakOp = nC > 60 ? 0.08 : nC > 30 ? 0.11 : 0.16;
+  const strongOp = nC > 60 ? 0.42 : nC > 30 ? 0.6 : 0.8;
+  const weakOp = nC > 60 ? 0.14 : nC > 30 ? 0.22 : 0.32;
   const nodeR = layout?.nodeR ?? 8;
   const ts = layout?.tenderSize ?? 12;
   const callouts = layout
@@ -283,9 +263,9 @@ export function PlanNetwork({
                 const lower = Math.sin(mid) > 0.15;
                 const width = sec.a1 - sec.a0;
                 const full = `${sec.land.toUpperCase()}  ${String(sec.count).padStart(2, "0")}`;
-                const fits = full.length * 10.4 < width * R_LABEL - 16;
+                const fits = full.length * 14.2 < width * R_LABEL - 16;
                 const name = fits ? sec.land.toUpperCase() : landCode(sec.land);
-                const lr = lower ? R_LABEL + 12 : R_LABEL;
+                const lr = lower ? R_LABEL + 18 : R_LABEL + 2;
                 const pa = polar(lr, sec.a0);
                 const pb = polar(lr, sec.a1);
                 const large = width > Math.PI ? 1 : 0;
@@ -320,8 +300,8 @@ export function PlanNetwork({
                       d={sectorArc(R_SECTOR, sec.a0, sec.a1)}
                       fill="none"
                       stroke={CHALK}
-                      strokeOpacity="0.5"
-                      strokeWidth="1.2"
+                      strokeOpacity="0.75"
+                      strokeWidth="2"
                       style={
                         {
                           d: `path("${sectorArc(R_SECTOR, sec.a0, sec.a1)}")`,
@@ -332,17 +312,19 @@ export function PlanNetwork({
                     <path
                       d={`M${e0[0].x} ${e0[0].y}L${e0[1].x} ${e0[1].y}M${e1[0].x} ${e1[0].y}L${e1[1].x} ${e1[1].y}`}
                       stroke={CHALK}
-                      strokeOpacity="0.5"
+                      strokeOpacity="0.75"
+                      strokeWidth="2"
                     />
                     <path id={pid} d={labelPath} fill="none" />
                     <text
                       key={labelPath}
                       className={s.fadeIn}
                       fill={CHALK}
-                      fontSize="15"
+                      fontSize="21"
+                      fontWeight="500"
                       style={{
                         fontFamily: "var(--font-mono)",
-                        letterSpacing: "0.1em",
+                        letterSpacing: "0.06em",
                       }}
                     >
                       <textPath
@@ -351,7 +333,7 @@ export function PlanNetwork({
                         textAnchor="middle"
                       >
                         {name}
-                        <tspan fill={MARK} fontWeight="500">
+                        <tspan fillOpacity="0.7">
                           {" "}
                           {String(sec.count).padStart(2, "0")}
                         </tspan>
@@ -377,7 +359,7 @@ export function PlanNetwork({
                     : e.strong
                       ? strongOp
                       : weakOp;
-                const w = on ? 2.6 : isFresh ? 2.2 : e.strong ? 1.3 : 1;
+                const w = on ? 3.6 : isFresh ? 3 : e.strong ? 2 : 1.4;
                 return (
                   <path
                     key={e.key}
@@ -431,7 +413,7 @@ export function PlanNetwork({
               {layout.tenders.map((t) => {
                 const on = t.id === spotlightId;
                 const dim = spot && !on;
-                const lp = polar(R_TENDER - 22, t.angle);
+                const lp = polar(R_TENDER - 30, t.angle);
                 return (
                   <g
                     key={t.id}
@@ -459,20 +441,25 @@ export function PlanNetwork({
                       height={ts}
                       fill={on ? MARK : NIGHT}
                       stroke={on ? MARK : CHALK}
-                      strokeWidth="1.5"
+                      strokeWidth="2.2"
                       transform={`rotate(${deg(t.angle) + 90} ${t.x} ${t.y})`}
                     />
-                    <text
-                      x={lp.x}
-                      y={lp.y + 4}
-                      textAnchor="middle"
-                      fill={on ? MARK : CHALK}
-                      fillOpacity={on ? 1 : 0.55}
-                      fontSize={on ? 14 : 11}
-                      style={{ fontFamily: "var(--font-mono)" }}
-                    >
-                      {String(t.no).padStart(2, "0")}
-                    </text>
+                    {on && (
+                      <text
+                        x={lp.x}
+                        y={lp.y + 7}
+                        textAnchor="middle"
+                        fill={MARK}
+                        fontSize="22"
+                        fontWeight="600"
+                        stroke={NIGHT}
+                        strokeWidth="5"
+                        paintOrder="stroke"
+                        style={{ fontFamily: "var(--font-mono)" }}
+                      >
+                        {String(t.no).padStart(2, "0")}
+                      </text>
+                    )}
                   </g>
                 );
               })}
@@ -508,7 +495,7 @@ export function PlanNetwork({
                         r={r}
                         fill={isFresh || on ? MARK : NIGHT}
                         stroke={isFresh || on ? MARK : CHALK}
-                        strokeWidth="1.6"
+                        strokeWidth="2.2"
                         style={{ transition: "r .6s, fill .6s, stroke .6s" }}
                       />
                       <path
@@ -556,7 +543,7 @@ export function PlanNetwork({
                       y={p2.y + dy}
                       textAnchor={anchor}
                       fill={MARK}
-                      fontSize="20"
+                      fontSize="26"
                       fontWeight="700"
                       stroke={NIGHT}
                       strokeWidth="6"
@@ -579,10 +566,10 @@ export function PlanNetwork({
           <g key={center.label + center.value} className={s.fadeIn}>
             <text
               x={C.x}
-              y={C.y + 22}
+              y={C.y + 18}
               textAnchor="middle"
               fill={center.accent ? MARK : CHALK}
-              fontSize="76"
+              fontSize="88"
               fontWeight="600"
               style={{ fontFamily: "var(--font-display)" }}
             >
@@ -590,17 +577,15 @@ export function PlanNetwork({
             </text>
             <text
               x={C.x}
-              y={C.y + 50}
+              y={C.y + 52}
               textAnchor="middle"
               fill={CHALK}
-              fillOpacity="0.7"
-              fontSize="12"
-              style={{
-                fontFamily: "var(--font-mono)",
-                letterSpacing: "0.16em",
-              }}
+              fillOpacity="0.85"
+              fontSize="24"
+              fontWeight="500"
+              style={{ fontFamily: "var(--font-display)" }}
             >
-              {center.label.toUpperCase()}
+              {center.label}
             </text>
           </g>
         )}
