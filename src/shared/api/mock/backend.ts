@@ -447,9 +447,8 @@ const handlers: Handlers = {
       id: uid("op"),
       matchId,
       match: m,
-      status: "new",
-      outcome: null,
-      position: s.opportunities.filter((x) => x.status === "new").length,
+      status: "interesting",
+      position: s.opportunities.filter((x) => x.status === "interesting").length,
       notes: [],
       contacts: [],
       deadlines: m.tender.deadline
@@ -467,12 +466,6 @@ const handlers: Handlers = {
     const o = requireOpp(s, id);
     o.status = status;
     o.position = position;
-    o.updatedAt = now();
-    return o;
-  },
-  "acquisition.setOutcome": ({ id, outcome }, s) => {
-    const o = requireOpp(s, id);
-    o.outcome = outcome;
     o.updatedAt = now();
     return o;
   },

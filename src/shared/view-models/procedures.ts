@@ -48,7 +48,6 @@ export const procedures = {
   "acquisition.get": q(byId, Opportunity),
   "acquisition.createFromMatch": m(z.object({ matchId: Id }), Opportunity),
   "acquisition.move": m(z.object({ id: Id, status: OpportunityStatus, position: z.number() }), Opportunity),
-  "acquisition.setOutcome": m(z.object({ id: Id, outcome: z.enum(["won", "lost"]).nullable() }), Opportunity),
   "acquisition.addNote": m(z.object({ id: Id, body: z.string().min(1).max(4000) }), Note),
   "acquisition.addContact": m(Contact.omit({ id: true }).extend({ opportunityId: Id }), Contact),
   "acquisition.addDeadline": m(Deadline.omit({ id: true, source: true }).extend({ opportunityId: Id }), Deadline),

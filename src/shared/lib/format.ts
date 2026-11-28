@@ -63,11 +63,12 @@ export const RECOMMENDATION_LABEL = {
 } as const;
 
 export const OPPORTUNITY_STATUS_LABEL = {
-  new: "Neu",
-  qualifying: "Prüfung",
-  preparing_bid: "Angebot in Arbeit",
-  submitted: "Abgegeben",
-  closed: "Abgeschlossen",
+  interesting: "Interessant",
+  reviewing: "In Prüfung",
+  contacted: "Kontakt aufgenommen",
+  offer_created: "Angebot erstellt",
+  won: "Gewonnen",
+  lost: "Verloren",
 } as const;
 
 export function formatMoney(v: { amount: number; currency: string } | null | undefined): string {

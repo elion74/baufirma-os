@@ -2,8 +2,8 @@ import { z } from "zod";
 import { Id, IsoDateTime } from "./common";
 import { Match } from "./opportunities";
 
-/** VORSCHLAG – Spalten mit Elion bestätigen (R3) */
-export const OpportunityStatus = z.enum(["new", "qualifying", "preparing_bid", "submitted", "closed"]);
+/** = Backend-Vertrag (src/shared/contracts/opportunity.ts) */
+export const OpportunityStatus = z.enum(["interesting", "reviewing", "contacted", "offer_created", "won", "lost"]);
 export type OpportunityStatus = z.infer<typeof OpportunityStatus>;
 
 export const Note = z.object({ id: Id, body: z.string().min(1), createdAt: IsoDateTime });
@@ -35,7 +35,6 @@ export const Opportunity = z.object({
   matchId: Id,
   match: Match,
   status: OpportunityStatus,
-  outcome: z.enum(["won", "lost"]).nullable(),
   position: z.number(),
   notes: z.array(Note),
   contacts: z.array(Contact),
