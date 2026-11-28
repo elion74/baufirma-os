@@ -4,7 +4,7 @@ import { Check, Copy, FilePenLine, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApiMutation, useApiQuery } from "@/shared/api/hooks";
-import type { CoverLetter } from "@/shared/contracts";
+import type { CoverLetter } from "@/shared/view-models";
 import { formatDate } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 

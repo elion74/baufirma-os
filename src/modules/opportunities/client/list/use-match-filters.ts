@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
-import type { MatchFilters, MatchSort, Recommendation } from "@/shared/contracts";
+import type { MatchFilters, MatchSort, Recommendation } from "@/shared/view-models";
 
 /** URL-Zustand der Chancenliste. Alles, was teilbar/zurück-navigierbar sein soll, lebt in den Search-Params. */
 export type ListState = {

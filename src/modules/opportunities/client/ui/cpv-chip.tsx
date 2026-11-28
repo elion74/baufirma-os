@@ -1,4 +1,4 @@
-import type { CpvCode } from "@/shared/contracts";
+import type { CpvCode } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 
 /** CPV-Code als Mono-Etikett; Label optional ausgeschrieben. */

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { Match } from "@/shared/contracts";
+import type { Match } from "@/shared/view-models";
 import { deadlineTier, formatDistance } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { CpvChip, DeadlinePill, RecommendationTag, ScoreRing, Unknown } from "../ui";

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ImportRun, Match, MatchingState } from "@/shared/contracts";
+import type { ImportRun, Match, MatchingState } from "@/shared/view-models";
 import { daysUntil } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 

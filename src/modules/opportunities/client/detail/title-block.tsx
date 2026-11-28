@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import type { Match } from "@/shared/contracts";
+import type { Match } from "@/shared/view-models";
 import { formatDate, formatDistance, formatMoney } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { CpvChip, DeadlinePill, Unknown } from "../ui";

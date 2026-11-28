@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useCompany } from "@/modules/auth/client/use-session";
 import { useApiQuery } from "@/shared/api/hooks";
-import type { Match } from "@/shared/contracts";
+import type { Match } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 import { FilterBar } from "./filter-bar";
 import { ImportStatus, KpiRow } from "./list-header";

@@ -1,4 +1,4 @@
-import type { Recommendation } from "@/shared/contracts";
+import type { Recommendation } from "@/shared/view-models";
 import { RECOMMENDATION_LABEL } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 

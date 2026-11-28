@@ -2,7 +2,7 @@
 
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { MatchSort, Recommendation } from "@/shared/contracts";
+import type { MatchSort, Recommendation } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import { Segmented } from "./segmented";

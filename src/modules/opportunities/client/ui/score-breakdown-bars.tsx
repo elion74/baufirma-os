@@ -1,4 +1,4 @@
-import type { ScoreBreakdown } from "@/shared/contracts";
+import type { ScoreBreakdown } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 
 export const SCORE_CRITERIA = [

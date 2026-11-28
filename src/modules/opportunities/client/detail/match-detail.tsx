@@ -3,7 +3,7 @@
 import { ArrowLeft, ChevronDown, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useApiQuery } from "@/shared/api/hooks";
-import type { Match } from "@/shared/contracts";
+import type { Match } from "@/shared/view-models";
 import { scoreTier } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { CoverLetterSection } from "../cover-letter/cover-letter-editor";

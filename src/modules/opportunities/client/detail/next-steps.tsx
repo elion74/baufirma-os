@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useApiMutation } from "@/shared/api/hooks";
-import type { Match } from "@/shared/contracts";
+import type { Match } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 
 /** Übernahme in die Akquise-Pipeline. */
