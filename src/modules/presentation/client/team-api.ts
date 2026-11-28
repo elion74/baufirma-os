@@ -100,11 +100,11 @@ function decode(v: unknown): unknown {
   return v;
 }
 
-/* Der Vertrag nennt `team.participants()` und `team.participants.exclude()`. In tRPC kann ein Pfad nicht zugleich
- * Prozedur und Router sein – der Client probiert daher `team.participants` und danach `team.participants.list`
- * und merkt sich, was der Server anbietet. */
+/* Der Vertrag nennt `team.participants()` und `team.participants.exclude()`. Da ein tRPC-Pfad nicht zugleich
+ * Prozedur und Router sein kann, liefert das Backend `team.participants.list`. Der Client probiert diesen Pfad
+ * zuerst (Rückfall `team.participants`) und merkt sich, was der Server anbietet. */
 let participantsPath: string | null = null;
-const PARTICIPANT_PATHS = ["team.participants", "team.participants.list"];
+const PARTICIPANT_PATHS = ["team.participants.list", "team.participants"];
 
 const participantsSchema = z.array(teamParticipantSchema);
 
@@ -116,8 +116,8 @@ export const teamApi = {
     call("query", "team.events.current", undefined, presentationEventSchema.nullable()),
   eventsPrepare: (input: { title: string }): Promise<PresentationEvent> =>
     call("mutation", "team.events.prepare", input, presentationEventSchema),
-  /** Antwortform ist im Vertrag offen; der Aufrufer lädt danach `eventsCurrent` neu. */
-  eventsClose: (): Promise<unknown> => call("mutation", "team.events.close", undefined, z.unknown()),
+  eventsClose: (): Promise<PresentationEvent | null> =>
+    call("mutation", "team.events.close", undefined, presentationEventSchema.nullable()),
   participants: async (): Promise<TeamParticipant[]> => {
     if (participantsPath) return call("query", participantsPath, undefined, participantsSchema);
     let last: unknown = null;
@@ -133,8 +133,8 @@ export const teamApi = {
     }
     throw last;
   },
-  exclude: (input: { participantId: string; excluded: boolean }): Promise<unknown> =>
-    call("mutation", "team.participants.exclude", input, z.unknown()),
+  exclude: (input: { participantId: string; excluded: boolean }): Promise<{ participantId: string; excluded: boolean }> =>
+    call("mutation", "team.participants.exclude", input, z.object({ participantId: z.string(), excluded: z.boolean() })),
   beamer: (): Promise<BeamerStats> => call("query", "team.beamer", undefined, beamerStatsSchema),
   system: (): Promise<SystemStatus> => call("query", "team.system", undefined, systemStatusSchema),
 };

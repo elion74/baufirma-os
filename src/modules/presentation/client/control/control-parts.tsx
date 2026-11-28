@@ -139,16 +139,16 @@ export function ParticipantTable({
       <tbody>
         {rows.map((p) => (
           <tr key={p.participantId} className={cn("[&>td]:border-border/50 align-top [&>td]:border-b [&>td]:px-3 [&>td]:py-2.5", p.excluded && "opacity-50")}>
-            <td className="min-w-40">
+            <td className="min-w-36">
               <div className="font-medium">{p.anonLabel}</div>
               <div className="text-muted-foreground truncate">{p.companyName ?? "ohne Firmennamen"}</div>
               <div className="text-muted-foreground/70 text-[12px] tabular-nums">beigetreten {since(p.joinedAt, now)}</div>
             </td>
-            <td className="min-w-36">
+            <td className="min-w-28">
               <div>{p.city ?? <span className="text-muted-foreground">Ort unbekannt</span>}</div>
               <div className="text-muted-foreground">{p.categories.length ? p.categories.map((c) => CATEGORY_LABEL[c]).join(", ") : "–"}</div>
             </td>
-            <td className="min-w-48">
+            <td className="min-w-44">
               <StatusSteps status={p.status} />
               {p.error && <div className="text-danger/90 mt-1 max-w-64 text-[12px] leading-snug">{p.error}</div>}
             </td>
@@ -160,8 +160,7 @@ export function ParticipantTable({
               </span>
             </td>
             <td className="text-right">
-              <label className="inline-flex items-center gap-2 text-[12px]">
-                <span className="text-muted-foreground">{p.excluded ? "ausgeblendet" : "sichtbar"}</span>
+              <label className="inline-flex items-center gap-2 text-[12px]" title={p.excluded ? "auf dem Beamer ausgeblendet" : "auf dem Beamer sichtbar"}>
                 <Switch size="sm" checked={!p.excluded} onCheckedChange={(v) => onExclude(p, !v)} aria-label={`${p.anonLabel} auf dem Beamer zeigen`} />
               </label>
             </td>

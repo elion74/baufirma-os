@@ -70,14 +70,14 @@ export function createFixtureSource(name: string): PresentSource {
   const params = new URLSearchParams(window.location.search);
   const offset = Number(params.get("fixtureAt") ?? 0) * 1000 || 0;
   if (params.get("fixtureReset") === "1" || read<number | null>(`start:${name}`, null) === null) {
-    write(`start:${name}`, Date.now());
+    write(`start:${name}`, Date.now() - offset);
     write("state", null);
     write("event", null);
     write("excluded", []);
     write("calls", []);
   }
   const start = () => read<number>(`start:${name}`, Date.now());
-  const elapsed = () => Date.now() - start() + offset;
+  const elapsed = () => Date.now() - start();
 
   const event = (): PresentationEvent => {
     let e = read<PresentationEvent | null>("event", null);
