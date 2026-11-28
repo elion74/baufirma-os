@@ -38,6 +38,21 @@ const TREES: [number, number, number][] = (() => {
   return out.sort((a, b) => a[1] - b[1]);
 })();
 
+const HOUSES: [number, number, number, number, number][] = [
+  [-70, -38, 7, 9, 5.5],
+  [-63, -26, 8, 10, 6],
+  [-70, -14, 6, 8, 5],
+  [-65, 0, 7, 9, 5.5],
+  [-70, 28, 7, 10, 5],
+  [-62, 39, 8, 8, 6],
+];
+const BLOCKS: [number, number, number, number, number][] = [
+  [46, -27, 14, 10, 2],
+  [60, -15, 11, 9, 3],
+  [-24, 31, 14, 10, 2],
+  [-4, 34, 11, 8, 2],
+];
+
 export function DioramaPoster({ className, highlights = {} }: { className?: string; highlights?: Partial<Record<ZoneId, ZoneHighlight>> }) {
   const { x0, x1, z0, z1, base } = PLATE;
   const river: [number, number, number][] = [];
@@ -67,10 +82,46 @@ export function DioramaPoster({ className, highlights = {} }: { className?: stri
         {[1, 2, 3].map((f) => (
           <path key={f} d={`M${pt(BLD.x0 + 0.4, f * 3.1 - 1.2, BLD.z1)}L${pt(BLD.x1 - 0.4, f * 3.1 - 1.2, BLD.z1)}`} stroke={D.glass} strokeWidth={9} />
         ))}
-        <path d={`M${pt(13.5, 0, -15)}L${pt(13.5, 30, -15)}M${pt(3.5, 31, -15)}L${pt(44, 31, -15)}`} stroke={D.steel} strokeWidth={3} fill="none" />
+        {/* Kontext: Häuser, Bürobauten */}
+        {HOUSES.map(([x, z, w, d, h], i) => (
+          <g key={`h${i}`}>
+            {box(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0, h, D.white, "#E9E9E6", "#DADAD6")}
+            <path d={poly([[x - w / 2 - 0.3, h, z + d / 2 + 0.3], [x + w / 2 + 0.3, h, z + d / 2 + 0.3], [x, h + w * 0.36, z + d / 2 + 0.3]])} fill="#E3E3E0" />
+            <path d={poly([[x, h + w * 0.36, z + d / 2 + 0.3], [x + w / 2 + 0.3, h, z + d / 2 + 0.3], [x + w / 2 + 0.3, h, z - d / 2 - 0.3], [x, h + w * 0.36, z - d / 2 - 0.3]])} fill={D.paper} />
+          </g>
+        ))}
+        {BLOCKS.map(([x0b, z0b, w, d, f], i) => (
+          <g key={`b${i}`}>
+            {box(x0b, x0b + w, z0b, z0b + d, 0, f * 3.1 + 0.7, D.white, "#E7E7E4", "#DCDCD8")}
+            {Array.from({ length: f }, (_, k) => (
+              <path key={k} d={`M${pt(x0b + 0.3, k * 3.1 + 2.0, z0b + d)}L${pt(x0b + w - 0.3, k * 3.1 + 2.0, z0b + d)}`} stroke={D.glass} strokeWidth={5} />
+            ))}
+          </g>
+        ))}
+        {/* Schwellen */}
+        {Array.from({ length: Math.floor((x1 - RAIL.sleepersTo) / 1.6) }, (_, i) => RAIL.sleepersTo + i * 1.6).map((x) => (
+          <path key={`s${x}`} d={`M${pt(x, 0.7, RAIL.z - 1.3)}L${pt(x, 0.7, RAIL.z + 1.3)}`} stroke={D.concrete} strokeWidth={2} />
+        ))}
+        {/* Kran (Gitter angedeutet) */}
+        <path d={`M${pt(13.5, 0, -15)}L${pt(13.5, 30, -15)}`} stroke={D.steel} strokeWidth={4} />
+        <path d={`M${pt(13.5, 30, -15)}L${pt(13.5, 37, -15)}M${pt(3.5, 31, -15)}L${pt(44, 31, -15)}M${pt(13.5, 37, -15)}L${pt(36, 32.5, -15)}M${pt(13.5, 37, -15)}L${pt(4, 31.6, -15)}`} stroke={D.steel} strokeWidth={1.5} fill="none" />
+        <path d={`M${pt(30, 31, -15)}L${pt(30, 18, -15)}`} stroke={D.dark} strokeWidth={1} />
+        <rect x={P(30, 18, -15)[0] - 6} y={P(30, 18, -15)[1]} width={12} height={5} fill={D.concrete} stroke={D.steel} strokeWidth={0.6} />
         {TREES.map(([x, z, r], i) => {
           const [cx, cy] = P(x, 3.6 * r, z);
-          return <circle key={i} cx={cx} cy={cy} r={r * 9} fill={i % 5 === 0 ? D.treeLight : D.tree} />;
+          const [bx, by] = P(x, 0, z);
+          return (
+            <g key={i}>
+              <ellipse cx={bx + r * 7} cy={by + 2} rx={r * 9} ry={r * 3.5} fill="#000" opacity={0.06} />
+              <path d={`M${bx} ${by}L${cx} ${cy}`} stroke={D.trunk} strokeWidth={1.6} />
+              <circle cx={cx} cy={cy} r={r * 9} fill={i % 5 === 0 ? D.treeLight : D.tree} />
+            </g>
+          );
+        })}
+        {ZONES.map((q) => {
+          const hl = highlights[q.id];
+          if (!hl || hl.count <= 0) return null;
+          return <path key={`o${q.id}`} d={poly([[q.x0, 0.3, q.z0], [q.x1, 0.3, q.z0], [q.x1, 0.3, q.z1], [q.x0, 0.3, q.z1]])} fill={D.accent} fillOpacity={0.06} stroke={D.accent} strokeOpacity={hl.top ? 0.9 : 0.55} strokeWidth={1.2} strokeLinejoin="round" />;
         })}
         {ZONES.map((q) => {
           const hl = highlights[q.id];

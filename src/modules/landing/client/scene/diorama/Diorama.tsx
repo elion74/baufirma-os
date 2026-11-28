@@ -7,7 +7,7 @@ import { ContactShadows, Environment, Lightformer, OrbitControls, PerformanceMon
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { ZONE_LABEL, type DioramaProps, type ZoneHighlight, type ZoneId } from "../diorama";
 import { D } from "./palette";
-import { OVERVIEW, PLATE, ZONES } from "./layout";
+import { CRANE, OVERVIEW, PLATE, ZONES } from "./layout";
 import { buildWorld, type ZoneKey } from "./world";
 import { createLife } from "./life";
 import { clamp, damp, easeInOut } from "../engine/math";
@@ -24,6 +24,7 @@ export type DioramaExtraProps = DioramaProps & {
 };
 
 const _v = new THREE.Vector3();
+const FOV = 27;
 const AZ_CENTER = OVERVIEW.azimuth;
 const AZ_RANGE = 0.7; // ≈ ±40°
 const POLAR_MIN = 0.62;
@@ -63,6 +64,59 @@ function useDecalTexture() {
 }
 
 type ZoneVisual = { key: ZoneKey; edges: THREE.LineBasicMaterial; outline: THREE.LineBasicMaterial; decal: THREE.MeshBasicMaterial };
+
+/** Einpassen: Abstand + Zielpunkt, sodass Sockel (und Kran) ~88 % der Breite füllen – für jedes Seitenverhältnis. */
+const FIT_PTS: THREE.Vector3[] = (() => {
+  const pts: THREE.Vector3[] = [];
+  const m = 1.2;
+  for (const x of [PLATE.x0 - m, PLATE.x1 + m])
+    for (const z of [PLATE.z0 - m, PLATE.z1 + m]) for (const y of [PLATE.base - 3.2, 1]) pts.push(new THREE.Vector3(x, y, z));
+  pts.push(new THREE.Vector3(CRANE.x, CRANE.mast + 7, CRANE.z));
+  return pts;
+})();
+function fitOverview(aspect: number) {
+  const cam = new THREE.PerspectiveCamera(FOV, aspect, 1, 3000);
+  const target = new THREE.Vector3(...OVERVIEW.target);
+  const fillX = 0.9;
+  const fillY = 0.88;
+  const v = new THREE.Vector3();
+  const bounds = (d: number) => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const az of [AZ_CENTER - AZ_RANGE * 0.15, AZ_CENTER, AZ_CENTER + AZ_RANGE * 0.15]) {
+      cam.position.setFromSphericalCoords(d, OVERVIEW.polar, az).add(target);
+      cam.lookAt(target);
+      cam.updateMatrixWorld();
+      for (const p of FIT_PTS) {
+        v.copy(p).project(cam);
+        x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+      }
+    }
+    return { x0, x1, y0, y1 };
+  };
+  let d = OVERVIEW.dist;
+  for (let pass = 0; pass < 3; pass++) {
+    let lo = 40, hi = 1200;
+    for (let i = 0; i < 28; i++) {
+      d = (lo + hi) / 2;
+      const b = bounds(d);
+      if (b.x1 - b.x0 > 2 * fillX || b.y1 - b.y0 > 2 * fillY) lo = d;
+      else hi = d;
+    }
+    d = hi;
+    // Mittelpunkt der Projektion auf Bildmitte schieben (in Bildschirm-Achsen)
+    const b = bounds(d);
+    const cx = (b.x0 + b.x1) / 2;
+    const cy = (b.y0 + b.y1) / 2;
+    cam.position.setFromSphericalCoords(d, OVERVIEW.polar, AZ_CENTER).add(target);
+    cam.lookAt(target);
+    cam.updateMatrixWorld();
+    const h = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * d;
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    target.addScaledVector(right, cx * h * aspect).addScaledVector(up, cy * h);
+  }
+  return { target, dist: d };
+}
 
 function makeBuilt(quality: "high" | "low", decalTex: THREE.Texture) {
   const w = buildWorld(quality);
@@ -154,14 +208,15 @@ function World({
 
 
   const aspect = size.width / Math.max(1, size.height);
-  const fit = Math.pow(Math.max(1, 1.7 / aspect), 0.72);
+  const fitted = useMemo(() => fitOverview(aspect), [aspect]);
+  const fit = fitted.dist / OVERVIEW.dist;
 
   const frameFor = (zone: ZoneId | null, out: { target: THREE.Vector3; pos: THREE.Vector3 }) => {
     const c = controls.current;
     const az = c ? clamp(c.getAzimuthalAngle(), AZ_CENTER - AZ_RANGE, AZ_CENTER + AZ_RANGE) : AZ_CENTER;
     if (!zone) {
-      out.target.set(...OVERVIEW.target);
-      const d = OVERVIEW.dist * fit;
+      out.target.copy(fitted.target);
+      const d = fitted.dist;
       out.pos.setFromSphericalCoords(d, OVERVIEW.polar, c ? az : AZ_CENTER).add(out.target);
     } else {
       const z = ZONES.find((q) => q.id === zone)!;
@@ -233,7 +288,7 @@ function World({
         rotateSpeed={0.5}
         zoomSpeed={0.6}
         minDistance={55}
-        maxDistance={290 * fit}
+        maxDistance={fitted.dist * 1.25}
         minPolarAngle={POLAR_MIN}
         maxPolarAngle={POLAR_MAX}
         minAzimuthAngle={AZ_CENTER - AZ_RANGE}
@@ -350,16 +405,8 @@ function tick(state: RootState, delta: number, x: TickCtx) {
     } else r.vAz = 0;
   }
 
-  // Chips projizieren
-  for (const z of ZONES) {
-    const el = chipEls.current[z.id];
-    if (!el) continue;
-    _v.set(...z.anchor).project(camera);
-    const x = (_v.x * 0.5 + 0.5) * size.width;
-    const y = (-_v.y * 0.5 + 0.5) * size.height;
-    el.style.visibility = _v.z < 1 ? "visible" : "hidden";
-    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-  }
+  // Chips projizieren + einfache Kollisionsvermeidung (Leader-Linie verlängern), im Panel halten
+  layoutChips(chipEls, camera, size);
 
   // Zonen-Visuals dämpfen
   for (const z of built.zones) {
@@ -397,16 +444,74 @@ function tick(state: RootState, delta: number, x: TickCtx) {
   }
 }
 
+type ChipBox = { el: HTMLDivElement; x: number; y: number; w: number; lead: number; left: number };
+const _chips: ChipBox[] = [];
+let CHIP_H = 26;
+function layoutChips(chipEls: ChipEls, camera: THREE.Camera, size: { width: number; height: number }) {
+  _chips.length = 0;
+  CHIP_H = size.width < 520 ? 20 : 26;
+  for (const z of ZONES) {
+    const el = chipEls.current[z.id];
+    if (!el) continue;
+    _v.set(...z.anchor).project(camera);
+    if (_v.z >= 1) {
+      el.style.visibility = "hidden";
+      continue;
+    }
+    const btn = el.firstElementChild as HTMLElement | null;
+    let w = Number(el.dataset.w || 0);
+    if (!w && btn) {
+      w = btn.offsetWidth;
+      if (w) el.dataset.w = String(w);
+    }
+    _chips.push({ el, x: (_v.x * 0.5 + 0.5) * size.width, y: (-_v.y * 0.5 + 0.5) * size.height, w: w || 110, lead: 10, left: 0 });
+  }
+  // unten zuerst platzieren, höhere Chips weichen nach oben aus
+  _chips.sort((a, b) => b.y - a.y);
+  const pad = 6;
+  for (let i = 0; i < _chips.length; i++) {
+    const c = _chips[i];
+    c.left = Math.min(size.width - pad - c.w, Math.max(pad, c.x - c.w / 2));
+    for (let guard = 0; guard < 20; guard++) {
+      const top = c.y - c.lead - CHIP_H;
+      let hit = false;
+      for (let j = 0; j < i; j++) {
+        const o = _chips[j];
+        const oTop = o.y - o.lead - CHIP_H;
+        if (c.left < o.left + o.w + 4 && c.left + c.w + 4 > o.left && top < oTop + CHIP_H + 4 && top + CHIP_H + 4 > oTop) {
+          c.lead = c.y - (oTop - 4);
+          hit = true;
+        }
+      }
+      if (!hit) break;
+    }
+    // im Panel halten (oben)
+    if (c.y - c.lead - CHIP_H < pad) c.lead = Math.max(4, c.y - CHIP_H - pad);
+    const el = c.el;
+    el.style.visibility = "visible";
+    el.style.transform = `translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0)`;
+    const btn = el.children[0] as HTMLElement | undefined;
+    const lead = el.children[1] as HTMLElement | undefined;
+    if (btn) {
+      btn.style.bottom = `${c.lead.toFixed(0)}px`;
+      btn.style.transform = `translateX(${(c.left - c.x).toFixed(1)}px)`;
+    }
+    if (lead) lead.style.height = `${c.lead.toFixed(0)}px`;
+  }
+}
+
 type ChipEls = { current: Partial<Record<ZoneId, HTMLDivElement | null>> };
 
 /** DOM-Chips über den Zonen (Position wird pro Frame direkt gesetzt, kein Re-Render). */
 function Chips({
+  compact,
   els,
   highlights,
   selectedZone,
   onZoneSelect,
   setHovered,
 }: {
+  compact: boolean;
   els: ChipEls;
   highlights: Partial<Record<ZoneId, ZoneHighlight>>;
   selectedZone: ZoneId | null;
@@ -421,7 +526,7 @@ function Chips({
         const sel = selectedZone === z.id;
         return (
           <div
-            key={z.id}
+            key={`${z.id}-${hl.count}-${hl.top}-${sel}-${compact}`}
             ref={(el) => {
               els.current[z.id] = el;
             }}
@@ -439,19 +544,18 @@ function Chips({
                 position: "absolute",
                 left: 0,
                 bottom: 10,
-                transform: "translateX(-50%)",
                 pointerEvents: "auto",
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
                 whiteSpace: "nowrap",
-                padding: "4px 9px",
+                padding: compact ? "2px 6px" : "4px 9px",
                 borderRadius: 6,
                 background: "#ffffff",
                 border: `1px solid ${sel ? D.accent : "rgba(20,22,24,0.14)"}`,
                 boxShadow: sel ? `0 0 0 1px ${D.accent}` : "0 1px 2px rgba(20,22,24,0.06)",
                 color: "#1c1d1f",
-                font: "500 12.5px/16px var(--font-sans, Inter), Inter, ui-sans-serif, system-ui, sans-serif",
+                font: `500 ${compact ? "11px/14px" : "12.5px/16px"} var(--font-sans, Inter), Inter, ui-sans-serif, system-ui, sans-serif`,
                 fontVariantNumeric: "tabular-nums",
                 cursor: "pointer",
               }}
@@ -494,12 +598,19 @@ export function Diorama({
   const reduced = useReducedMotion();
   const down = useRef<{ x: number; y: number; moved: boolean }>({ x: 0, y: 0, moved: false });
   const dragged = () => down.current.moved;
+  const [narrow, setNarrow] = useState(false);
   const chipEls = useRef<Partial<Record<ZoneId, HTMLDivElement | null>>>({});
 
   return (
     <div
       className={className}
       style={{ position: "relative", width: "100%", height: "100%", background: D.bg, overflow: "hidden", cursor: hovered ? "pointer" : interactive ? "grab" : "default" }}
+      ref={(el) => {
+        if (!el || typeof ResizeObserver === "undefined") return;
+        const ro = new ResizeObserver(() => setNarrow(el.clientWidth < 520));
+        ro.observe(el);
+        return () => ro.disconnect();
+      }}
       onPointerDown={(e) => (down.current = { x: e.clientX, y: e.clientY, moved: false })}
       onPointerMove={(e) => {
         if (e.buttons && Math.hypot(e.clientX - down.current.x, e.clientY - down.current.y) > 5) down.current.moved = true;
@@ -509,7 +620,7 @@ export function Diorama({
         dpr={q === "high" ? [1, 1.75] : 1}
         frameloop={paused ? "never" : "always"}
         shadows={q === "high" ? { type: THREE.PCFShadowMap } : false}
-        camera={{ fov: 27, near: 2, far: 1400, position: [40, 140, 180] }}
+        camera={{ fov: FOV, near: 2, far: 1400, position: [40, 140, 180] }}
         gl={{ antialias: true, alpha: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
         style={{ position: "absolute", inset: 0 }}
         onPointerMissed={() => {
@@ -535,7 +646,7 @@ export function Diorama({
           chipEls={chipEls}
         />
       </Canvas>
-      <Chips els={chipEls} highlights={highlights} selectedZone={selectedZone} onZoneSelect={onZoneSelect} setHovered={setHovered} />
+      <Chips compact={narrow} els={chipEls} highlights={highlights} selectedZone={selectedZone} onZoneSelect={onZoneSelect} setHovered={setHovered} />
     </div>
   );
 }
