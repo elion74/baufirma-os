@@ -108,9 +108,9 @@ function Stage({
   return (
     <div className="relative flex h-full flex-col p-16">
       <header className="flex h-12 items-center justify-between">
-        <Wordmark className="text-[40px]" markClass="size-10" />
+        <Wordmark className="text-[40px]" markClass="size-[38px]" />
         <div className="flex items-center gap-6 text-[26px]">
-          <SourceLabel source={source} />
+          <SourceLabel source={source} className="text-[22px]" />
           <ConnectionStatus
             connection={connection}
             className="text-muted-foreground"
@@ -318,7 +318,7 @@ function Kpis({ data }: { data: PublicStats }) {
     { label: "Gefundene Treffer", value: data.scoredMatches },
   ];
   return (
-    <div className="grid grid-cols-[auto_1fr] items-baseline gap-x-8 gap-y-4">
+    <div className="grid grid-cols-[220px_1fr] items-baseline gap-x-8 gap-y-4">
       {items.map((k) => (
         <Fragment key={k.label}>
           <div className="text-right text-[120px] leading-[1] font-semibold tracking-[-0.03em]">

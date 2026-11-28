@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import { cn } from "@/shared/lib/utils";
-import { SurveyMark } from "./survey-mark";
 import type { Connection, Source } from "./use-present-data";
 import { useReducedMotion } from "./use-present-data";
 
@@ -52,6 +51,17 @@ export function CountUp({
   );
 }
 
+/** Foresight-Zeichen (identisch mit ForesightMark der App-Shell; hier kopiert, um den Modul-Schnitt zu halten). */
+function ForesightMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} aria-hidden="true">
+      <rect width="20" height="20" rx="5" fill="currentColor" />
+      <path d="M5.5 12.5a4.5 4.5 0 0 1 9 0Z" fill="#fff" />
+      <rect x="4" y="14" width="12" height="1.5" rx=".75" fill="#fff" />
+    </svg>
+  );
+}
+
 export function Wordmark({
   className,
   markClass,
@@ -62,11 +72,11 @@ export function Wordmark({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 font-semibold tracking-[-0.02em]",
+        "flex items-center gap-[0.4em] font-semibold tracking-[-0.01em]",
         className,
       )}
     >
-      <SurveyMark className={cn("text-[#5b8def]", markClass)} />
+      <ForesightMark className={cn("text-[#5b8def]", markClass)} />
       <span>Foresight</span>
     </div>
   );
@@ -118,10 +128,14 @@ export function SourceLabel({
   return (
     <div
       className={cn(
-        "border-warning/50 text-warning flex items-center rounded-full border px-[0.8em] py-[0.25em]",
+        "border-border text-muted-foreground flex items-center gap-[0.5em] rounded-full border px-[0.75em] py-[0.2em]",
         className,
       )}
     >
+      <span
+        className="bg-warning size-[0.45em] rounded-full"
+        aria-hidden="true"
+      />
       {source === "demo" ? "Demo-Modus · simulierte Teilnehmer" : "Demo-Daten"}
     </div>
   );
