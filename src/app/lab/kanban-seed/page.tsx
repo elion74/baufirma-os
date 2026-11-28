@@ -19,7 +19,6 @@ const PLAN: { matchId: string; status: BoardStatus; note?: string }[] = [
 export default function Page() {
   const create = useApiMutation("acquisition.createFromMatch");
   const move = useApiMutation("acquisition.move");
-  const outcome = useApiMutation("acquisition.setOutcome");
   const note = useApiMutation("acquisition.addNote");
   const [log, setLog] = useState<string[]>([]);
   const [done, setDone] = useState(false);
@@ -32,7 +31,6 @@ export default function Page() {
         const o = await create.mutateAsync({ matchId: p.matchId });
         const c = toContract(p.status);
         await move.mutateAsync({ id: o.id, status: c.status, position: i++ });
-        if (c.outcome) await outcome.mutateAsync({ id: o.id, outcome: c.outcome });
         if (p.note) await note.mutateAsync({ id: o.id, body: p.note });
         setLog((l) => [...l, `${p.matchId} → ${p.status}`]);
       } catch (e) {

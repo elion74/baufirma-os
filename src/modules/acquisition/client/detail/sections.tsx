@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, Mail, Phone, Plus } from "lucide-react";
-import type { Opportunity } from "@/shared/contracts";
+import type { Opportunity } from "@/shared/view-models";
 import { formatDate } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Checkbox } from "@/shared/ui/checkbox";

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { MessageSquareText } from "lucide-react";
-import type { Opportunity } from "@/shared/contracts";
+import type { Opportunity } from "@/shared/view-models";
 import { boardStatusOf, type BoardStatus } from "../status";
 import { deadlineTier } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";

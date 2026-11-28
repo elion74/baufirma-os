@@ -1,12 +1,5 @@
-/**
- * Board-Status der Akquise – lokal definiert, entspricht dem echten Backend (6 Phasen).
- *
- * Übergangs-Adapter: Solange der gemeinsame Vertrag (`OpportunityStatus`) noch die alten
- * 5 Werte (new … closed + outcome) kennt, werden die Board-Phasen darauf abgebildet. Sobald
- * der Vertrag auf die 6 Werte umgestellt ist, greift automatisch der direkte Weg
- * (siehe `contractSupportsBoardStatus`).
- */
-import { OpportunityStatus, type Opportunity } from "@/shared/contracts";
+/** Board-Status der Akquise – identisch mit dem Backend-Vertrag (6 Phasen). */
+import type { Opportunity, OpportunityStatus } from "@/shared/view-models";
 
 export const BOARD_STATUSES = ["interesting", "reviewing", "contacted", "offer_created", "won", "lost"] as const;
 export type BoardStatus = (typeof BOARD_STATUSES)[number];
@@ -39,38 +32,12 @@ export const isBoardStatus = (v: unknown): v is BoardStatus =>
 export const statusLabel = (s: BoardStatus) => BOARD_STATUS_LABEL[s];
 export const statusFull = (s: BoardStatus) => `${BOARD_STATUS_CODE[s]} ${BOARD_STATUS_LABEL[s]}`;
 
-/* ───────────── Adapter zum (noch alten) Vertrag ───────────── */
-
-const contractValues = OpportunityStatus.options as readonly string[];
-/** true, sobald der gemeinsame Vertrag die 6 Board-Werte kennt */
-export const contractSupportsBoardStatus = BOARD_STATUSES.every((s) => contractValues.includes(s));
-
-const LEGACY_FROM: Record<string, BoardStatus> = {
-  new: "interesting",
-  qualifying: "reviewing",
-  preparing_bid: "contacted",
-  submitted: "offer_created",
-};
-const LEGACY_TO: Record<BoardStatus, { status: string; outcome: Opportunity["outcome"] }> = {
-  interesting: { status: "new", outcome: null },
-  reviewing: { status: "qualifying", outcome: null },
-  contacted: { status: "preparing_bid", outcome: null },
-  offer_created: { status: "submitted", outcome: null },
-  won: { status: "closed", outcome: "won" },
-  lost: { status: "closed", outcome: "lost" },
-};
-
-/** Board-Phase einer Opportunity – akzeptiert neue und alte Statuswerte. */
-export function boardStatusOf(o: Pick<Opportunity, "status" | "outcome">): BoardStatus {
-  const s = o.status as string;
-  if (isBoardStatus(s)) return s;
-  if (s === "closed") return o.outcome === "lost" ? "lost" : "won";
-  return LEGACY_FROM[s] ?? "interesting";
+/** Board-Phase einer Opportunity (Vertrag kennt die 6 Werte direkt). */
+export function boardStatusOf(o: Pick<Opportunity, "status">): BoardStatus {
+  return isBoardStatus(o.status) ? o.status : "interesting";
 }
 
-/** Werte für Vertrag/Cache: direkter Wert oder Legacy-Abbildung (inkl. outcome). */
-export function toContract(s: BoardStatus): { status: OpportunityStatus; outcome?: Opportunity["outcome"] } {
-  if (contractSupportsBoardStatus) return { status: s as unknown as OpportunityStatus };
-  const m = LEGACY_TO[s];
-  return { status: m.status as OpportunityStatus, outcome: m.outcome };
+/** Wert für Vertrag/Cache. */
+export function toContract(s: BoardStatus): { status: OpportunityStatus } {
+  return { status: s };
 }

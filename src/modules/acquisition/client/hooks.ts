@@ -2,10 +2,10 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { ChecklistItem, Opportunity } from "@/shared/contracts";
+import type { ChecklistItem, Opportunity } from "@/shared/view-models";
 import { apiKey, useApiMutation, useApiQuery } from "@/shared/api/hooks";
 
-import { BOARD_STATUSES, boardStatusOf, contractSupportsBoardStatus, toContract, type BoardStatus } from "./status";
+import { BOARD_STATUSES, boardStatusOf, toContract, type BoardStatus } from "./status";
 
 export * from "./status";
 
@@ -56,7 +56,7 @@ export function useOpportunity(id: string) {
 
 /* ───────────────────────── Mutationen ───────────────────────── */
 
-type Patch = Partial<Pick<Opportunity, "status" | "position" | "outcome" | "checklist">>;
+type Patch = Partial<Pick<Opportunity, "status" | "position" | "checklist">>;
 type Snapshot = { prevList?: Opportunity[]; prevOne?: Opportunity; id: string };
 
 /**
@@ -84,36 +84,25 @@ function useOptimistic() {
   return { apply, rollback, settle };
 }
 
-/**
- * Karte verschieben (Board-Phase + Position). Optimistisch, Rollback + Toast bei Fehler.
- * Solange der Vertrag noch die alten Werte nutzt, wird 05/06 über `setOutcome` abgebildet.
- */
+/** Karte verschieben (Board-Phase + Position). Optimistisch, Rollback + Toast bei Fehler. */
 export function useMoveOpportunity() {
   const opt = useOptimistic();
   const m = useApiMutation("acquisition.move");
-  const outcomeM = useApiMutation("acquisition.setOutcome");
-  const move = (input: { id: string; status: BoardStatus; position: number; prevOutcome?: Opportunity["outcome"] }) => {
+  const move = (input: { id: string; status: BoardStatus; position: number }) => {
     const c = toContract(input.status);
-    const patch: Patch = { status: c.status, position: input.position };
-    if (c.outcome !== undefined) patch.outcome = c.outcome;
-    const snap = opt.apply(input.id, patch);
-    const fail = () => {
-      opt.rollback(snap);
-      toast.error("Status konnte nicht gespeichert werden", { description: "Die Karte wurde zurückgesetzt." });
-    };
+    const snap = opt.apply(input.id, { status: c.status, position: input.position });
     m.mutate(
       { id: input.id, status: c.status, position: input.position },
       {
-        onError: fail,
-        onSuccess: () => {
-          if (contractSupportsBoardStatus || c.outcome === undefined || c.outcome === input.prevOutcome) return;
-          outcomeM.mutate({ id: input.id, outcome: c.outcome }, { onError: fail, onSettled: () => opt.settle(input.id) });
+        onError: () => {
+          opt.rollback(snap);
+          toast.error("Status konnte nicht gespeichert werden", { description: "Die Karte wurde zurückgesetzt." });
         },
         onSettled: () => opt.settle(input.id),
       },
     );
   };
-  return { move, isPending: m.isPending || outcomeM.isPending };
+  return { move, isPending: m.isPending };
 }
 
 export function useToggleChecklistItem() {

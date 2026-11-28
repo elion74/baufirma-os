@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Opportunity } from "@/shared/contracts";
+import type { Opportunity } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 import { groupByStatus } from "../hooks";
 import {

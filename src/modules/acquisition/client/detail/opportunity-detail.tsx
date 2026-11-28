@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
-import type { Opportunity } from "@/shared/contracts";
+import type { Opportunity } from "@/shared/view-models";
 import { formatDate, formatMoney, RECOMMENDATION_LABEL } from "@/shared/lib/format";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -142,7 +142,7 @@ function StatusSelect({ opp }: { opp: Opportunity }) {
       value={current}
       onValueChange={(v) => {
         if (!isBoardStatus(v) || v === current) return;
-        move({ id: opp.id, status: v, position: endPosition(list.data, v, opp.id), prevOutcome: opp.outcome });
+        move({ id: opp.id, status: v, position: endPosition(list.data, v, opp.id) });
       }}
     >
       <SelectTrigger aria-label="Status" className="bg-ink text-paper h-8 min-w-52 rounded-[2px] border-0 [&_svg]:!text-paper/70">

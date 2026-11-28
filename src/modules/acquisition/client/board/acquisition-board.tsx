@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
-import type { Opportunity } from "@/shared/contracts";
+import type { Opportunity } from "@/shared/view-models";
 import { deadlineTier } from "@/shared/lib/format";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { endPosition, useMoveOpportunity, useOpportunities } from "../hooks";
@@ -40,7 +40,7 @@ export function AcquisitionBoard() {
 
   const commit = (opp: Opportunity, status: BoardStatus, position: number) => {
     const from = boardStatusOf(opp);
-    move({ id: opp.id, status, position, prevOutcome: opp.outcome });
+    move({ id: opp.id, status, position });
     if (status !== from) toast(`Verschoben nach ${statusFull(status)}`, { duration: 2200 });
   };
   const moveTo = (opp: Opportunity, status: BoardStatus) => {

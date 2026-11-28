@@ -20,7 +20,7 @@ import {
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import type { Opportunity } from "@/shared/contracts";
+import type { Opportunity } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 import { groupByStatus, positionBetween, type Columns } from "../hooks";
 import {
