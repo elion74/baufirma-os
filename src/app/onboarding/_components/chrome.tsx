@@ -75,7 +75,7 @@ export function ActionBar({ children, className }: { children: React.ReactNode; 
   return (
     <div
       className={cn(
-        "border-rule bg-paper/95 sticky bottom-0 z-20 -mx-5 mt-10 border-t px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm",
+        "border-rule bg-paper/95 sticky bottom-0 z-20 -mx-5 mt-6 border-t sm:mt-10 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm",
         "lg:static lg:mx-0 lg:mt-12 lg:border-t lg:bg-transparent lg:px-0 lg:pt-6 lg:pb-0 lg:backdrop-blur-none",
         className,
       )}
@@ -121,8 +121,10 @@ export function StepIntro({ code, title, text }: { code: string; title: string; 
   return (
     <div>
       <p className="label-mono text-mark-ink">Schritt {code}</p>
-      <h1 className="font-display mt-2 text-[2.5rem] leading-[0.95] font-semibold tracking-tight lg:text-[3.25rem]">{title}</h1>
-      <p className="text-ink-2 mt-3 max-w-[34rem] text-[0.9375rem] leading-relaxed">{text}</p>
+      <h1 className="font-display mt-1.5 text-[2rem] leading-[0.95] font-semibold tracking-tight sm:mt-2 sm:text-[2.5rem] lg:text-[3rem]">
+        {title}
+      </h1>
+      <p className="text-ink-2 mt-2 max-w-[34rem] text-[0.9375rem] leading-relaxed sm:mt-3">{text}</p>
     </div>
   );
 }
@@ -144,7 +146,7 @@ export function Field({
 }) {
   return (
     <div>
-      <div className="mb-2 flex items-baseline justify-between gap-3">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 sm:mb-2">
         <label htmlFor={htmlFor} className="label-mono text-ink">
           {label}
         </label>
@@ -156,11 +158,11 @@ export function Field({
           {error}
         </p>
       ) : hint ? (
-        <p className="text-steel mt-2 text-sm">{hint}</p>
+        <p className="text-steel mt-1.5 text-[0.8125rem] sm:mt-2 sm:text-sm">{hint}</p>
       ) : null}
     </div>
   );
 }
 
 export const inputClass =
-  "border-rule focus:border-ink placeholder:text-steel h-12 w-full rounded-[3px] border bg-[#fbfaf7] px-3.5 text-base outline-none transition-colors aria-invalid:border-deadline-urgent";
+  "border-rule focus:border-ink placeholder:text-steel h-11 w-full rounded-[3px] sm:h-12 border bg-[#fbfaf7] px-3.5 text-base outline-none transition-colors aria-invalid:border-deadline-urgent";

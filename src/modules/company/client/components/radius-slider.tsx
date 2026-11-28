@@ -11,16 +11,19 @@ export function RadiusSlider({
   onChange,
   id,
   className,
+  compact,
 }: {
   value: number;
   onChange: (v: number) => void;
   id?: string;
   className?: string;
+  /** kleinere Zahl, weniger Abstand */
+  compact?: boolean;
 }) {
   return (
     <div className={className}>
       <div className="flex items-baseline justify-between">
-        <span className="font-display text-5xl leading-none font-semibold tabular">
+        <span className={cn("font-display leading-none font-semibold tabular", compact ? "text-4xl" : "text-5xl")}>
           {value}
           <span className="text-steel ml-1.5 font-sans text-base font-normal">km</span>
         </span>
@@ -35,7 +38,7 @@ export function RadiusSlider({
         onValueChange={(v) => onChange(v[0] ?? value)}
         aria-label="Suchradius in Kilometern"
         className={cn(
-          "mt-6 py-3",
+          compact ? "mt-3 py-3" : "mt-6 py-3",
           "[&_[data-slot=slider-track]]:bg-rule [&_[data-slot=slider-track]]:h-[3px] [&_[data-slot=slider-track]]:rounded-none",
           "[&_[data-slot=slider-range]]:bg-mark-ink",
           "[&_[data-slot=slider-thumb]]:border-ink [&_[data-slot=slider-thumb]]:bg-paper [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2",

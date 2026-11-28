@@ -17,7 +17,7 @@ type StepProps = {
 
 export function StepCompany({ draft, errors, patch, onPreset }: StepProps & { onPreset: (key: string) => void }) {
   return (
-    <div className="space-y-9">
+    <div className="space-y-6 sm:space-y-9">
       <StepIntro
         code="01"
         title="Ihr Unternehmen"
@@ -25,41 +25,39 @@ export function StepCompany({ draft, errors, patch, onPreset }: StepProps & { on
       />
 
       <div>
-        <p className="label-mono text-ink mb-2.5">Beispielunternehmen</p>
-        <div className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:overflow-visible lg:px-0">
-          <ul className="flex w-max gap-2 lg:w-auto lg:flex-wrap">
-            {COMPANY_PRESETS.map((p) => {
-              const on = draft.presetKey === p.key;
-              return (
-                <li key={p.key}>
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => onPreset(p.key)}
-                    className={cn(
-                      "flex h-auto min-h-14 w-[12.5rem] flex-col items-start justify-center rounded-[3px] border px-3 py-2 text-left transition-colors",
-                      on ? "border-ink bg-ink text-paper" : "border-rule hover:border-ink bg-[#fbfaf7]",
-                    )}
-                  >
-                    <span className="flex w-full items-center justify-between gap-2 text-sm font-medium">
-                      {p.short}
-                      {on && <Check className="text-mark size-4" aria-hidden />}
-                    </span>
-                    <span className={cn("mt-0.5 font-mono text-[0.6875rem]", on ? "text-[#b9b4aa]" : "text-steel")}>
-                      {p.location} · {p.searchRadiusKm} km
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-        <p className="text-steel mt-2 text-sm">Demo-Daten füllen nur das Formular vor – Sie können alles ändern.</p>
+        <p className="label-mono text-ink mb-2">Beispielunternehmen</p>
+        <ul className="border-rule divide-rule divide-y border bg-[#fbfaf7]">
+          {COMPANY_PRESETS.map((p, i) => {
+            const on = draft.presetKey === p.key;
+            return (
+              <li key={p.key}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onPreset(p.key)}
+                  className={cn(
+                    "grid min-h-11 w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 text-left transition-colors",
+                    on ? "bg-ink text-paper" : "hover:bg-concrete",
+                  )}
+                >
+                  <span className={cn("font-mono text-[0.6875rem] tabular", on ? "text-mark" : "text-steel")}>
+                    {on ? <Check className="size-3.5" aria-hidden /> : String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="truncate text-[0.9375rem] font-medium">{p.short}</span>
+                  <span className={cn("text-[0.8125rem] whitespace-nowrap", on ? "text-[#d3cfc6]" : "text-steel")}>
+                    {p.location} · <span className="font-mono text-xs tabular">{p.searchRadiusKm} km</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-steel mt-1.5 text-[0.8125rem]">Demo-Daten füllen nur das Formular vor – alles bleibt änderbar.</p>
       </div>
 
       <div className="flex items-center gap-3" aria-hidden>
         <span className="bg-rule h-px flex-1" />
-        <span className="label-mono text-steel">oder eigene Angaben</span>
+        <span className="label-mono text-steel tracking-[0.04em]">oder eigene Angaben</span>
         <span className="bg-rule h-px flex-1" />
       </div>
 
@@ -103,7 +101,7 @@ export function StepCompany({ draft, errors, patch, onPreset }: StepProps & { on
 
 export function StepLocation({ draft, errors, patch }: StepProps) {
   return (
-    <div className="space-y-9">
+    <div className="space-y-7 sm:space-y-9">
       <StepIntro
         code="02"
         title="Standort & Radius"
@@ -142,7 +140,7 @@ export function StepLocation({ draft, errors, patch }: StepProps) {
 
 export function StepServices({ draft, errors, patch }: StepProps) {
   return (
-    <div className="space-y-9">
+    <div className="space-y-7 sm:space-y-9">
       <StepIntro
         code="03"
         title="Leistungen"
