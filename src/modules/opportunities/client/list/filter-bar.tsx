@@ -21,10 +21,20 @@ type Props = {
   reset: () => void;
   radiusKm: number | null;
   resultCount: number | null;
+  /** Mobile: zusätzliche Schaltfläche in Zeile 2 (z. B. Liste/Karte) */
+  mobileExtra?: React.ReactNode;
 };
 
 /** Suchfeld mit Entprellung – schreibt nach 250 ms in die URL. */
-function SearchField({ value, onCommit, className }: { value: string; onCommit: (v: string) => void; className?: string }) {
+function SearchField({
+  value,
+  onCommit,
+  className,
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  className?: string;
+}) {
   const [local, setLocal] = useState(value);
   const committed = useRef(value);
   useEffect(() => {
@@ -128,13 +138,19 @@ function distanceOptions(radiusKm: number | null) {
     { value: "", label: "beliebig" },
     ...[...set]
       .sort((a, b) => a - b)
-      .map((d) => ({ value: String(d), label: d === radiusKm ? `≤ ${d} km (Radius)` : `≤ ${d} km` })),
+      .map((d) => ({
+        value: String(d),
+        label: d === radiusKm ? `≤ ${d} km (Radius)` : `≤ ${d} km`,
+      })),
   ];
 }
 
-const recSelectOptions = RECOMMENDATION_OPTIONS.map((o) => ({ value: o.value ?? "", label: o.label }));
+const recSelectOptions = RECOMMENDATION_OPTIONS.map((o) => ({
+  value: o.value ?? "",
+  label: o.label,
+}));
 
-export function FilterBar({ state, update, reset, radiusKm, resultCount }: Props) {
+export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileExtra }: Props) {
   const active = activeFilterCount(state);
   const distOpts = distanceOptions(radiusKm);
 
@@ -185,103 +201,111 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount }: Props
       </div>
 
       {/* Mobile/Tablet: Suche + Sheet */}
-      <div className="flex items-center gap-2 lg:hidden">
-        <SearchField value={state.query} onCommit={(q) => update({ query: q })} className="h-9 flex-1" />
-        <Sheet>
-          <SheetTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                "border-rule bg-card relative inline-flex h-9 items-center gap-1.5 rounded-[3px] border px-3 text-sm font-medium",
-                active > 0 && "border-ink",
-              )}
+      <div className="flex flex-col gap-2 lg:hidden">
+        <SearchField value={state.query} onCommit={(q) => update({ query: q })} className="h-9 w-full" />
+        <div className="flex items-center gap-2">
+          <Sheet>
+            <SheetTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  "border-rule bg-card relative inline-flex h-8 items-center gap-1.5 rounded-[3px] border px-2.5 text-[0.8125rem] font-medium",
+                  active > 0 && "border-ink",
+                )}
+              >
+                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                Filter
+                {active > 0 && (
+                  <span className="bg-mark-ink tabular grid h-4 min-w-4 place-items-center rounded-[2px] px-1 font-mono text-[0.625rem] text-white">
+                    {active}
+                  </span>
+                )}
+              </button>
+            </SheetTrigger>
+            <SheetContent
+              side="bottom"
+              showCloseButton={false}
+              className="bg-paper max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[4px] border-t border-rule p-0 pb-[env(safe-area-inset-bottom)] shadow-none"
             >
-              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-              Filter
-              {active > 0 && (
-                <span className="bg-mark-ink tabular grid h-4 min-w-4 place-items-center rounded-[2px] px-1 font-mono text-[0.625rem] text-white">
-                  {active}
-                </span>
-              )}
-            </button>
-          </SheetTrigger>
-          <SheetContent
-            side="bottom"
-            showCloseButton={false}
-            className="bg-paper max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[4px] border-t border-rule p-0 pb-[env(safe-area-inset-bottom)] shadow-none"
-          >
-            <div className="border-rule flex items-center justify-between border-b px-4 py-3">
-              <div>
-                <SheetTitle className="font-display text-xl font-semibold">Filter & Sortierung</SheetTitle>
-                <SheetDescription className="text-steel font-mono text-xs">
-                  {resultCount === null ? "…" : `${resultCount} Treffer`}
-                </SheetDescription>
+              <div className="border-rule flex items-center justify-between border-b px-4 py-3">
+                <div>
+                  <SheetTitle className="font-display text-xl font-semibold">Filter & Sortierung</SheetTitle>
+                  <SheetDescription className="text-steel font-mono text-xs">
+                    {resultCount === null ? "…" : `${resultCount} Treffer`}
+                  </SheetDescription>
+                </div>
+                {active > 0 && (
+                  <button type="button" onClick={reset} className="text-ink-2 text-sm underline underline-offset-4">
+                    Zurücksetzen
+                  </button>
+                )}
               </div>
-              {active > 0 && (
-                <button type="button" onClick={reset} className="text-ink-2 text-sm underline underline-offset-4">
-                  Zurücksetzen
-                </button>
-              )}
-            </div>
-            <div className="flex flex-col gap-5 px-4 py-4">
-              <fieldset>
-                <legend className="label-mono text-steel mb-2">Mindest-Score</legend>
-                <Segmented
-                  size="lg"
-                  className="flex w-full"
-                  label="Mindest-Score"
-                  options={MIN_SCORE_OPTIONS}
-                  value={state.minScore as (typeof MIN_SCORE_OPTIONS)[number]["value"]}
-                  onChange={(v) => update({ minScore: v })}
-                />
-              </fieldset>
-              <fieldset>
-                <legend className="label-mono text-steel mb-2">Empfehlung</legend>
-                <Segmented
-                  size="lg"
-                  className="flex w-full"
-                  label="Empfehlung"
-                  options={[
-                    { value: null, label: "Alle" },
-                    { value: "pursue", label: "Verfolgen" },
-                    { value: "review", label: "Prüfen" },
-                    { value: "skip", label: "Nein" },
-                  ]}
-                  value={state.recommendation}
-                  onChange={(v) => update({ recommendation: v as Recommendation | null })}
-                />
-              </fieldset>
-              <fieldset>
-                <legend className="label-mono text-steel mb-2">Max. Entfernung</legend>
-                <LabeledSelect
-                  label="km"
-                  value={state.maxDistanceKm ? String(state.maxDistanceKm) : ""}
-                  options={distOpts}
-                  onChange={(v) => update({ maxDistanceKm: v ? Number(v) : null })}
-                  className="h-10 w-full"
-                />
-              </fieldset>
-              <fieldset>
-                <legend className="label-mono text-steel mb-2">Sortierung</legend>
-                <Segmented
-                  size="lg"
-                  className="flex w-full"
-                  label="Sortierung"
-                  options={SORT_OPTIONS}
-                  value={state.sort}
-                  onChange={(v) => update({ sort: v as MatchSort })}
-                />
-              </fieldset>
-            </div>
-            <div className="border-rule bg-paper sticky bottom-0 border-t px-4 py-3">
-              <SheetClose asChild>
-                <button type="button" className="bg-ink text-paper h-11 w-full rounded-[3px] text-sm font-medium">
-                  {resultCount === null ? "Anwenden" : `${resultCount} Treffer anzeigen`}
-                </button>
-              </SheetClose>
-            </div>
-          </SheetContent>
-        </Sheet>
+              <div className="flex flex-col gap-5 px-4 py-4">
+                <fieldset>
+                  <legend className="label-mono text-steel mb-2">Mindest-Score</legend>
+                  <Segmented
+                    size="lg"
+                    className="flex w-full"
+                    label="Mindest-Score"
+                    options={MIN_SCORE_OPTIONS}
+                    value={state.minScore as (typeof MIN_SCORE_OPTIONS)[number]["value"]}
+                    onChange={(v) => update({ minScore: v })}
+                  />
+                </fieldset>
+                <fieldset>
+                  <legend className="label-mono text-steel mb-2">Empfehlung</legend>
+                  <Segmented
+                    size="lg"
+                    className="flex w-full"
+                    label="Empfehlung"
+                    options={[
+                      { value: null, label: "Alle" },
+                      { value: "pursue", label: "Verfolgen" },
+                      { value: "review", label: "Prüfen" },
+                      { value: "skip", label: "Nein" },
+                    ]}
+                    value={state.recommendation}
+                    onChange={(v) => update({ recommendation: v as Recommendation | null })}
+                  />
+                </fieldset>
+                <fieldset>
+                  <legend className="label-mono text-steel mb-2">Max. Entfernung</legend>
+                  <LabeledSelect
+                    label="km"
+                    value={state.maxDistanceKm ? String(state.maxDistanceKm) : ""}
+                    options={distOpts}
+                    onChange={(v) => update({ maxDistanceKm: v ? Number(v) : null })}
+                    className="h-10 w-full"
+                  />
+                </fieldset>
+                <fieldset>
+                  <legend className="label-mono text-steel mb-2">Sortierung</legend>
+                  <Segmented
+                    size="lg"
+                    className="flex w-full"
+                    label="Sortierung"
+                    options={SORT_OPTIONS}
+                    value={state.sort}
+                    onChange={(v) => update({ sort: v as MatchSort })}
+                  />
+                </fieldset>
+              </div>
+              <div className="border-rule bg-paper sticky bottom-0 border-t px-4 py-3">
+                <SheetClose asChild>
+                  <button type="button" className="bg-ink text-paper h-11 w-full rounded-[3px] text-sm font-medium">
+                    {resultCount === null ? "Anwenden" : `${resultCount} Treffer anzeigen`}
+                  </button>
+                </SheetClose>
+              </div>
+            </SheetContent>
+          </Sheet>
+          {mobileExtra}
+          <span className="text-steel ml-auto truncate font-mono text-[0.6875rem]">
+            {resultCount === null
+              ? ""
+              : `${resultCount} Treffer · ${SORT_OPTIONS.find((o) => o.value === state.sort)?.label}`}
+          </span>
+        </div>
       </div>
     </>
   );

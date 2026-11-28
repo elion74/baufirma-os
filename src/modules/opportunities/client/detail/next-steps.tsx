@@ -121,9 +121,7 @@ export function NextStepsPanel({ match, hasLetter }: { match: Match; hasLetter: 
             erstellen und anpassen
           </Step>
         </ol>
-        <div className="mt-3">
-          <TakeOverButton match={match} />
-        </div>
+
       </div>
     </section>
   );

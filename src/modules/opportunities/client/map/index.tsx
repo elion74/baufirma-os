@@ -452,15 +452,15 @@ export default function OpportunityMap({
 
       {/* Legende */}
       <div
-        className={`fs-legend pointer-events-none absolute bottom-7 left-3 @xl:bottom-3 ${selected ? "hidden @xl:flex" : "flex"}`}
+        className={`fs-legend pointer-events-none absolute right-3 bottom-7 left-3 flex-wrap gap-y-1 @xl:right-auto @xl:bottom-3 ${selected ? "hidden @xl:flex" : "flex"}`}
         aria-label="Legende Match-Score"
       >
         <span className="text-steel">Score</span>
-        <LegendItem color={TIER_COLOR.top} label="≥80" />
+        <LegendItem color={TIER_COLOR.top} label="≥80 Top" />
         <LegendItem color={TIER_COLOR.good} label="60–79" />
         <LegendItem color={TIER_COLOR.fair} label="40–59" outline={view === "2d"} />
         <LegendItem color={TIER_COLOR.low} label="<40" />
-        <LegendItem color={TIER_COLOR.none} label="n. b." />
+        <LegendItem color={TIER_COLOR.none} label="ohne Score" />
       </div>
 
       {selected && (

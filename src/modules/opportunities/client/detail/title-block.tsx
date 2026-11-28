@@ -4,15 +4,7 @@ import { formatDate, formatDistance, formatMoney } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { CpvChip, DeadlinePill, Unknown } from "../ui";
 
-function Cell({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
+function Cell({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("border-rule min-w-0 px-3.5 py-2.5", className)}>
       <dt className="label-mono text-steel">{label}</dt>
@@ -25,7 +17,16 @@ function Cell({
  * „Schriftfeld“ wie auf einem Bauplan: Projekt, Auftraggeber, Kennungen, Daten.
  * Fehlende Angaben werden als solche ausgewiesen – nie geschätzt.
  */
-export function TitleBlock({ match, aside }: { match: Match; aside?: React.ReactNode }) {
+export function TitleBlock({
+  match,
+  aside,
+  summary,
+}: {
+  match: Match;
+  aside?: React.ReactNode;
+  /** Entscheidungsleiste direkt unter dem Projekttitel */
+  summary?: React.ReactNode;
+}) {
   const t = match.tender;
   return (
     <section aria-labelledby="schriftfeld-titel" className="border-ink bg-card border">
@@ -33,7 +34,9 @@ export function TitleBlock({ match, aside }: { match: Match; aside?: React.React
         <div className="min-w-0">
           {/* Kopfzeile */}
           <div className="border-rule flex items-center justify-between gap-3 border-b px-3.5 py-1.5">
-            <span className="label-mono text-steel">Schriftfeld<span className="hidden sm:inline"> · Ausschreibung</span></span>
+            <span className="label-mono text-steel">
+              Schriftfeld<span className="hidden sm:inline"> · Ausschreibung</span>
+            </span>
             <span className="label-mono text-steel tabular">
               <span className="hidden sm:inline">Blatt </span>
               {t.externalId ?? "—"}
@@ -48,6 +51,7 @@ export function TitleBlock({ match, aside }: { match: Match; aside?: React.React
               {t.title}
             </h1>
           </div>
+          {summary && <div className="border-ink border-b">{summary}</div>}
           <dl className="grid grid-cols-2 lg:grid-cols-4">
             <Cell label="Auftraggeber" className="col-span-2 border-b lg:col-span-2 lg:border-r">
               {t.buyer ?? <Unknown />}
@@ -72,7 +76,11 @@ export function TitleBlock({ match, aside }: { match: Match; aside?: React.React
               )}
             </Cell>
             <Cell label="Veröffentlicht" className="border-r border-b">
-              {t.publicationDate ? <span className="tabular font-mono">{formatDate(t.publicationDate)}</span> : <Unknown />}
+              {t.publicationDate ? (
+                <span className="tabular font-mono">{formatDate(t.publicationDate)}</span>
+              ) : (
+                <Unknown />
+              )}
             </Cell>
             <Cell label="Angebotsfrist" className="border-b lg:border-r">
               <span className="flex flex-col items-start gap-1">
