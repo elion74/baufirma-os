@@ -379,10 +379,22 @@ const handlers: Handlers = {
       next.services = input.services;
       changed = true;
     }
+    // Bestätigung ohne eigene Änderung der Leistungen: angezeigte KI-Vorschläge dauerhaft übernehmen
+    // (ohne neue KI-Analyse – das Profil passt ja dazu).
+    let acceptOnly = false;
+    if (!changed && input.services === undefined && input.confirmed && !readJson<boolean>(keys.confirmed(c.id), false)) {
+      const merged = [...new Set([...c.services, ...(parseAiProfile(c.aiProfile)?.services ?? [])])].slice(0, 20);
+      if (merged.length !== c.services.length) {
+        next.services = merged;
+        changed = acceptOnly = true;
+      }
+    }
     if (changed) {
       c = await backend().company.upsert.mutate(next);
-      writeJson(keys.profileJob(c.id), null, "session");
-      startProfileJob(c.id); // Profil passt nicht mehr zu den Stammdaten
+      if (!acceptOnly) {
+        writeJson(keys.profileJob(c.id), null, "session");
+        startProfileJob(c.id); // Profil passt nicht mehr zu den Stammdaten
+      }
     }
     if (input.searchRadiusKm !== undefined) writeJson(keys.radius(c.id), input.searchRadiusKm);
     if (input.confirmed !== undefined) writeJson(keys.confirmed(c.id), input.confirmed);

@@ -253,7 +253,9 @@ export function toCompanyView(
     website: c.website,
     location: { label, point: toPoint(c.latitude, c.longitude) },
     locations,
-    services: dedupe([...c.services, ...(ai?.services ?? [])]),
+    // Vor der Bestätigung: KI-Vorschläge zum Prüfen dazu. Danach gilt allein die gespeicherte Liste –
+    // sonst kämen in den Einstellungen entfernte Leistungen (und ihre 3D-Bereiche) über das alte KI-Profil zurück.
+    services: local.confirmed ? [...c.services] : dedupe([...c.services, ...(ai?.services ?? [])]),
     specializations: local.specializations ?? ai?.specializations ?? [],
     searchRadiusKm: local.searchRadiusKm,
     profileStatus: local.profileStatus,
