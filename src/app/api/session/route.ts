@@ -10,7 +10,9 @@ import {
   findActiveSession,
   SessionCapacityError,
 } from "@/modules/auth/session-service";
+import { getServerEnv } from "@/shared/config/env";
 import type { SessionStatus } from "@/shared/contracts";
+import { joinEvent } from "@/modules/events/service";
 
 export const runtime = "nodejs";
 
@@ -40,11 +42,37 @@ export async function GET(request: Request) {
   );
 }
 
+/** Optionaler Body `{ event: "<join-token>" }`; alles andere (leer, kein JSON) wird ignoriert. */
+async function readEventToken(request: Request): Promise<string | null> {
+  if (!(request.headers.get("content-type") ?? "").includes("application/json")) return null;
+  try {
+    const body = (await request.json()) as { event?: unknown } | null;
+    return typeof body?.event === "string" ? body.event : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ordnet die Session der offenen Präsentation zu (idempotent). Geschlossene oder unbekannte Tokens werden still
+ * ignoriert – die App bleibt nutzbar, der Teilnehmer erscheint nur in keiner Präsentation.
+ */
+async function attachToEvent(userId: string, eventToken: string | null): Promise<void> {
+  if (!eventToken) return;
+  try {
+    await joinEvent(userId, eventToken);
+  } catch {
+    console.warn("[session] Zuordnung zur Präsentation fehlgeschlagen");
+  }
+}
+
 export async function POST(request: Request) {
+  const eventToken = await readEventToken(request);
   const existingToken = readSessionToken(request);
   if (existingToken) {
     const existingSession = await findActiveSession(existingToken);
     if (existingSession) {
+      await attachToEvent(existingSession.userId, eventToken);
       return NextResponse.json<SessionStatus>(
         sessionResponse(existingSession.userId, existingSession.expiresAt),
       );
@@ -53,6 +81,7 @@ export async function POST(request: Request) {
 
   try {
     const { token, session } = await createSession();
+    await attachToEvent(session.userId, eventToken);
     const response = NextResponse.json<SessionStatus>(
       sessionResponse(session.userId, session.expiresAt),
       { status: 201 },
@@ -62,7 +91,11 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof SessionCapacityError) {
       return NextResponse.json(
-        { error: error.message, code: "SESSION_CAPACITY_REACHED" },
+        {
+          error: error.message,
+          code: "SESSION_CAPACITY_REACHED",
+          maxActiveSessions: getServerEnv().MAX_ACTIVE_SESSIONS,
+        },
         { status: 429 },
       );
     }
