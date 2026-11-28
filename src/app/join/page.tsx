@@ -1,4 +1,13 @@
-/** Platzhalter – wird von WP1 ersetzt. */
-export default function Page() {
-  return <div className="p-8"><p className="label-mono text-steel">WP1</p><h1 className="font-display text-4xl">Einstieg</h1></div>;
+import type { Metadata, Viewport } from "next";
+import { JoinFlow } from "./_components/join-flow";
+
+export const metadata: Metadata = {
+  title: "Teilnehmen",
+  description: "Live-Demo beitreten – in 60 Sekunden zu Ihren passenden Ausschreibungen.",
+};
+
+export const viewport: Viewport = { themeColor: "#111315" };
+
+export default function JoinPage() {
+  return <JoinFlow />;
 }
