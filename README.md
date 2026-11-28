@@ -168,5 +168,10 @@ MapLibre übernimmt Navigation und geografische Darstellung. Three.js beziehungs
 
 - Geocoding-Anbieter und Nutzungsgrenzen
 - Verfügbarkeit und Qualität der benötigten TED-Felder
-- Zwei universelle Agent-Prompts für die Zusammenarbeit
+
+## Agent-Aufteilung
+
+- Maxim: [Frontend-Orchestrator](prompts/MAXIM_FRONTEND_ORCHESTRATOR.md)
+- Elion: [Backend-Orchestrator](prompts/ELION_BACKEND_ORCHESTRATOR.md)
+- Gemeinsamer API-Vertrag: `src/shared/contracts/`
 
