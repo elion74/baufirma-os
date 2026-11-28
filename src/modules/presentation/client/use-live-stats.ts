@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useApiQuery } from "@/shared/api/hooks";
+import { dataMode } from "@/shared/api/transport";
 import type { PublicStats } from "@/shared/view-models/presentation";
 
 /** Wie lange ein neues Unternehmen als „Neu“ hervorgehoben wird. */
@@ -175,3 +176,12 @@ export const fmtTime = (ms: number) =>
     minute: "2-digit",
     second: "2-digit",
   });
+
+/** Datenquelle („mock“ | „live“ | „mixed“) – nur clientseitig lesbar (Cookie/ENV). */
+export function useDataMode() {
+  return useSyncExternalStore(
+    () => () => {},
+    () => dataMode(),
+    () => "live" as const,
+  );
+}

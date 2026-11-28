@@ -182,7 +182,7 @@ function LimitScreen({ max }: { max: number }) {
       </p>
       <SeatGrid max={max} />
       <Link
-        href="/present"
+        href="/present?from=limit"
         className="border-chalk/80 hover:bg-chalk hover:text-night mt-8 inline-flex h-12 w-full items-center justify-center rounded-[3px] border text-base font-medium transition-colors sm:w-auto sm:px-6"
       >
         Live-Ansicht öffnen

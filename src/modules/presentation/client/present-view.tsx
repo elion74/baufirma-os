@@ -10,7 +10,7 @@ import { PresentMobile } from "./present-mobile";
 import { SurveyMark } from "./survey-mark";
 import {
   fmtTime,
-  useClock,
+  useDataMode,
   useLiveStats,
   useReducedMotion,
   useViewport,
@@ -132,10 +132,10 @@ function BeamerStage({ vp }: { vp: { w: number; h: number } }) {
   return (
     <div className="dark bg-night text-chalk fixed inset-0 overflow-hidden">
       <div
-        className="absolute top-1/2 left-1/2 grid h-[1080px] w-[1920px] grid-rows-[96px_1fr_76px]"
+        className="absolute top-1/2 left-1/2 grid h-[1080px] w-[1920px] grid-rows-[104px_1fr_80px]"
         style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
       >
-        <Header offline={offline} updatedAt={updatedAt} />
+        <Header offline={offline} updatedAt={updatedAt} data={data} />
 
         <main className="grid min-h-0 grid-cols-[1248px_1fr]">
           {/* Plan */}
@@ -148,16 +148,15 @@ function BeamerStage({ vp }: { vp: { w: number; h: number } }) {
               loading={!data}
               center={center}
             />
-            <PlanCaption spot={spot} data={data} />
+            <PlanCaption spot={spot} />
             <FreshBanner fresh={arrivals.fresh} />
             <Legend />
           </section>
 
           {/* Rechte Spalte */}
-          <aside className="border-chalk/10 flex min-h-0 flex-col border-l px-14 pt-10 pb-8">
-            <JoinBlock reduced={reduced} />
+          <aside className="border-chalk/15 flex min-h-0 flex-col border-l px-14 pt-9 pb-8">
+            <JoinBlock />
             <Counters data={data} />
-            <ArrivalLog log={arrivals.log} />
           </aside>
         </main>
 
@@ -170,78 +169,91 @@ function BeamerStage({ vp }: { vp: { w: number; h: number } }) {
 function Header({
   offline,
   updatedAt,
+  data,
 }: {
   offline: boolean;
   updatedAt: number;
+  data: PublicStats | undefined;
 }) {
-  const now = useClock();
+  const mode = useDataMode();
   return (
-    <header className="border-chalk/10 flex items-center justify-between border-b px-14">
-      <div className="flex items-center gap-5">
-        <SurveyMark className="text-mark size-10" />
+    <header className="border-chalk/15 flex items-center justify-between gap-8 border-b px-14">
+      <div className="flex min-w-0 items-center gap-5">
+        <SurveyMark className="text-chalk size-10 shrink-0" />
         <span className="font-display text-[44px] leading-none font-semibold tracking-tight">
           Foresight
         </span>
-        <span className="bg-chalk/20 mx-3 h-9 w-px" />
-        <span className="font-display text-chalk/80 text-[34px] leading-none font-medium">
-          Der Plan wächst
-        </span>
+        <span className="bg-chalk/30 mx-3 h-10 w-px shrink-0" />
+        {/* Eine klare Schlagzeile des Live-Zustands */}
+        <p className="font-display truncate text-[46px] leading-none font-semibold tabular-nums">
+          {data ? (
+            <>
+              {data.companies} Unternehmen
+              <span className="text-chalk/45 mx-3">·</span>
+              {data.scoredMatches} Treffer
+              <span className="text-chalk/45 mx-3">·</span>
+              {data.tenders} Ausschreibungen
+            </>
+          ) : (
+            <span className="text-chalk/75">Der Plan wird aufgebaut …</span>
+          )}
+        </p>
       </div>
-      <div className="flex items-center gap-8 font-mono text-[15px] tracking-[0.12em] uppercase">
+      <div className="flex shrink-0 items-center gap-6 font-mono text-[20px] tracking-[0.08em] uppercase">
+        {mode !== "live" && (
+          <span className="border-chalk/40 text-chalk/80 rounded-[3px] border px-2.5 py-1 text-[16px] tracking-[0.1em]">
+            Demo-Daten
+          </span>
+        )}
         {offline ? (
-          <span className="flex items-center gap-3 text-[#e8a317]">
-            <span className="size-2.5 rounded-full bg-[#e8a317]" />
+          <span className="flex max-w-[560px] items-center gap-3 text-[18px] leading-tight text-[#e8a317]">
+            <span className="size-3 shrink-0 rounded-full bg-[#e8a317]" />
             Letzte Aktualisierung {updatedAt ? fmtTime(updatedAt) : "–"} ·
             Verbindung wird wiederhergestellt
           </span>
         ) : (
-          <span className="text-chalk/70 flex items-center gap-3">
-            <span className={cn("bg-mark size-2.5 rounded-full", s.liveDot)} />
-            Live · Stand {updatedAt ? fmtTime(updatedAt) : "–"}
+          <span className="text-chalk/85 flex items-center gap-3">
+            <span className={cn("bg-mark size-3 rounded-full", s.liveDot)} />
+            Live · {updatedAt ? fmtTime(updatedAt) : "–"}
           </span>
         )}
-        <span className="text-chalk/40">
-          Blatt 01 · {now ? fmtTime(now).slice(0, 5) : "--:--"}
-        </span>
       </div>
     </header>
   );
 }
 
-function PlanCaption({
-  spot,
-  data,
-}: {
-  spot: SpotlightInfo | null;
-  data: PublicStats | undefined;
-}) {
+function PlanCaption({ spot }: { spot: SpotlightInfo | null }) {
   if (spot) {
     return (
       <div
         key={spot.id}
-        className={cn("absolute top-9 left-14 w-[350px]", s.riseIn)}
+        className={cn("absolute top-9 left-14 w-[360px]", s.riseIn)}
       >
-        <p className="text-mark font-mono text-[15px] tracking-[0.16em] uppercase">
+        <p className="text-mark font-mono text-[20px] tracking-[0.12em] uppercase">
           Spotlight · Projekt {String(spot.no).padStart(2, "0")}
-          {spot.region ? ` · ${spot.region}` : ""}
         </p>
+        {spot.region && (
+          <p className="text-chalk/80 mt-1 font-mono text-[20px] tracking-[0.08em] uppercase">
+            {spot.region}
+          </p>
+        )}
         <h2
-          className="font-display mt-3 line-clamp-5 text-[42px] leading-[1.02] font-semibold text-balance hyphens-auto"
+          className="font-display mt-3 line-clamp-5 text-[44px] leading-[1.02] font-semibold text-balance hyphens-auto"
           lang="de"
         >
           {spot.title}
         </h2>
-        <p className="text-chalk/85 mt-4 text-[22px] leading-snug">
+        <p className="text-chalk/90 mt-4 text-[24px] leading-snug">
           <span className="text-mark font-semibold">
             {spot.count} unterschiedliche Unternehmen
           </span>{" "}
           passen zu diesem Projekt
         </p>
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {spot.companies.slice(0, 6).map((c) => (
+        <ul className="mt-4 flex flex-col gap-2">
+          {spot.companies.slice(0, 4).map((c) => (
             <li
               key={c.key}
-              className="border-mark/50 text-chalk/90 rounded-[3px] border px-2.5 py-1 font-mono text-[13px] tracking-[0.08em] uppercase"
+              className="text-chalk/85 border-chalk/50 border-l-2 pl-3 text-[20px] leading-tight"
             >
               {c.label}
             </li>
@@ -251,26 +263,17 @@ function PlanCaption({
     );
   }
   return (
-    <div className={cn("absolute top-9 left-14 w-[350px]", s.fadeIn)}>
-      <p className="text-chalk/50 font-mono text-[15px] tracking-[0.16em] uppercase">
-        Live-Vermessung
+    <div className={cn("absolute top-9 left-14 w-[360px]", s.fadeIn)}>
+      <p className="text-chalk/75 font-mono text-[20px] tracking-[0.12em] uppercase">
+        So liest man den Plan
       </p>
-      <h2 className="font-display mt-3 text-[52px] leading-[1.0] font-semibold">
-        {data ? (
-          <>
-            {data.companies}{" "}
-            {data.companies === 1 ? "Unternehmen" : "Unternehmen"}
-            <br />
-            <span className="text-mark">{data.scoredMatches} Treffer</span>
-            <br />
-            <span className="text-chalk/50">
-              in {data.tenders} Ausschreibungen
-            </span>
-          </>
-        ) : (
-          "Der Plan wird aufgebaut"
-        )}
-      </h2>
+      <p className="font-display mt-3 text-[38px] leading-[1.08] font-semibold">
+        Jeder Punkt ist ein Unternehmen aus dem Saal.
+      </p>
+      <p className="text-chalk/80 mt-4 text-[24px] leading-snug">
+        Linien führen zu den öffentlichen Ausschreibungen im inneren Ring, die
+        zu ihm passen.
+      </p>
     </div>
   );
 }
@@ -281,17 +284,17 @@ function FreshBanner({ fresh }: { fresh: Arrival[] }) {
   return (
     <div
       key={a.anonId}
-      className={cn("absolute bottom-[112px] left-14 w-[350px]", s.callout)}
+      className={cn("absolute bottom-[150px] left-14 w-[360px]", s.callout)}
     >
-      <p className="text-mark flex items-center gap-2.5 font-mono text-[15px] tracking-[0.16em] uppercase">
-        <span className="bg-mark size-2.5 rounded-full" />
+      <p className="text-mark flex items-center gap-3 font-mono text-[20px] tracking-[0.12em] uppercase">
+        <span className="bg-mark size-3 rounded-full" />
         Gerade gescannt{fresh.length > 1 ? ` · +${fresh.length - 1}` : ""}
       </p>
-      <p className="font-display mt-2 text-[48px] leading-[1.0] font-semibold">
+      <p className="font-display mt-2 text-[44px] leading-[1.02] font-semibold">
         <span className="text-mark">Neu</span> ·{" "}
         {a.serviceClass ?? "Bauleistung"}
         <br />
-        <span className="text-chalk/80">{a.bundesland ?? "Region offen"}</span>
+        <span className="text-chalk/85">{a.bundesland ?? "Region offen"}</span>
       </p>
     </div>
   );
@@ -299,93 +302,76 @@ function FreshBanner({ fresh }: { fresh: Arrival[] }) {
 
 function Legend() {
   return (
-    <ul className="text-chalk/60 absolute bottom-8 left-14 grid w-[350px] grid-cols-2 gap-x-6 gap-y-3 font-mono text-[13px] tracking-[0.1em] uppercase">
-      <li className="flex items-center gap-2.5">
-        <svg viewBox="-10 -10 20 20" className="size-5" aria-hidden>
-          <circle r="6" fill="#111315" stroke="#F2EFE6" strokeWidth="1.6" />
-          <circle r="1.6" fill="#F2EFE6" />
+    <ul className="text-chalk/80 absolute bottom-8 left-14 grid w-[380px] grid-cols-2 gap-x-6 gap-y-3 text-[20px]">
+      <li className="flex items-center gap-3">
+        <svg viewBox="-12 -12 24 24" className="size-6 shrink-0" aria-hidden>
+          <circle r="8" fill="#111315" stroke="#F2EFE6" strokeWidth="2.2" />
+          <circle r="2.2" fill="#F2EFE6" />
         </svg>
         Unternehmen
       </li>
-      <li className="flex items-center gap-2.5">
-        <svg viewBox="-10 -10 20 20" className="size-5" aria-hidden>
+      <li className="flex items-center gap-3">
+        <svg viewBox="-12 -12 24 24" className="size-6 shrink-0" aria-hidden>
           <rect
-            x="-5"
-            y="-5"
-            width="10"
-            height="10"
+            x="-7"
+            y="-7"
+            width="14"
+            height="14"
             fill="#111315"
             stroke="#F2EFE6"
-            strokeWidth="1.6"
+            strokeWidth="2.2"
           />
         </svg>
         Ausschreibung
       </li>
-      <li className="flex items-center gap-2.5">
-        <span className="bg-mark h-[2px] w-7" />
+      <li className="flex items-center gap-3">
+        <span className="bg-mark h-[3px] w-7 shrink-0" />
         Top-Treffer
       </li>
-      <li className="flex items-center gap-2.5">
-        <span className="bg-chalk/40 h-px w-7" />
+      <li className="flex items-center gap-3">
+        <span className="bg-chalk/60 h-[2px] w-7 shrink-0" />
         Treffer
       </li>
     </ul>
   );
 }
 
-function JoinBlock({ reduced }: { reduced: boolean }) {
+function JoinBlock() {
   return (
-    <div className="flex items-start gap-8">
-      <div className="relative shrink-0 rounded-[4px] bg-white p-3.5">
-        {/* eslint-disable-next-line @next/next/no-img-element -- statisches SVG, kein Optimieren nötig */}
-        <img
-          src="/qr-join.svg"
-          alt={`QR-Code: ${JOIN_URL_LABEL}`}
-          width={224}
-          height={224}
-          className="block size-[224px]"
-        />
-        {!reduced && (
-          <span
-            aria-hidden
-            className={cn(
-              "bg-mark/70 pointer-events-none absolute inset-x-1 top-2 h-[2px]",
-              s.scan,
-            )}
-            style={{ ["--scan-h" as string]: "238px" }}
+    <div>
+      <div className="flex items-start gap-8">
+        <div className="shrink-0 rounded-[4px] bg-white p-3.5">
+          {/* eslint-disable-next-line @next/next/no-img-element -- statisches SVG */}
+          <img
+            src="/qr-join.svg"
+            alt={`QR-Code: ${JOIN_URL_LABEL}`}
+            width={232}
+            height={232}
+            className="block size-[232px]"
           />
-        )}
-        {/* Passermarken */}
-        <span
-          aria-hidden
-          className="border-mark absolute -top-2 -left-2 size-5 border-t-2 border-l-2"
-        />
-        <span
-          aria-hidden
-          className="border-mark absolute -right-2 -bottom-2 size-5 border-r-2 border-b-2"
-        />
+        </div>
+        <div className="pt-1">
+          <p className="text-chalk/75 font-mono text-[20px] tracking-[0.12em] uppercase">
+            Mitmachen
+          </p>
+          <ol className="font-display mt-3 space-y-1.5 text-[36px] leading-[1.05] font-semibold whitespace-nowrap">
+            <li>
+              <span className="text-chalk/55 mr-2 tabular-nums">1</span>Scannen
+            </li>
+            <li>
+              <span className="text-chalk/55 mr-2 tabular-nums">2</span>
+              Unternehmen wählen
+            </li>
+            <li>
+              <span className="text-chalk/55 mr-2 tabular-nums">3</span>Live
+              mitverfolgen
+            </li>
+          </ol>
+        </div>
       </div>
-      <div className="pt-1">
-        <p className="text-mark font-mono text-[14px] tracking-[0.16em] uppercase">
-          Mitmachen
-        </p>
-        <ol className="font-display mt-3 space-y-1 text-[34px] leading-[1.05] whitespace-nowrap font-semibold">
-          <li>
-            <span className="text-chalk/40 mr-2 tabular-nums">1</span>Scannen
-          </li>
-          <li>
-            <span className="text-chalk/40 mr-2 tabular-nums">2</span>
-            Unternehmen wählen
-          </li>
-          <li>
-            <span className="text-chalk/40 mr-2 tabular-nums">3</span>Live
-            mitverfolgen
-          </li>
-        </ol>
-        <p className="text-chalk/60 mt-5 font-mono text-[15px] tracking-[0.04em]">
-          {JOIN_URL_LABEL}
-        </p>
-      </div>
+      <p className="font-display text-chalk mt-5 text-[38px] leading-none font-semibold tracking-tight">
+        foresight.maximwerner.de<span className="text-chalk/70">/join</span>
+      </p>
     </div>
   );
 }
@@ -405,7 +391,7 @@ function Counter({
 }) {
   return (
     <div>
-      <p className="text-chalk/60 mb-2.5 font-mono text-[14px] tracking-[0.14em] uppercase">
+      <p className="text-chalk/80 mb-2.5 font-mono text-[19px] tracking-[0.06em] uppercase">
         {label}
       </p>
       <div className="flex items-end gap-3">
@@ -418,26 +404,26 @@ function Counter({
 
 function Counters({ data }: { data: PublicStats | undefined }) {
   return (
-    <div className="border-chalk/10 mt-8 border-t pt-7">
+    <div className="border-chalk/15 mt-7 border-t pt-6">
       <Counter
         label="Teilnehmer live"
         size="xl"
         value={data?.activeSessions ?? null}
         digits={3}
         suffix={
-          <span className="font-display text-chalk/40 pb-2 text-[44px] leading-none font-semibold">
+          <span className="font-display text-chalk/70 pb-2 text-[44px] leading-none font-semibold">
             / {data?.maxActiveSessions ?? "–"}
           </span>
         }
       />
-      <div className="mt-6 grid grid-cols-2 gap-x-8 gap-y-5">
+      <div className="mt-5 grid grid-cols-2 gap-x-8 gap-y-5">
         <Counter
-          label="Unternehmen analysiert"
+          label="Unternehmen"
           value={data?.companies ?? null}
           digits={3}
         />
         <Counter
-          label="Ausschreibungen (TED)"
+          label="Ausschreibungen"
           value={data?.tenders ?? null}
           digits={3}
         />
@@ -447,51 +433,11 @@ function Counters({ data }: { data: PublicStats | undefined }) {
           digits={4}
         />
         <Counter
-          label="Übernommene Chancen"
+          label="Übernommen"
           value={data?.opportunities ?? null}
           digits={3}
         />
       </div>
-    </div>
-  );
-}
-
-function ArrivalLog({ log }: { log: Arrival[] }) {
-  const items = log.slice(0, 2);
-  return (
-    <div className="border-chalk/10 mt-auto border-t pt-5">
-      <p className="text-chalk/50 font-mono text-[13px] tracking-[0.14em] uppercase">
-        Zuletzt im Plan
-      </p>
-      <ul className="mt-2.5 space-y-1.5">
-        {items.length === 0 && (
-          <li className="text-chalk/50 text-[20px]">
-            Noch niemand – sei die erste Firma im Plan.
-          </li>
-        )}
-        {items.map((a, i) => (
-          <li
-            key={a.anonId}
-            className={cn(
-              "flex items-center gap-3 text-[20px]",
-              s.riseIn,
-              i > 0 && "text-chalk/60",
-            )}
-          >
-            <span
-              className={cn(
-                "size-2.5 rounded-full",
-                i === 0 && a.at ? "bg-mark" : "bg-chalk/40",
-              )}
-            />
-            <span className="font-medium">
-              {a.serviceClass ?? "Bauleistung"}
-            </span>
-            <span className="text-chalk/50">·</span>
-            <span>{a.bundesland ?? "Region offen"}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -503,9 +449,9 @@ function Ticker({ data }: { data: PublicStats | undefined }) {
     items.reduce((n, t) => n + t.title.length + 20, 0) / 9,
   );
   return (
-    <footer className="border-chalk/10 flex items-stretch overflow-hidden border-t">
-      <div className="bg-mark flex shrink-0 items-center gap-3 px-7 font-mono text-[16px] font-medium tracking-[0.16em] text-white uppercase">
-        TED · Live
+    <footer className="border-chalk/15 flex items-stretch overflow-hidden border-t">
+      <div className="border-chalk/15 text-chalk flex shrink-0 items-center border-r px-8 font-mono text-[20px] font-medium tracking-[0.12em] uppercase">
+        TED · Ausschreibungen
       </div>
       <div className="relative min-w-0 flex-1 overflow-hidden">
         {items.length > 0 && (
@@ -522,18 +468,15 @@ function Ticker({ data }: { data: PublicStats | undefined }) {
                 {items.map((t) => (
                   <li
                     key={t.id}
-                    className="flex items-center gap-4 pl-8 text-[22px] whitespace-nowrap"
+                    className="flex items-center gap-4 pl-10 text-[26px] whitespace-nowrap"
                   >
-                    <span className="text-chalk/45 font-mono text-[14px] tracking-[0.14em]">
-                      TED
-                    </span>
-                    <span className="text-chalk/90">{t.title}</span>
+                    <span className="text-chalk">{t.title}</span>
                     {t.region && (
-                      <span className="text-chalk/50 font-mono text-[14px] tracking-[0.1em] uppercase">
+                      <span className="text-chalk/70 font-mono text-[20px] tracking-[0.06em] uppercase">
                         {t.region}
                       </span>
                     )}
-                    <span className="bg-mark/80 ml-4 size-2 rotate-45" />
+                    <span className="bg-chalk/50 ml-6 size-2.5 rotate-45" />
                   </li>
                 ))}
               </ul>

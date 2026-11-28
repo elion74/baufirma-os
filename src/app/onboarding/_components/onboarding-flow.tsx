@@ -234,7 +234,7 @@ function Frame({ step, isEdit, children }: { step: number; isEdit?: boolean; chi
   return (
     <div className="bg-paper text-ink min-h-dvh">
       <TopBar step={step} editHref={isEdit ? "/opportunities" : undefined} />
-      <main className="mx-auto max-w-[1320px] px-5 pt-8 pb-6 lg:px-10 lg:pt-14 lg:pb-20">{children}</main>
+      <main className="mx-auto max-w-[1320px] px-5 pt-5 pb-6 sm:pt-8 lg:px-10 lg:pt-12 lg:pb-20">{children}</main>
     </div>
   );
 }
