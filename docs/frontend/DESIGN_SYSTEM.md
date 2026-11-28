@@ -74,7 +74,7 @@ Ein kleiner Punkt plus Text, ohne Rahmenbox:
 
 | Ort | Aufbau |
 |---|---|
-| Desktop (ab 1024 px) | schmale linke Leiste: Logo, **Übersicht** (`/overview`), **Ausschreibungen** (`/opportunities`), **Akquise** (`/acquisition`); unten Profilbereich (Firma → `/onboarding?edit=1`) und Link **Live-Präsentation** (`/present`) |
+| Desktop (ab 1024 px) | schmale linke Leiste: Logo, **Übersicht** (`/overview`), **Ausschreibungen** (`/opportunities`), **Akquise** (`/acquisition`); unten Profilbereich (Firma → `/settings`) und Link **Live-Präsentation** (`/present`) |
 | Mobil | Bottom-Navigation mit 3 Einträgen (Icon + Label), oben eine schlanke Kopfzeile mit Logo und Profil-Avatar |
 
 ## Sprache
