@@ -3,11 +3,12 @@ import { GeoBuilder } from "../engine/builder";
 import { mulberry32 } from "../engine/math";
 import type { ZoneId } from "../diorama";
 import { TILE, type BlockId } from "./composition";
-import { BRIDGE, CRANE, RAIL, RIVER, ROAD, ROADWORK, riverX } from "./layout";
+import { BLD, BRIDGE, CRANE, RAIL, RIVER, ROAD, ROADWORK, riverX } from "./layout";
 import { D } from "./palette";
 import {
   SITES,
   ZONE_KEY_BUILDERS,
+  BLD_TOP,
   bakeAO,
   buildingSite,
   conifer,
@@ -57,7 +58,14 @@ export function tileRect(id: TileId): Rect {
 
 /** Zusätzliche Punkte für die Kameraeinpassung (hohe Objekte), in Weltkoordinaten der vollen Welt */
 export function tileFitExtras(id: BlockId): [number, number, number][] {
-  if (id === "hochbau" || id === "full") return [[CRANE.x, CRANE.mast * 0.8, CRANE.z]];
+  if (id === "full") return [[CRANE.x, CRANE.mast * 0.8, CRANE.z]];
+  // Einzelplatte Hochbau: Rohbau und Kran vollständig im Bild (sonst wird oben abgeschnitten)
+  if (id === "hochbau")
+    return [
+      [CRANE.x, CRANE.mast + 2.5, CRANE.z],
+      [BLD.x0, BLD_TOP + 4, BLD.z0],
+      [BLD.x1, BLD_TOP + 4, BLD.z0],
+    ];
   return [];
 }
 

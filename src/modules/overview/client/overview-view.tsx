@@ -206,7 +206,7 @@ export function OverviewView() {
 
           {/* Mobil/Tablet: Handlungssatz direkt unter den Kennzahlen */}
           {!loading && (
-            <RecommendationLine matches={matches} className="mt-5 lg:hidden" />
+            <RecommendationLine matches={relevant} className="mt-5 lg:hidden" />
           )}
           </>
           )}
@@ -268,7 +268,18 @@ export function OverviewView() {
                       onClose={() => setZone(null)}
                     />
                   ) : (
-                    !loading && <NextSteps matches={matches} />
+                    !loading &&
+                    (relevant.length ? (
+                      <NextSteps matches={relevant} />
+                    ) : (
+                      <p className="text-muted-foreground px-2.5 py-4 text-sm leading-relaxed">
+                        Noch keine Ausschreibung mit Score ab 60. Alle Bewertungen finden Sie unter{" "}
+                        <Link href="/opportunities" className="text-foreground underline-offset-4 hover:underline">
+                          Ausschreibungen
+                        </Link>
+                        .
+                      </p>
+                    ))
                   )}
                 </div>
               </aside>
@@ -385,7 +396,7 @@ function NoCategoriesState({ services }: { services: string[] }) {
           Ergänzen Sie in den Einstellungen z. B. „Straßenbau“ oder „Kanalbau“. Ihre Ausschreibungen
           finden Sie unabhängig davon weiter unten und unter Ausschreibungen.
         </p>
-        <Button asChild size="lg" className="mt-6 px-4">
+        <Button asChild variant="brand" size="lg" className="mt-6 px-4">
           <Link href="/settings">
             <Settings2 strokeWidth={1.75} aria-hidden="true" />
             Leistungen bearbeiten

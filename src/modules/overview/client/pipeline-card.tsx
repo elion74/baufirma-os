@@ -8,7 +8,8 @@ import { Button } from "@/shared/ui/button";
 
 type Step = { key: string; title: string; detail: string; state: StepState };
 
-function steps(p: PipelineView | null, found: number): Step[] {
+function steps(p: PipelineView | null, shown: number): Step[] {
+  const found = Math.max(shown, p?.evaluated ?? 0);
   const matchDetail = (s: StepState) =>
     s === "running"
       ? found > 0
@@ -82,6 +83,7 @@ export function PipelineCard({
   starting,
   startError,
   className,
+  showListLink = true,
 }: {
   pipeline: PipelineView | null;
   /** bereits sichtbare Treffer (wachsen während der Bewertung) */
@@ -90,6 +92,8 @@ export function PipelineCard({
   starting: boolean;
   startError: string | null;
   className?: string;
+  /** Link „Zu den Ausschreibungen“ (auf der Ausschreibungsseite selbst aus) */
+  showListLink?: boolean;
 }) {
   const active = !!pipeline?.active || starting;
   const failed = !active && (pipeline?.matching === "error" || pipeline?.import === "error" || !!startError);
@@ -132,7 +136,7 @@ export function PipelineCard({
           {!active && (
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
               {(failed || !done) && (
-                <Button size="lg" className="px-4" onClick={onStart} disabled={starting}>
+                <Button variant="brand" size="lg" className="px-4" onClick={onStart} disabled={starting}>
                   {failed && <RotateCcw strokeWidth={1.75} aria-hidden="true" />}
                   {failed ? "Erneut versuchen" : "Suche starten"}
                 </Button>
@@ -142,13 +146,15 @@ export function PipelineCard({
                   <Link href="/settings">Leistungen prüfen</Link>
                 </Button>
               )}
-              <Link
-                href="/opportunities"
-                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm transition-colors"
-              >
-                Zu den Ausschreibungen
-                <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
+              {showListLink && (
+                <Link
+                  href="/opportunities"
+                  className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm transition-colors"
+                >
+                  Zu den Ausschreibungen
+                  <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              )}
             </div>
           )}
         </div>

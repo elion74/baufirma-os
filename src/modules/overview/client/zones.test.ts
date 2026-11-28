@@ -63,15 +63,24 @@ describe("zoneOfMatch – CPV", () => {
         m("Ersatzneubau Brücke Kreisstraße", ["45221111", "45233120"]),
       ),
     ).toBe("brueckenbau");
+    // nur der Haupt-CPV zählt als spezifisch (Neben-Codes sind oft zufällig)
     expect(
       zoneOfMatch(m("Erschließung", ["45112700", "45232400", "45233120"])),
-    ).toBe("tiefbau");
+    ).toBeNull();
   });
 
-  it("spezifischer CPV schlägt Gebäude-CPV", () => {
-    expect(zoneOfMatch(m("Sanierung", ["45214200", "45232410"]))).toBe(
+  it("spezifischer Haupt-CPV schlägt Gebäude-CPV", () => {
+    expect(zoneOfMatch(m("Sanierung", ["45232410", "45214200"]))).toBe(
       "tiefbau",
     );
+    expect(zoneOfMatch(m("Sanierung", ["45214200", "45232410"]))).toBe(
+      "hochbau",
+    );
+  });
+
+  it("Sanitär/Heizung ist kein Tiefbau, Adresse kein Straßenbau", () => {
+    expect(zoneOfMatch(m("Sanitärarbeiten", ["45232460"]))).toBeNull();
+    expect(zoneOfMatch(m("Triftstraße 43 – Lüftung", ["45331000"]))).toBeNull();
   });
 });
 

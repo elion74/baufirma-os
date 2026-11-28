@@ -3,7 +3,7 @@
 /**
  * Erststart-Pipeline (Import + Matching) nach der Profilbestätigung.
  *
- * Bevorzugt der Server: `matching.autoStart()` startet asynchron, `company.pipelineStatus()` meldet den Stand
+ * Bevorzugt der Server: `matching.autoStart({ limit })` startet asynchron, `company.pipelineStatus()` meldet den Stand
  * (Verträge in src/shared/contracts/presentation.ts). Solange das Backend diese Prozeduren nicht kennt
  * (tRPC NOT_FOUND) oder Mocks aktiv sind, läuft der heutige manuelle Ablauf im Browser:
  * `imports.trigger` (TED, nur wenn noch keine offenen Ausschreibungen da sind) → `opportunities.runMatching`.
@@ -54,9 +54,6 @@ const CLIENT_GRACE_MS = 4 * 60_000;
 
 /* ───────────────────────── Server-Prozeduren (optional) ───────────────────────── */
 
-type Untyped = Record<string, Record<string, { query: () => Promise<unknown>; mutate: () => Promise<unknown> }>>;
-const untyped = () => backend() as unknown as Untyped;
-
 /** null = unbekannt, false = Backend kennt die Prozeduren nicht (Fallback) */
 let serverSupport: boolean | null = null;
 
@@ -75,7 +72,7 @@ function fromServer(s: PipelineStatus): PipelineView {
     s.matching === "error" || s.status === "error" ? "error" : s.matching;
   return {
     source: "server",
-    active: s.matching === "queued" || s.matching === "running" || s.status === "analyzing" || s.status === "matching",
+    active: s.matching === "queued" || s.matching === "running",
     import: null,
     matching,
     evaluated: s.evaluated,
@@ -89,7 +86,7 @@ function fromServer(s: PipelineStatus): PipelineView {
 async function serverStatus(): Promise<PipelineView | null> {
   if (!serverEnabled()) return null;
   try {
-    const raw = await untyped().company.pipelineStatus.query();
+    const raw = await backend().company.pipelineStatus.query();
     const parsed = pipelineStatusSchema.safeParse(raw);
     if (!parsed.success) throw new ApiError("Unerwarteter Pipeline-Status vom Server", "CONTRACT_MISMATCH", parsed.error);
     serverSupport = true;
@@ -216,10 +213,10 @@ export function pipelineStarted(companyId: string): boolean {
 export async function startPipeline(companyId: string, opts: { forceImport?: boolean } = {}): Promise<PipelineView> {
   if (serverEnabled()) {
     try {
-      await untyped().matching.autoStart.mutate();
+      const started = pipelineStatusSchema.safeParse(await backend().matching.autoStart.mutate({ limit: MATCHING_LIMIT }));
       serverSupport = true;
       writeJson(keys.pipelineServerStarted(companyId), true);
-      return (await serverStatus()) ?? clientView(companyId);
+      return started.success ? fromServer(started.data) : ((await serverStatus()) ?? clientView(companyId));
     } catch (e) {
       if (!isMissingProcedure(e)) throw e instanceof ApiError ? e : new ApiError(errorMessage(e, "matching"), "INTERNAL_SERVER_ERROR", e);
       serverSupport = false;

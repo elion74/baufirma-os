@@ -1,74 +1,24 @@
 /**
- * Ordnet Ausschreibungen den fünf Leistungsbereichen der illustrativen 3D-Welt zu.
+ * Ordnet Ausschreibungen den Baukategorien (= Zonen der 3D-Welt) zu und zählt Treffer.
  * Reine Funktionen ohne React – unit-getestet in zones.test.ts.
- *
- * Reihenfolge der Auswertung:
- *  1. spezifische CPV-Codes in der Reihenfolge der Bekanntmachung (Haupt-CPV zuerst)
- *  2. Schlüsselwörter im Titel
- *  3. allgemeine Gebäude-CPV (4521x, 4526x) → Hochbau
- * So gewinnt z. B. „Bahnsteigerneuerung“ (CPV 45213321 Bahnhöfe) gegen den Gebäude-Code.
  */
 import { CATEGORY_IDS, type CategoryId } from "@/shared/categories";
+import { categoryOfTender } from "@/shared/tender-categories";
 import type { Match } from "@/shared/view-models";
 import type { ZoneHighlight, ZoneId } from "../../landing/client/scene/diorama";
 
 /** Reihenfolge der Bereiche = zentrale Kategorienliste (`src/shared/categories.ts`) */
 export const ZONE_ORDER: readonly ZoneId[] = CATEGORY_IDS;
 
-/** Spezifische CPV-Präfixe → Zone (längster Präfix zuerst geprüft) */
-const CPV_SPECIFIC: ReadonlyArray<readonly [prefix: string, zone: ZoneId]> = [
-  ["45221", "brueckenbau"],
-  ["45233", "strassenbau"],
-  ["45234", "gleisbau"],
-  ["45231", "tiefbau"],
-  ["45232", "tiefbau"],
-  ["45246", "tiefbau"],
-  ["45247", "tiefbau"],
-  ["45252", "tiefbau"],
-  ["45111", "tiefbau"],
-];
-
-const CPV_BUILDING = ["4521", "4526"];
-
-/** Titel-Schlüsselwörter, in Prioritätsreihenfolge */
-const KEYWORDS: ReadonlyArray<readonly [ZoneId, RegExp]> = [
-  ["brueckenbau", /br[üu]cke|überführung|viadukt/i],
-  [
-    "gleisbau",
-    /gleis|weiche|bahnsteig|eisenbahn|schiene|stra[ßs]enbahn|\bbahn(strecke|linie|übergang)?\b/i,
-  ],
-  [
-    "strassenbau",
-    /stra[ßs]e|\broad\b|radweg|radschnell|ortsdurchfahrt|fahrbahn|asphalt|kreisverkehr|gehweg/i,
-  ],
-  [
-    "tiefbau",
-    /kanal|abwasser|klär|erdarbeit|deich|hochwasser|leitungsbau|wasserleitung|regenrückhalt|pipeline/i,
-  ],
-  [
-    "hochbau",
-    /schule|kita|kindergarten|kindertages|feuerwehr|halle|gebäude|rettungswache|rathaus|parkhaus|wohnbau|neubau.*haus/i,
-  ],
-];
-
+/**
+ * Kategorie einer Ausschreibung – zentrale Logik aus `src/shared/tender-categories.ts`,
+ * damit Übersicht, Liste, Filter, 3D-Welt und Backend (Beamer) identisch zählen.
+ */
 export function zoneOfMatch(match: Pick<Match, "tender">): ZoneId | null {
-  const { cpvCodes, title } = match.tender;
-
-  for (const { code } of cpvCodes) {
-    const hit = CPV_SPECIFIC.find(([prefix]) => code.startsWith(prefix));
-    if (hit) return hit[1];
-  }
-
-  for (const [zone, re] of KEYWORDS) {
-    if (re.test(title)) return zone;
-  }
-
-  if (cpvCodes.some(({ code }) => CPV_BUILDING.some((p) => code.startsWith(p))))
-    return "hochbau";
-
-  return null;
+  return categoryOfTender({ cpvCodes: match.tender.cpvCodes.map((c) => c.code), title: match.tender.title });
 }
 
+/** „sehr passend“ */
 export const TOP_SCORE = 80;
 
 export function isTopMatch(m: Pick<Match, "score">): boolean {
