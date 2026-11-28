@@ -52,6 +52,7 @@ curl -s http://127.0.0.1:${APP_PORT:-3000}/api/health
 | `APP_BIND` | nein | `127.0.0.1` | Bind-Adresse der App. Hinter dem Reverse Proxy bleibt sie auf localhost. |
 | `GEMINI_API_KEY` | für KI | – (Secret) | Ohne Key: Unternehmensanalyse wird „übersprungen“, Matching meldet den fehlenden Schlüssel, und es gibt keine Treffer. |
 | `GEMINI_MODEL` | nein | `gemini-3.5-flash-lite` | |
+| `GEMINI_MAX_CALLS_PER_HOUR` | nein | `1000` | Globales Kostenlimit: höchstens so viele Gemini-Aufrufe pro Stunde über alle Sessions, danach HTTP 429. |
 | `MAX_ACTIVE_SESSIONS` | nein | `10` | Teilnehmerlimit. Für die Live-Präsentation höher setzen, z. B. `100`. Danach gibt es HTTP 429 und den Limit-Screen. |
 | `SESSION_TTL_HOURS` | nein | `24` | |
 | `SESSION_COOKIE_NAME` | nein | `baufirma_session` | |
@@ -114,7 +115,7 @@ Danach `nginx -t && systemctl reload nginx` bzw. `systemctl reload caddy`. Einen
 
 Sicherheitshinweise:
 
-- Jede Session darf den TED-Import und das KI-Matching auslösen. Das begrenzt `MAX_ACTIVE_SESSIONS`, Missbrauch verursacht aber Gemini-Kosten. Für die Demo genügt das; Rate-Limiting ist offen (siehe `docs/HANDOFF.md`).
+- Kostenpflichtige Aktionen sind pro Session begrenzt (je 10 Minuten): Matching 3×, KI-Profil 5×, Anschreiben 10×, TED-Import 3×. Zusätzlich gilt das globale Limit `GEMINI_MAX_CALLS_PER_HOUR`. Bei Überschreitung antwortet die API mit `TOO_MANY_REQUESTS`. Die Zähler liegen im Speicher und gelten für genau eine App-Instanz.
 - Der Demo-Modus von `/present?demo=1` nutzt ausschließlich lokale Beispieldaten im Browser. Es gibt keinen Server-Endpunkt und kein Schreiben in die DB.
 
 ## 6. Authentifizierung

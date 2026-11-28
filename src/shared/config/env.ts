@@ -11,6 +11,7 @@ const serverEnvSchema = z.object({
     z.string().min(1).optional(),
   ),
   GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+  GEMINI_MAX_CALLS_PER_HOUR: z.coerce.number().int().min(1).max(100_000).default(1_000),
   TED_API_URL: z
     .string()
     .url()
