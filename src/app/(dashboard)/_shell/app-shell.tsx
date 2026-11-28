@@ -28,6 +28,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="bg-paper text-ink min-h-dvh lg:grid lg:grid-cols-[232px_1fr]">
+      <a
+        href="#inhalt"
+        className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Zum Inhalt springen
+      </a>
       {/* Desktop-Seitenleiste */}
       {/* Spalte trägt Fläche + Linie über die volle Seitenhöhe, die Leiste selbst bleibt sticky */}
       <div className="border-rule bg-concrete/60 hidden border-r lg:block">
@@ -79,7 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <span className="text-steel max-w-[50%] truncate font-mono text-[0.6875rem]">{c?.name ?? ""}</span>
       </header>
 
-      <main className="min-w-0 pb-20 lg:pb-0">{children}</main>
+      <main id="inhalt" tabIndex={-1} className="min-w-0 pb-20 outline-none lg:pb-0">{children}</main>
 
       {/* Mobile Bottom-Navigation */}
       <nav

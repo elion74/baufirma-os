@@ -1,8 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { MessageSquareText } from "lucide-react";
 import type { Opportunity } from "@/shared/view-models";
 import { boardStatusOf, type BoardStatus } from "../status";
@@ -11,7 +9,7 @@ import { cn } from "@/shared/lib/utils";
 import { DEADLINE_EDGE, DeadlineText, ScoreMark, tenderDeadline } from "./parts";
 import { StatusMenu } from "./status-menu";
 
-type CardProps = {
+export type CardProps = {
   opp: Opportunity;
   onMove: (opp: Opportunity, status: BoardStatus) => void;
   /** Darstellung im DragOverlay (angehoben) */
@@ -94,21 +92,3 @@ export function OpportunityCard({
   );
 }
 
-export function SortableCard({ opp, onMove }: { opp: Opportunity; onMove: CardProps["onMove"] }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: opp.id,
-    data: { type: "card", status: boardStatusOf(opp) },
-  });
-  return (
-    <OpportunityCard
-      ref={setNodeRef}
-      opp={opp}
-      onMove={onMove}
-      ghost={isDragging}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      {...attributes}
-      {...listeners}
-      aria-roledescription="verschiebbare Karte"
-    />
-  );
-}
