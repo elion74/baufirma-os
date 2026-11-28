@@ -1,0 +1,463 @@
+import * as THREE from "three";
+import { GeoBuilder, trs } from "../engine/builder";
+import { mulberry32, smooth } from "../engine/math";
+import { D } from "./palette";
+import { BRIDGE, BLD, CRANE, PLATE, RAIL, RIVER, ROAD, ROADWORK, SHAFT, TRENCH, YARD, riverX, type ZoneDef, ZONES } from "./layout";
+import type { ZoneId } from "../diorama";
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const sm = (a: number, b: number, x: number) => smooth(Math.min(1, Math.max(0, (x - a) / (b - a))));
+
+/** Geländehöhe (Flusstal + Graben). */
+export function ground(x: number, z: number) {
+  let h = 0;
+  const d = Math.abs(x - riverX(z));
+  if (d < RIVER.bank) h = RIVER.bed * (1 - sm(RIVER.half, RIVER.bank, d));
+  if (x > TRENCH.x0 + 0.3 && x < TRENCH.x1 - 0.3 && z > TRENCH.z0 + 0.3 && z < TRENCH.z1 - 0.3) h = Math.min(h, -TRENCH.depth);
+  if (Math.hypot(x - SHAFT.x, z - SHAFT.z) < SHAFT.r - 0.2) h = Math.min(h, -TRENCH.depth - 0.6);
+  return h;
+}
+
+const inRect = (x: number, z: number, x0: number, x1: number, z0: number, z1: number) => x > x0 && x < x1 && z > z0 && z < z1;
+
+/** Vertikalflächen nahe am Boden abdunkeln (gebackene Kontakt-Okklusion). */
+function bakeAO(g: THREE.BufferGeometry, strength = 0.2, height = 1.8) {
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  const c = g.attributes.color as THREE.BufferAttribute | undefined;
+  if (!c || !n) return g;
+  for (let i = 0; i < p.count; i++) {
+    if (n.getY(i) > 0.7) continue;
+    const y = p.getY(i) - ground(p.getX(i), p.getZ(i));
+    if (y > height || y < -0.5) continue;
+    const f = 1 - strength * (1 - sm(0, height, y));
+    c.setXYZ(i, c.getX(i) * f, c.getY(i) * f, c.getZ(i) * f);
+  }
+  return g;
+}
+
+/* ────────────────────────── Gelände + Sockel ────────────────────────── */
+
+function terrain(b: GeoBuilder, res: number) {
+  const g = new THREE.PlaneGeometry(PLATE.w, PLATE.d, Math.round(PLATE.w * res), Math.round(PLATE.d * res));
+  g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)));
+  g.computeVertexNormals();
+  const geo = b.add(g, D.terrain);
+  const col = geo.attributes.color as THREE.BufferAttribute;
+  const pos = geo.attributes.position;
+  const c = new THREE.Color();
+  const base = new THREE.Color(D.terrain);
+  const dim = new THREE.Color(D.terrainDim);
+  const soil = new THREE.Color(D.soil);
+  const site = new THREE.Color("#D3D3CF");
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    c.copy(base);
+    if (y < -0.05) c.lerp(dim, Math.min(1, -y / 1.5));
+    if (inRect(x, z, -20, 36, -31, -5) || inRect(x, z, 26, 71, 20, 36)) c.copy(site);
+    if (y < -TRENCH.depth + 0.4 && x > 0) c.copy(soil);
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  // Schnittkanten der Platte (Geländeschnitt wie beim Modellbau)
+  const edge = (pts: [number, number][]) => {
+    const v: number[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, z0] = pts[i];
+      const [x1, z1] = pts[i + 1];
+      const y0 = ground(x0, z0);
+      const y1 = ground(x1, z1);
+      v.push(x0, y0, z0, x1, PLATE.base, z1, x1, y1, z1, x0, y0, z0, x0, PLATE.base, z0, x1, PLATE.base, z1);
+    }
+    const q = new THREE.BufferGeometry();
+    q.setAttribute("position", new THREE.BufferAttribute(new Float32Array(v), 3));
+    q.computeVertexNormals();
+    b.add(q, D.section);
+  };
+  const N = 300;
+  const side = (fx: (u: number) => number, fz: (u: number) => number) =>
+    edge(Array.from({ length: N + 1 }, (_, i) => [fx(i / N), fz(i / N)] as [number, number]));
+  side((u) => PLATE.x0 + u * PLATE.w, () => PLATE.z1);
+  side((u) => PLATE.x1 - u * PLATE.w, () => PLATE.z0);
+  side(() => PLATE.x1, (u) => PLATE.z1 - u * PLATE.d);
+  side(() => PLATE.x0, (u) => PLATE.z0 + u * PLATE.d);
+  // Sockel (weiß, leicht überstehend, mit Schattenfuge)
+  b.box(0, PLATE.base - 0.35, 0, PLATE.w - 0.6, 0.35, PLATE.d - 0.6, D.anthracite);
+  b.box(0, PLATE.base - 3.2, 0, PLATE.w + 2.4, 2.85, PLATE.d + 2.4, D.white);
+}
+
+/* ────────────────────────── Kontext ────────────────────────── */
+
+function house(b: GeoBuilder, x: number, z: number, w: number, d: number, h: number, ry = 0, roof = true) {
+  const m = trs(x, 0, z, { ry });
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.translate(0, h / 2 - 0.3, 0);
+  b.add(g, D.white, m);
+  if (roof) {
+    const s = new THREE.Shape();
+    s.moveTo(-w / 2 - 0.3, 0);
+    s.lineTo(w / 2 + 0.3, 0);
+    s.lineTo(0, w * 0.36);
+    s.closePath();
+    const r = new THREE.ExtrudeGeometry(s, { depth: d + 0.6, bevelEnabled: false });
+    r.translate(0, h - 0.3, -d / 2 - 0.3);
+    b.add(r, D.paper, m);
+  } else {
+    const p = new THREE.BoxGeometry(w + 0.1, 0.5, d + 0.1);
+    p.translate(0, h - 0.05, 0);
+    b.add(p, D.paper, m);
+  }
+}
+
+/** Fertige Bürogebäude mit Fensterbändern (Kontext, ganz weiß). */
+function block(b: GeoBuilder, x0: number, z0: number, w: number, d: number, floors: number) {
+  const fh = 3.1;
+  b.box(x0 + w / 2, -0.2, z0 + d / 2, w, 0.5, d, D.white);
+  for (let f = 0; f < floors; f++) {
+    const y = 0.3 + f * fh;
+    b.box(x0 + w / 2, y, z0 + d / 2, w - 0.6, fh, d - 0.6, D.glass);
+    b.box(x0 + w / 2, y, z0 + d / 2, w, 1.0, d, D.white);
+    b.box(x0 + w / 2, y + fh - 0.3, z0 + d / 2, w, 0.3, d, D.white);
+  }
+  const top = 0.3 + floors * fh;
+  b.box(x0 + w / 2, top, z0 + d / 2, w, 0.7, d, D.white);
+  b.box(x0 + w / 2 + w * 0.15, top + 0.7, z0 + d / 2, w * 0.3, 1.6, d * 0.4, D.paper);
+}
+
+function tree(b: GeoBuilder, x: number, z: number, s: number, light: boolean, rnd: () => number) {
+  const y = ground(x, z);
+  const h = 1.6 * s + 0.6;
+  b.cyl(x, y, z, 0.1 * s, 0.16 * s, h + 0.8 * s, 6, D.trunk);
+  const r = 1.35 * s;
+  const g = new THREE.SphereGeometry(r, 14, 10);
+  g.scale(1, 1.08 + rnd() * 0.15, 1);
+  b.geo(g, light ? D.treeLight : D.tree, x, y + h + r * 0.85, z);
+}
+
+function poplar(b: GeoBuilder, x: number, z: number, s: number) {
+  const y = ground(x, z);
+  b.cyl(x, y, z, 0.1, 0.14, 1.4, 6, D.trunk);
+  const g = new THREE.CylinderGeometry(0.9 * s, 1.0 * s, 5.5 * s, 12);
+  g.translate(0, 1.2 + 2.75 * s, 0);
+  b.geo(g, D.tree, x, y, z);
+  const cap = new THREE.SphereGeometry(0.9 * s, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  b.geo(cap, D.tree, x, y + 1.2 + 5.5 * s, z);
+}
+
+function fence(b: GeoBuilder, pts: [number, number][]) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, z0] = pts[i];
+    const [x1, z1] = pts[i + 1];
+    const L = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.max(1, Math.round(L / 3.5));
+    for (let k = 0; k <= n; k++) {
+      const x = x0 + ((x1 - x0) * k) / n;
+      const z = z0 + ((z1 - z0) * k) / n;
+      b.box(x, 0, z, 0.1, 1.9, 0.1, D.steel);
+    }
+    b.strut(V(x0, 1.85, z0), V(x1, 1.85, z1), 0.05, D.steel);
+    const ry = -Math.atan2(z1 - z0, x1 - x0);
+    b.box((x0 + x1) / 2, 0.15, (z0 + z1) / 2, L, 1.65, 0.02, "#DADBD8", { ry });
+  }
+}
+
+function container(b: GeoBuilder, x: number, y: number, z: number, ry = 0) {
+  const m = trs(x, y, z, { ry });
+  const g = new THREE.BoxGeometry(6, 2.6, 2.45);
+  g.translate(0, 1.3, 0);
+  b.add(g, D.white, m);
+  const w = new THREE.BoxGeometry(4.6, 0.8, 2.5);
+  w.translate(0, 1.5, 0);
+  b.add(w, D.glass, m);
+  const r = new THREE.BoxGeometry(6.05, 0.12, 2.5);
+  r.translate(0, 2.6, 0);
+  b.add(r, D.paper, m);
+}
+
+/* ────────────────────────── Zonen-Schlüsselobjekte ────────────────────────── */
+
+export const BLD_TOP = 0.3 + 5 * BLD.floorH;
+
+function buildingKey(b: GeoBuilder) {
+  const { x0, x1, z0, z1, floorH } = BLD;
+  const w = x1 - x0;
+  const d = z1 - z0;
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  b.box(cx, -0.3, cz, w + 0.8, 0.6, d + 0.8, D.concrete);
+  const done = 3;
+  for (let f = 0; f < 5; f++) {
+    const y = 0.3 + f * floorH;
+    if (f < done) {
+      b.box(cx, y, cz, w - 0.7, floorH, d - 0.7, D.glass);
+      b.box(cx, y, cz, w, 0.95, d, D.white);
+      const xs: number[] = [];
+      for (let x = x0 + 0.2; x <= x1 - 0.19; x += (w - 0.4) / 8) xs.push(x);
+      for (const x of xs) {
+        b.box(x, y, z1 - 0.2, 0.3, floorH, 0.4, D.white);
+        b.box(x, y, z0 + 0.2, 0.3, floorH, 0.4, D.white);
+      }
+      for (let z = z0 + 0.2; z <= z1 - 0.19; z += (d - 0.4) / 5) {
+        b.box(x0 + 0.2, y, z, 0.4, floorH, 0.3, D.white);
+        b.box(x1 - 0.2, y, z, 0.4, floorH, 0.3, D.white);
+      }
+    } else {
+      for (let x = x0 + 0.4; x <= x1 - 0.39; x += (w - 0.8) / 5)
+        for (let z = z0 + 0.4; z <= z1 - 0.39; z += (d - 0.8) / 3) b.box(x, y, z, 0.45, floorH, 0.45, D.concrete);
+    }
+    b.box(cx, y + floorH - 0.35, cz, w, 0.35, d, D.white);
+  }
+  const top = BLD_TOP;
+  // Kern ragt heraus, Schalung auf der Arbeitsebene
+  b.box(cx - 5, 0.3 + 3 * floorH, cz - 2, 4.5, top - 0.3 - 3 * floorH + 3.2, 5, D.concrete);
+  b.box(cx - 5, top + 3.2, cz - 2, 4.7, 0.15, 5.2, D.paper);
+  for (let i = 0; i < 6; i++) b.box(x0 + 9 + i * 1.3, top, z1 - 3.6, 1.2, 0.15 + (i % 2) * 0.15, 2.4, "#D9D6CE");
+  for (let x = x0 + 0.4; x <= x1 - 0.39; x += (w - 0.8) / 5) b.box(x, top, z0 + 0.4, 0.45, 1.4, 0.45, D.concrete);
+  // Seitenschutz
+  for (const z of [z0 + 0.05, z1 - 0.05]) b.box(cx, top + 1.0, z, w, 0.06, 0.06, D.anthracite);
+  for (const x of [x0 + 0.05, x1 - 0.05]) b.box(x, top + 1.0, cz, 0.06, 0.06, d, D.anthracite);
+  // Gerüst an der Südseite (nur obere Geschosse, untere Fassade fertig)
+  const sz = z1 + 1.1;
+  const sy = 0.3 + 2 * floorH;
+  for (let x = x0 - 0.6; x <= x1 + 0.61; x += (w + 1.2) / 10) {
+    b.box(x, sy, sz, 0.08, top + 1.2 - sy, 0.08, D.steel);
+    b.box(x, sy, sz + 0.9, 0.08, top + 1.2 - sy, 0.08, D.steel);
+  }
+  for (let f = 2; f <= 5; f++) {
+    const y = 0.3 + f * floorH - 0.1;
+    b.box(cx, y, sz + 0.45, w + 1.4, 0.08, 1.0, "#D6D6D2");
+    b.box(cx, y + 1.0, sz + 0.95, w + 1.4, 0.05, 0.05, D.steel);
+  }
+  b.box(x0 - 0.6, sy - 0.4, sz + 0.45, 0.6, 0.4, 1.3, D.steel);
+  b.box(x1 + 0.6, sy - 0.4, sz + 0.45, 0.6, 0.4, 1.3, D.steel);
+}
+
+function roadworkKey(b: GeoBuilder) {
+  const { x0, x1, fresh } = ROADWORK;
+  const z = ROAD.z;
+  const hw = ROAD.half;
+  b.box((x0 + fresh) / 2, -0.05, z, fresh - x0, 0.18, hw * 2 + 1.0, D.gravel);
+  b.box((fresh + x1) / 2, -0.05, z, x1 - fresh, 0.27, hw * 2, D.asphalt);
+  for (const s of [-1, 1]) b.box((x0 + x1) / 2, -0.05, z + s * (hw + 0.25), x1 - x0, 0.36, 0.3, D.white);
+  for (let x = x0 + 2; x < x1; x += 4.5)
+    for (const s of [-1, 1]) {
+      b.box(x, 0, z + s * (hw + 1.4), 0.5, 0.1, 0.5, D.anthracite);
+      b.box(x, 0.1, z + s * (hw + 1.4), 0.16, 1.0, 0.16, D.white);
+    }
+}
+
+function bridgeKey(b: GeoBuilder) {
+  const { x0, x1, z, deck } = BRIDGE;
+  const rx = riverX(z);
+  const hw = ROAD.half + 0.6;
+  const pierA = rx - 7.2;
+  const pierB = rx + 7.2;
+  for (const x of [x0, x1]) b.box(x, -3.0, z, 2.2, 3.0 + deck - 0.3, hw * 2 + 1.2, D.concrete);
+  for (const x of [pierA, pierB]) {
+    const gy = ground(x, z);
+    b.box(x, gy - 0.3, z, 1.1, deck - 1.4 - gy + 0.3, 3.4, D.white);
+    b.box(x, deck - 1.6, z, 1.7, 0.3, hw * 2 - 1.5, D.white);
+  }
+  const done = pierB + 0.9;
+  const L = done - x0;
+  b.box(x0 + L / 2, deck - 1.3, z, L, 1.0, hw * 2 - 2.2, D.white);
+  b.box(x0 + L / 2, deck - 0.3, z, L, 0.3, hw * 2, D.white);
+  for (const s of [-1, 1]) {
+    b.box(x0 + L / 2, deck, z + s * (hw - 0.25), L, 0.55, 0.5, D.white);
+    b.box(x0 + L / 2, deck + 1.0, z + s * (hw - 0.2), L, 0.06, 0.06, D.anthracite);
+    for (let x = x0 + 1; x < done; x += 2) b.box(x, deck + 0.55, z + s * (hw - 0.2), 0.05, 0.45, 0.05, D.anthracite);
+  }
+  b.box(x0 + L / 2, deck, z, L, 0.04, hw * 2 - 1.0, D.road);
+  // Ostfeld: Lehrgerüst + Schalung
+  const e0 = done;
+  const e1 = x1 - 1.1;
+  b.box((e0 + e1) / 2, deck - 1.45, z, e1 - e0, 0.2, hw * 2 + 0.4, "#D9D6CE");
+  b.box((e0 + e1) / 2, deck - 1.25, z, e1 - e0, 0.5, hw * 2 - 2.2, D.concrete);
+  for (let x = e0 + 0.8; x < e1; x += 2.0)
+    for (const s of [-1, 0, 1]) {
+      const gy = ground(x, z + s * 2.6);
+      b.box(x, gy, z + s * 2.6, 0.1, deck - 1.45 - gy, 0.1, D.steel);
+    }
+  for (let x = e0 + 0.8; x < e1 - 2; x += 2.0) {
+    const gy = ground(x, z) + 0.4;
+    for (const s of [-1, 1]) b.strut(V(x, gy, z + s * 2.6), V(x + 2.0, deck - 1.6, z + s * 2.6), 0.045, D.steel);
+  }
+  for (let k = -3; k <= 3; k++) b.box((e0 + e1) / 2, deck - 0.75, z + k * 0.65, e1 - e0, 0.05, 0.05, D.anthracite);
+}
+
+function railKey(b: GeoBuilder) {
+  const { z, x0, x1, sleepersTo, railsTo } = RAIL;
+  const s = new THREE.Shape();
+  s.moveTo(-3.0, 0);
+  s.lineTo(3.0, 0);
+  s.lineTo(2.0, 0.7);
+  s.lineTo(-2.0, 0.7);
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: x1 - x0, bevelEnabled: false });
+  g.rotateY(Math.PI / 2);
+  b.geo(g, D.gravel, x0, -0.05, z);
+  for (let x = sleepersTo; x < x1 - 0.2; x += 0.8) b.box(x, 0.65, z, 0.28, 0.18, 2.6, D.concrete);
+  for (const o of [-0.72, 0.72]) b.box((railsTo + x1) / 2, 0.83, z + o, x1 - railsTo, 0.15, 0.09, D.anthracite);
+  for (const o of [3.7, 4.1]) b.box((sleepersTo + railsTo) / 2, 0.0, z + o, railsTo - sleepersTo - 2, 0.15, 0.09, D.anthracite);
+  for (let k = 0; k < 3; k++)
+    for (let i = 0; i < 5; i++) b.box(x0 + 5 + k * 3.6, 0.21 * i, z + 4.8, 0.28 * 8, 0.18, 2.6, D.concrete, { ry: 0 });
+  for (let x = railsTo + 3; x < x1; x += 12) {
+    b.box(x, 0, z - 2.8, 0.28, 7.0, 0.28, D.steel);
+    b.box(x, 6.5, z - 1.5, 0.1, 0.1, 2.7, D.steel);
+  }
+  b.box((railsTo + 3 + x1) / 2, 6.1, z, x1 - railsTo - 3, 0.035, 0.035, D.anthracite);
+}
+
+function trenchKey(b: GeoBuilder) {
+  const { x0, x1, z0, z1, depth } = TRENCH;
+  for (let x = x0; x < x1 - 0.1; x += 3.4) {
+    for (const zz of [z0 + 0.15, z1 - 0.15]) b.box(x + 1.7, -depth, zz, 3.3, depth + 0.35, 0.18, D.steel);
+    b.box(x + 1.7, -0.7, (z0 + z1) / 2, 0.12, 0.12, z1 - z0, D.anthracite);
+  }
+  for (const xx of [x0 + 0.1, x1 - 0.1]) b.box(xx, -depth, (z0 + z1) / 2, 0.18, depth + 0.35, z1 - z0, D.steel);
+  const pg = new THREE.CylinderGeometry(0.55, 0.55, x1 - x0 - 12, 18);
+  pg.rotateZ(Math.PI / 2);
+  b.geo(pg, D.concrete, x0 + (x1 - x0 - 12) / 2, -depth + 0.55, (z0 + z1) / 2);
+  const sh = new THREE.CylinderGeometry(SHAFT.r, SHAFT.r, depth + 0.95, 24, 1, true);
+  sh.translate(0, (depth + 0.95) / 2 - depth - 0.6, 0);
+  b.geo(sh, D.concrete, SHAFT.x, 0, SHAFT.z);
+  const ring = new THREE.TorusGeometry(SHAFT.r, 0.16, 6, 28);
+  ring.rotateX(Math.PI / 2);
+  b.geo(ring, D.white, SHAFT.x, 0.35, SHAFT.z);
+  for (let i = 0; i < 5; i++) {
+    const g = new THREE.CylinderGeometry(0.55, 0.55, 4.5, 16);
+    g.rotateZ(Math.PI / 2);
+    b.geo(g, D.concrete, 56, 0.55 + (i >= 3 ? 0.95 : 0), 31.6 + (i % 3) * 1.15 + (i >= 3 ? 0.55 : 0));
+  }
+  for (let i = 0; i < 6; i++) {
+    const g = new THREE.SphereGeometry(2.0, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    g.scale(1.6, 0.5, 0.9);
+    b.geo(g, D.soil, x0 + 5 + i * 4.6, 0, z0 - 2.4);
+  }
+}
+
+export type ZoneKey = { id: ZoneId; geometry: THREE.BufferGeometry; edges: THREE.BufferGeometry; def: ZoneDef };
+
+export function buildWorld(quality: "high" | "low") {
+  const rnd = mulberry32(7);
+  const b = new GeoBuilder();
+  terrain(b, quality === "high" ? 1.4 : 1);
+
+  const roadSeg = (xa: number, xb: number) => {
+    b.box((xa + xb) / 2, -0.05, ROAD.z, xb - xa, 0.25, ROAD.half * 2, D.road);
+    for (const s of [-1, 1]) b.box((xa + xb) / 2, -0.05, ROAD.z + s * (ROAD.half + 0.9), xb - xa, 0.14, 1.4, "#E4E4E1");
+    for (let x = xa + 1.5; x < xb - 3; x += 6) b.box(x + 1.5, 0.2, ROAD.z, 3, 0.02, 0.16, D.white);
+  };
+  roadSeg(PLATE.x0, BRIDGE.x0 - 1.1);
+  roadSeg(ROADWORK.x1, PLATE.x1);
+  // Baustraßen
+  b.box(20, -0.06, -0.5, 6, 0.12, 16.5, D.gravel);
+  b.box(30, -0.06, 18.5, 6, 0.12, 6.5, D.gravel);
+
+  // Baustelleneinrichtung Hochbau
+  container(b, 26, 0, -27);
+  container(b, 26, 2.6, -27);
+  container(b, 26, 0, -24.3);
+  container(b, 33, 0, -25, Math.PI / 2);
+  for (let i = 0; i < 4; i++) b.box(YARD.x, 0.25 * i, YARD.z, 5, 0.22, 2.4, D.concrete);
+  for (let i = 0; i < 3; i++) b.box(YARD.x + 6, 0.3 * i, YARD.z + 0.5, 4.5, 0.28, 2.2, "#D9D6CE");
+  for (let i = 0; i < 10; i++) b.box(YARD.x + 2, 0.08 + (i % 2) * 0.12, YARD.z + 4 + i * 0.16, 6.5, 0.1, 0.1, D.anthracite);
+  fence(b, [
+    [17, -6],
+    [-19, -6],
+    [-19, -30],
+    [36, -30],
+    [36, -6],
+    [23, -6],
+  ]);
+  fence(b, [
+    [27, 19],
+    [27, 35],
+    [71, 35],
+  ]);
+
+  // Kontext
+  const houses: [number, number, number, number, number, number][] = [
+    [-70, -38, 7, 9, 5.5, 0.1],
+    [-63, -26, 8, 10, 6, -0.15],
+    [-70, -14, 6, 8, 5, 0.05],
+    [-65, 0, 7, 9, 5.5, 0.2],
+    [-70, 28, 7, 10, 5, 0],
+    [-62, 39, 8, 8, 6, -0.1],
+  ];
+  for (const [x, z, w, d, h, ry] of houses) house(b, x, z, w, d, h, ry, true);
+  block(b, -24, 31, 14, 10, 2);
+  block(b, -4, 34, 11, 8, 2);
+  block(b, 46, -27, 14, 10, 2);
+  block(b, 60, -15, 11, 9, 3);
+  house(b, 62, 2, 9, 7, 4, 0, false);
+
+  const rects = [
+    [-22, -6, 28, 39],
+    [-2, 10, 31, 40],
+    [46, 60, -27, -17],
+    [60, 71, -15, -6],
+    [57, 67, -2, 6],
+    [-19, 36, -30, -6],
+  ];
+  const free = (x: number, z: number) => {
+    if (Math.abs(x - riverX(z)) < RIVER.bank - 1) return false;
+    if (Math.abs(z - ROAD.z) < 6.5) return false;
+    if (Math.abs(z - RAIL.z) < 6 && x > -26) return false;
+    for (const Z of ZONES) if (inRect(x, z, Z.x0 - 2, Z.x1 + 2, Z.z0 - 2, Z.z1 + 2)) return false;
+    for (const [hx, hz, w, d] of houses) if (inRect(x, z, hx - w / 2 - 2.5, hx + w / 2 + 2.5, hz - d / 2 - 2.5, hz + d / 2 + 2.5)) return false;
+    for (const r of rects) if (inRect(x, z, r[0] - 2.5, r[1] + 2.5, r[2] - 2.5, r[3] + 2.5)) return false;
+    return x > PLATE.x0 + 2.5 && x < PLATE.x1 - 2.5 && z > PLATE.z0 + 2.5 && z < PLATE.z1 - 2.5;
+  };
+  const trees: [number, number][] = [];
+  const tryTree = (x: number, z: number, gap = 4.2) => {
+    if (!free(x, z)) return;
+    for (const [tx, tz] of trees) if (Math.hypot(tx - x, tz - z) < gap) return;
+    trees.push([x, z]);
+  };
+  for (let z = PLATE.z0 + 3; z < PLATE.z1 - 2; z += 4.5) {
+    tryTree(riverX(z) - RIVER.bank - 0.5 - rnd() * 3, z + rnd() * 2);
+    tryTree(riverX(z) + RIVER.bank + 0.5 + rnd() * 3, z + rnd() * 2);
+  }
+  for (let x = ROADWORK.x1 + 5; x < PLATE.x1 - 3; x += 7.5) {
+    tryTree(x, ROAD.z - 7.2);
+    tryTree(x + 3.5, ROAD.z + 7.2);
+  }
+  const n = quality === "high" ? 420 : 200;
+  for (let i = 0; i < n; i++) {
+    const x = PLATE.x0 + rnd() * PLATE.w;
+    const z = PLATE.z0 + rnd() * PLATE.d;
+    const p = z < -42 ? 0.95 : x < -52 ? 0.3 : 0.12;
+    if (rnd() < p) tryTree(x, z, z < -42 ? 3.6 : 4.6);
+  }
+  for (const [x, z] of trees) {
+    const r = rnd();
+    if (r < 0.1) poplar(b, x, z, 0.85 + rnd() * 0.3);
+    else tree(b, x, z, 0.8 + rnd() * 0.5, r > 0.8, rnd);
+  }
+
+  b.box(CRANE.x, -0.1, CRANE.z, 4.5, 0.5, 4.5, D.concrete);
+
+  const geometry = bakeAO(b.build(), 0.22, 1.6);
+
+  const keys: ZoneKey[] = [];
+  const mk = (id: ZoneId, fn: (b: GeoBuilder) => void) => {
+    const kb = new GeoBuilder();
+    fn(kb);
+    const g = bakeAO(kb.build(), 0.2, 1.4);
+    const e = new THREE.EdgesGeometry(g, 35);
+    keys.push({ id, geometry: g, edges: e, def: ZONES.find((z) => z.id === id)! });
+  };
+  mk("hochbau", buildingKey);
+  mk("strassenbau", roadworkKey);
+  mk("brueckenbau", bridgeKey);
+  mk("gleisbau", railKey);
+  mk("tiefbau", trenchKey);
+
+  const water = new THREE.BoxGeometry(44, RIVER.water - RIVER.bed, PLATE.d);
+  water.translate(-46, (RIVER.water + RIVER.bed) / 2, 0);
+  return { geometry, keys, water, trees: trees.length };
+}

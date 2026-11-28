@@ -1,14 +1,23 @@
 "use client";
 
 /**
- * Öffentliche API der Landing-3D-Szene „Jede Baustelle beginnt als Linie".
+ * Öffentliche API der 3D-Szenen.
  *
+ * Diorama (Overview, Architekturmodell):
+ *   const Diorama = dynamic(() => import("@/modules/landing/client/scene").then((m) => m.Diorama), { ssr: false });
+ *   <Diorama highlights={...} selectedZone={zone} onZoneSelect={setZone} paused={!visible} />
+ *   Fallback ohne WebGL: <DioramaPoster /> (canRenderWebGL()).
+ *
+ * SiteScene (Landing-Scrollstory, Legacy):
  *   const SiteScene = dynamic(() => import("@/modules/landing/client/scene"), { ssr: false });
  *   <SiteScene progress={progressRef} quality="high" paused={!visible} />
- *
- * progress: 0–0.25 Plan · 0.25–0.55 Materialisieren · 0.55–0.80 Verbinden · 0.80–1.00 Planansicht
  */
 export { SiteScene, default } from "./SiteCanvas";
 export type { SiteSceneProps, SceneStats } from "./SiteCanvas";
 export { ScenePoster } from "./ScenePoster";
 export { canRenderWebGL } from "./webgl";
+export { Diorama } from "./diorama/Diorama";
+export type { DioramaStats, DioramaExtraProps } from "./diorama/Diorama";
+export { DioramaPoster } from "./diorama/DioramaPoster";
+export type { DioramaProps, ZoneId, ZoneHighlight } from "./diorama";
+export { ZONE_LABEL } from "./diorama";
