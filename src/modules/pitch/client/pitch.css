@@ -78,6 +78,20 @@
   outline: none;
 }
 /* Bedienelemente der App-Szene sind im Pitch nicht nötig */
+.pitch-dio-inner {
+  position: absolute;
+  left: -12.5%;
+  top: -12.5%;
+  width: 125%;
+  height: 125%;
+  transform-origin: 50% 0%;
+  transform: translate(1.5%, 8.5%) scale(0.85);
+  transition: transform 1100ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+/* Zonenansicht: Ausschnitt mittig setzen und leeren Sockel unten wegschneiden (GPU-Transform, kein Neu-Einpassen) */
+.pitch-dio-inner[data-zoom="true"] {
+  transform: translate(10%, 10%) scale(1.12);
+}
 .pitch-dio button {
   display: none !important;
 }
@@ -178,8 +192,9 @@
 .p-mask {
   display: block;
   overflow: hidden;
-  padding-bottom: 0.1em;
-  margin-bottom: -0.1em;
+  /* Platz für Unterlängen (g, p, y) bei enger Zeilenhöhe; Abstand bleibt gleich */
+  padding-bottom: 0.24em;
+  margin-bottom: -0.24em;
 }
 .p-mask > span {
   display: block;
@@ -322,7 +337,18 @@
   .pitch-layer[data-on="true"],
   .pitch-progress > div,
   .pitch-curtain,
-  .pitch-hud {
+  .pitch-hud,
+  .pitch-dio-inner {
     transition: none;
   }
+}
+
+/* Von außen gereichter QR-Code (Shell): füllt dieselbe Fläche wie das Standardbild */
+.p8-qr > svg,
+.p8-qr > img,
+.p8-qr > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }

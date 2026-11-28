@@ -428,11 +428,13 @@ export function PitchDeck({
               zIndex: 1,
             }}
           >
-            {webgl ? (
-              <Diorama interactive={false} highlights={HIGHLIGHTS} selectedZone={zone} paused={!(dioRun || warm)} quality="high" />
-            ) : (
-              <DioramaPoster highlights={HIGHLIGHTS} />
-            )}
+            <div className="pitch-dio-inner" data-zoom={!!zone}>
+              {webgl ? (
+                <Diorama interactive={false} highlights={HIGHLIGHTS} selectedZone={zone} paused={!(dioRun || warm)} quality="high" />
+              ) : (
+                <DioramaPoster highlights={HIGHLIGHTS} />
+              )}
+            </div>
           </div>
         )}
 

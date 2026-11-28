@@ -10,7 +10,7 @@ export function TitleSlide({ active, step }: SlideProps) {
   const ref = useRef<HTMLDivElement>(null);
   useStepTimeline(ref, active, step, (tl) => {
     tl.from(".t-logo", { autoAlpha: 0, y: 12, duration: 0.9, ease: EASE.out }, 0.2)
-      .from(".t-h > span > span", { yPercent: 110, duration: 1.2, ease: EASE.expo, stagger: 0.1 }, 0.9)
+      .from(".t-h > span > span", { yPercent: 130, duration: 1.2, ease: EASE.expo, stagger: 0.1 }, 0.9)
       .from(".t-rule", { scaleX: 0, transformOrigin: "0 50%", duration: 1.1, ease: EASE.expo }, 1.6)
       .from(".t-sub", { autoAlpha: 0, y: 10, duration: 0.8, ease: EASE.out }, 1.8)
       .addLabel("s0", 2.6);

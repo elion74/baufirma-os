@@ -92,7 +92,7 @@ export function StackSlide({ active, step }: SlideProps) {
     tl.eventCallback("onUpdate", render);
 
     tl.from(".p6-k", { autoAlpha: 0, duration: 0.6 }, 0)
-      .from(".p6-h > span > span", { yPercent: 110, duration: 1.0, ease: EASE.expo }, 0.1)
+      .from(".p6-h > span > span", { yPercent: 130, duration: 1.0, ease: EASE.expo }, 0.1)
       .from(".p6-box", { autoAlpha: 0, y: 18, duration: 0.7, ease: EASE.out, stagger: 0.1 }, 0.35)
       .from(".p6-item", { autoAlpha: 0, y: 10, duration: 0.5, ease: EASE.out, stagger: 0.06 }, 0.7)
       .from(".p6-edge", { strokeDashoffset: (_i: number, el: SVGPathElement) => el.getTotalLength(), duration: 0.6, ease: "power2.inOut", stagger: 0.1 }, 1.2)
