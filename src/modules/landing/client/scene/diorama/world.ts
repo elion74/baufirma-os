@@ -439,7 +439,7 @@ export function buildWorld(quality: "high" | "low") {
   const free = (x: number, z: number) => {
     if (Math.abs(x - riverX(z)) < RIVER.bank - 1) return false;
     if (Math.abs(z - ROAD.z) < 6.5) return false;
-    if (Math.abs(z - RAIL.z) < 6 && x > -26) return false;
+    if (Math.abs(z - RAIL.z) < 6 && x > 14) return false;
     for (const Z of ZONES) if (inRect(x, z, Z.x0 - 2, Z.x1 + 2, Z.z0 - 2, Z.z1 + 2)) return false;
     for (const [hx, hz, w, d] of houses) if (inRect(x, z, hx - w / 2 - 2.5, hx + w / 2 + 2.5, hz - d / 2 - 2.5, hz + d / 2 + 2.5)) return false;
     for (const r of rects) if (inRect(x, z, r[0] - 2.5, r[1] + 2.5, r[2] - 2.5, r[3] + 2.5)) return false;
