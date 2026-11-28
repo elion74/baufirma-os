@@ -47,6 +47,8 @@ export const Match = z.object({
   reasoning: z.string().nullable(),
   risks: z.array(z.string()),
   recommendation: Recommendation.nullable(),
+  /** Freitext-Empfehlung des Backends (KI); optional, nur Anzeige */
+  recommendationText: z.string().nullable().optional(),
   distanceKm: z.number().nonnegative().nullable(),
   status: MatchStatus,
   /** Id der Akquise-Opportunity, falls bereits übernommen */
