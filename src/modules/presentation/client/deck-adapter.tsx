@@ -3,14 +3,18 @@
 /**
  * Adapter zwischen Presentation Shell und Pitch-Deck.
  *
- * Das Deck gehört dem Pitch-Bereich (`src/modules/pitch/**`). Sobald dort die neue Schnittstelle
- * `<PitchDeck slide onSlideChange controlled hideChrome joinUrl />` mit `PITCH_SLIDES` (id, title, notes,
- * durationSec) und `PitchNotesView` vorliegt, ersetzt man in dieser Datei nur den Block „Altes Deck“:
+ * Das Deck gehört dem Pitch-Bereich (`src/modules/pitch/**`). Sobald dort das neue Deck (Branch hackathon/pitch:
+ * `PitchDeck` mit `slide/onSlideChange/controlled/hideChrome/keyboard/joinUrl/qr/onLive`, `PITCH_SLIDES` mit
+ * Unterschritten) gemergt ist, ersetzt man in dieser Datei nur den Block „Altes Deck“ durch:
  *
  *   export { PITCH_SLIDES } from "@/modules/pitch/slides";
+ *   export const DECK_HANDLES_KEYS = true; // Deck blättert Unterschritte selbst, meldet Folienwechsel
  *   export function DeckView(p: DeckViewProps) {
- *     return <PitchDeck slide={p.slide} onSlideChange={p.onSlideChange} controlled hideChrome joinUrl={p.joinUrl} />;
+ *     return <PitchDeck slide={p.slide} onSlideChange={p.onSlideChange} onLive={p.onLive} controlled hideChrome
+ *       joinUrl={p.joinUrl} qr={<QrCode text={p.joinUrl} label="QR-Code zur Teilnahme" />} />;
  *   }
+ *   export function StandaloneDeck({ notes }: { notes: boolean }) { return <PitchDeck notes={notes} />; }
+ *   export const slideOfDeckPos = (p: { slide: number }) => p.slide;
  *
  * Bis dahin wird das bestehende Deck (Folie + Unterschritt, eigener Kanal „foresight-pitch“) über
  * BroadcastChannel gesteuert. Jeder Unterschritt zählt als eigene Folie, damit Shell, Control Room und
@@ -20,7 +24,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PitchDeck } from "@/modules/pitch/client/deck";
 import { CHANNEL as LEGACY_CHANNEL, SLIDES as LEGACY_SLIDES, toHash, type DeckMessage } from "@/modules/pitch/slides";
 
-export type PitchSlide = { id: string; title: string; notes: string; durationSec: number };
+/** Notizen: Fließtext (altes Deck) oder Stichpunkte (neues Deck) */
+export type PitchSlide = { id: string; title: string; notes: string | string[]; durationSec: number };
 
 /* ───────── Altes Deck ───────── */
 
@@ -38,6 +43,9 @@ const FLAT = LEGACY_SLIDES.flatMap((s, slide) =>
 );
 
 export const PITCH_SLIDES: PitchSlide[] = FLAT.map((f) => f.meta);
+
+/** Altes Deck: Shell wertet alle Tasten aus (Unterschritte sind eigene Folien). */
+export const DECK_HANDLES_KEYS: boolean = false;
 
 const posOf = (slide: number) => FLAT[Math.max(0, Math.min(FLAT.length - 1, slide))]!.pos;
 const flatOf = (p: { slide: number; step: number }) =>

@@ -23,7 +23,9 @@ export type Role = "beamer" | "control" | "notes";
 export type PresentMessage =
   | { type: "state"; state: PresentationState; from?: string }
   | { type: "slide"; slide: number; from?: string }
-  | { type: "presence"; role: Role; from?: string };
+  | { type: "presence"; role: Role; from?: string }
+  /** Notizen/Deck fragen den Stand ab – Antwort: { type: "slide" } */
+  | { type: "hello"; from?: string };
 
 export type Connection = "connecting" | "live" | "reconnecting" | "offline" | "unauthorized";
 
@@ -186,6 +188,10 @@ export class PresentationSync {
         this.lastBeamerAt = Date.now();
         if (!this.snap.beamerPresent) this.set({ beamerPresent: true });
       }
+      return;
+    }
+    if (m.type === "hello") {
+      if (this.role !== "notes" && this.snap.state) this.post({ type: "slide", slide: this.snap.state.slide });
       return;
     }
     if (m.type === "state") {

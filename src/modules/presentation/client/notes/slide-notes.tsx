@@ -24,7 +24,7 @@ export function SlideNotes({ slide, mode, size = "md", className }: { slide: num
         </div>
         <h3 className={cn("mt-1.5 font-semibold tracking-tight", lg ? "text-3xl" : "text-lg")}>{cur?.title ?? "–"}</h3>
         <p className={cn("text-foreground/90 mt-2 leading-relaxed whitespace-pre-line", lg ? "text-[28px] leading-[1.45]" : "text-[15px]")}>
-          {cur?.notes ?? ""}
+          {notesText(cur?.notes)}
         </p>
       </section>
       <section className="border-border/70 border-t pt-4">
@@ -37,7 +37,7 @@ export function SlideNotes({ slide, mode, size = "md", className }: { slide: num
         ) : next ? (
           <p className={cn("text-muted-foreground mt-1.5 leading-relaxed", lg ? "text-2xl" : "text-[15px]")}>
             <span className="text-foreground font-medium">{next.title}: </span>
-            {next.notes}
+            {notesText(next.notes)}
           </p>
         ) : (
           <p className="text-muted-foreground mt-1.5 text-[15px]">Ende des Decks. Abschluss mit E.</p>
@@ -46,6 +46,8 @@ export function SlideNotes({ slide, mode, size = "md", className }: { slide: num
     </div>
   );
 }
+
+const notesText = (n: string | string[] | undefined) => (Array.isArray(n) ? n.map((x) => `• ${x}`).join("\n") : (n ?? ""));
 
 export const MODE_LABEL: Record<string, string> = {
   pitch: "Pitch",

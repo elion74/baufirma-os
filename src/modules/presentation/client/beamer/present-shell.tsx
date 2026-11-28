@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { PresentationMode } from "@/shared/contracts/presentation";
 import { ForesightMark } from "@/shared/ui/logo";
 import { keyToAction } from "../../model/state";
-import { DeckView, LIVE_SLIDE, PITCH_SLIDE_COUNT } from "../deck-adapter";
+import { DECK_HANDLES_KEYS, DeckView, LIVE_SLIDE, PITCH_SLIDE_COUNT } from "../deck-adapter";
 import { CountUp, toggleFullscreen, useIdle, useNow, useReducedMotion, useStageScale } from "../present-parts";
 import { useBeamerStats, usePolled, usePresentationSync, useSource } from "../use-presentation";
 import { GermanyMap, type GermanyMapHandle } from "./germany-map";
@@ -21,6 +21,8 @@ const QR = {
   invite: { left: 250, top: 190, width: 700 },
   map: { left: 1584, top: 784, width: 240 },
 } as const;
+
+const DECK_NAV_KEYS = new Set(["ArrowRight", "ArrowDown", " ", "PageDown", "Enter", "ArrowLeft", "ArrowUp", "PageUp", "Backspace", "Home", "End"]);
 
 /** Kartenfläche (Bühnenpixel) */
 const MAP_BOX = { left: 470, top: 20, width: 990, height: 1040 };
@@ -149,6 +151,8 @@ export function PresentShell() {
     (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const s = stateRef.current;
+      // Neues Deck blättert Unterschritte selbst und meldet nur Folienwechsel (onSlideChange)
+      if (s?.mode === "pitch" && DECK_HANDLES_KEYS && DECK_NAV_KEYS.has(e.key)) return;
       e.stopImmediatePropagation();
       if (!s) return;
       const a = keyToAction(e.key, s, PITCH_SLIDE_COUNT, LIVE_SLIDE);
@@ -164,7 +168,15 @@ export function PresentShell() {
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [onKey]);
 
-  const onSlideChange = useCallback((n: number) => command({ slide: n }), [command]);
+  // Vom Deck gemeldeter Wechsel: Weiter nach der Live-Folie heißt Einladen (Vertrag: „live“ endet mit invite)
+  const onSlideChange = useCallback(
+    (n: number) => {
+      const s = stateRef.current;
+      if (s?.mode === "pitch" && s.slide === LIVE_SLIDE && n === LIVE_SLIDE + 1) command({ mode: "invite" });
+      else command({ slide: n });
+    },
+    [command],
+  );
   const onLive = useCallback(() => command({ mode: "invite" }), [command]);
 
   const scale = stage?.scale ?? 1;
