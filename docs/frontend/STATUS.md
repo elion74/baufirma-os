@@ -43,7 +43,7 @@ Danach `.env.local` mit `NEXT_PUBLIC_USE_MOCKS=false` anlegen (überschreibt `.e
 - `next.config.ts` erzeugt `output: "standalone"`. Elions `Dockerfile` und `docker-compose.yml` bauen das gemeinsame Image.
 - Build-ENV für die Demo:
   - `NEXT_PUBLIC_USE_MOCKS=false`
-  - `NEXT_PUBLIC_MOCK_PATHS=presentation.stats` (solange R1 fehlt)
+  - `NEXT_PUBLIC_MOCK_PATHS` leer lassen (keine simulierten Teilnehmer). `/present` zeigt ehrlich „Live-Daten noch nicht verfügbar“, bis R1 existiert. Eine Demo gibt es nur über `/present?demo=1`, klar gekennzeichnet.
   - `NEXT_PUBLIC_MAX_ACTIVE_SESSIONS=<Wert>` (nur Anzeige)
 - `NEXT_PUBLIC_*` wird **zur Build-Zeit** eingebrannt. Wer den Modus ändern will, muss neu bauen.
 - Eine optionale Notfall-Instanz mit Mocks (zweiter Container mit `NEXT_PUBLIC_USE_MOCKS=true`) bekommt einen eigenen QR-Code.
