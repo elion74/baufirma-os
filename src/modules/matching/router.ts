@@ -6,7 +6,7 @@ import {
   runMatchingResultSchema,
 } from "@/shared/contracts";
 import { MissingGeminiKeyError } from "@/shared/ai/gemini";
-import { createTRPCRouter, protectedProcedure } from "@/shared/api/trpc";
+import { createTRPCRouter, limitedProcedure, protectedProcedure } from "@/shared/api/trpc";
 import { findCompanyByUserId } from "@/modules/company/repository";
 import { toMatchContract } from "./mapper";
 import { listMatches, runMatching } from "./service";
@@ -28,7 +28,7 @@ export const matchingRouter = createTRPCRouter({
     return (await listMatches(company.id)).map(toMatchContract);
   }),
 
-  run: protectedProcedure
+  run: limitedProcedure({ max: 3, windowMinutes: 10 })
     .input(runMatchingInputSchema)
     .output(runMatchingResultSchema)
     .mutation(async ({ ctx, input }) => {

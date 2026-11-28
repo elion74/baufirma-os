@@ -6,13 +6,13 @@ import {
   tenderListInputSchema,
   tenderSchema,
 } from "@/shared/contracts";
-import { createTRPCRouter, protectedProcedure } from "@/shared/api/trpc";
+import { createTRPCRouter, limitedProcedure, protectedProcedure } from "@/shared/api/trpc";
 import { importTedNotices } from "./integrations/ted/import-service";
 import { toTenderContract } from "./mapper";
 import { findTenderById, listTenders } from "./repository";
 
 export const tenderRouter = createTRPCRouter({
-  importFromTed: protectedProcedure
+  importFromTed: limitedProcedure({ max: 3, windowMinutes: 10 })
     .input(tedImportInputSchema)
     .output(tedImportResultSchema)
     .mutation(({ ctx, input }) =>

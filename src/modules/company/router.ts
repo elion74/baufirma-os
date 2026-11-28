@@ -4,7 +4,7 @@ import {
   companyInputSchema,
   companySchema,
 } from "@/shared/contracts";
-import { createTRPCRouter, protectedProcedure } from "@/shared/api/trpc";
+import { createTRPCRouter, limitedProcedure, protectedProcedure } from "@/shared/api/trpc";
 import { MissingGeminiKeyError } from "@/shared/ai/gemini";
 import { generateCompanyProfile } from "./ai-profile-service";
 import { toCompanyContract } from "./mapper";
@@ -28,7 +28,7 @@ export const companyRouter = createTRPCRouter({
       return toCompanyContract(company);
     }),
 
-  generateAiProfile: protectedProcedure
+  generateAiProfile: limitedProcedure({ max: 5, windowMinutes: 10 })
     .output(companyAiProfileSchema)
     .mutation(async ({ ctx }) => {
       const company = await findCompanyByUserId(ctx.session.userId);

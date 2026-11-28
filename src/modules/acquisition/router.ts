@@ -8,7 +8,7 @@ import {
   updateMessageInputSchema,
 } from "@/shared/contracts";
 import { MissingGeminiKeyError } from "@/shared/ai/gemini";
-import { createTRPCRouter, protectedProcedure } from "@/shared/api/trpc";
+import { createTRPCRouter, limitedProcedure, protectedProcedure } from "@/shared/api/trpc";
 import { getServerEnv } from "@/shared/config/env";
 import { findCompanyByUserId } from "@/modules/company/repository";
 import { generateAcquisitionMessage } from "./generation-service";
@@ -70,7 +70,7 @@ export const acquisitionRouter = createTRPCRouter({
       );
     }),
 
-  generateMessage: protectedProcedure
+  generateMessage: limitedProcedure({ max: 10, windowMinutes: 10 })
     .input(generateMessageInputSchema)
     .output(messageSchema)
     .mutation(async ({ ctx, input }) => {
