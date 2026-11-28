@@ -6,6 +6,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { createSiteEngine, LABELS, type Quality, type SiteEngine } from "./engine/scene";
 import { C } from "./engine/palette";
+import { projectLabels, type LabelRefs } from "./labels";
 
 export type SceneStats = { calls: number; triangles: number; fps: number; quality: Quality };
 
@@ -28,7 +29,6 @@ export type SiteSceneProps = {
 const TONE: Record<string, string> = { mark: C.mark, chalk: C.chalk, deadline: C.safety };
 const HEAD: Record<string, string> = { mark: "#FF4FA3", chalk: C.chalk, deadline: C.safety };
 
-type LabelRefs = { box: (HTMLDivElement | null)[]; lines: (HTMLSpanElement | null)[][]; shown: number[] };
 
 /** DOM-Overlay für räumliche Labels (gestochen scharf, keine zusätzlichen React-Roots). */
 function LabelOverlay({ refs }: { refs: RefObject<LabelRefs> }) {
@@ -96,8 +96,6 @@ function LabelOverlay({ refs }: { refs: RefObject<LabelRefs> }) {
   );
 }
 
-const _v = new THREE.Vector3();
-
 function World({
   progress,
   quality,
@@ -129,33 +127,7 @@ function World({
     const h = Math.max(1, state.size.height);
     engine.update(progress.current, c.t, dt, cam, w / h, fog, debugCamera);
 
-    // Labels projizieren
-    const R = labels.current;
-    for (let i = 0; i < LABELS.length; i++) {
-      const el = R.box[i];
-      if (!el) continue;
-      const s = engine.labelState[i];
-      _v.copy(engine.labelPos[i]).project(cam);
-      const behind = _v.z > 1;
-      const o = behind ? 0 : s.o;
-      el.style.opacity = o.toFixed(3);
-      el.style.visibility = o < 0.01 ? "hidden" : "visible";
-      if (o < 0.01) continue;
-      const x = (_v.x * 0.5 + 0.5) * w;
-      const y = (-_v.y * 0.5 + 0.5) * h + (1 - o) * 8;
-      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      if (LABELS[i].type && R.shown[i] !== s.chars) {
-        R.shown[i] = s.chars;
-        let left = s.chars;
-        LABELS[i].lines.forEach((txt, li) => {
-          const span = R.lines[i]?.[li];
-          if (!span) return;
-          const n = Math.max(0, Math.min(txt.length, left));
-          span.textContent = txt.slice(0, n) + (left > 0 && left < txt.length ? "▍" : "");
-          left -= txt.length;
-        });
-      }
-    }
+    projectLabels(engine, labels.current, cam, w, h);
 
     if (onStats) {
       c.acc += delta;

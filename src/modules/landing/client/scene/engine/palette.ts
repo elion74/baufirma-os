@@ -15,7 +15,7 @@ export const C = {
   gravel: "#CEC9BF",
   soil: "#ABA396",
   soilDark: "#8F887D",
-  glass: "#2A2F34",
+  glass: "#3B4248",
   water: "#23292D",
   asphalt: "#4A5056",
   skin: "#C4B2A0",

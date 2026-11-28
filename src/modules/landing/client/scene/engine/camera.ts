@@ -5,12 +5,12 @@ type Key = { p: number; pos: [number, number, number]; look: [number, number, nu
 
 /** Kamerapfad pro Kapitel (siehe CREATIVE_DIRECTION: Gleiten → Sturzflug → Aufzug → Plan). */
 export const CAMERA_KEYS: Key[] = [
-  { p: 0.0, pos: [-58, 15, 96], look: [8, 0, -8] },
-  { p: 0.12, pos: [-20, 22, 82], look: [6, 0, -6] },
-  { p: 0.24, pos: [30, 36, 78], look: [0, 2, -2] },
-  { p: 0.36, pos: [70, 34, 58], look: [-4, 9, -3] },
-  { p: 0.47, pos: [50, 17, 36], look: [6, 6, -4] },
-  { p: 0.56, pos: [24, 44, 80], look: [-6, 7, -4] },
+  { p: 0.0, pos: [-70, 46, 112], look: [10, 0, -14] },
+  { p: 0.12, pos: [-34, 52, 104], look: [6, 0, -10] },
+  { p: 0.24, pos: [22, 62, 104], look: [0, 0, -6] },
+  { p: 0.36, pos: [84, 52, 80], look: [0, 6, -6] },
+  { p: 0.47, pos: [62, 38, 60], look: [6, 3, -6] },
+  { p: 0.56, pos: [40, 58, 96], look: [-4, 4, -6] },
   { p: 0.68, pos: [70, 190, 270], look: [-8, 0, 4] },
   { p: 0.8, pos: [14, 330, 210], look: [-8, 0, 0] },
   { p: 0.9, pos: [2, 390, 80], look: [-8, 0, 0] },

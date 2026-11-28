@@ -15,7 +15,6 @@ import {
   SITE,
   SITE_OFFICE,
   YARD,
-  NEW_ROAD,
   BRIDGE,
 } from "./layout";
 
@@ -174,15 +173,17 @@ export function buildStatic(quality: "high" | "low") {
   // ── Brücke (Tender-Objekt): Widerlager und Pfeiler stehen, Überbau wächst (siehe progressive.ts)
   const brZ = BRIDGE.z;
   const rcx = riverX(brZ);
-  b.box(BRIDGE.x0, 0, brZ, 4, 5.2, 13, C.rule, { edges: true });
-  b.box(BRIDGE.x1, 0, brZ, 4, 5.2, 13, C.rule, { edges: true });
+  b.box(BRIDGE.x0, 0, brZ, 2.4, 0.75, 12, C.rule, { edges: true });
+  b.box(BRIDGE.x1, 0, brZ, 2.4, 0.75, 12, C.rule, { edges: true });
   for (const px of [rcx - 5.5, rcx + 5.5]) {
-    b.box(px, 0, brZ, 2.2, 4.6, 7.5, C.rule, { edges: true });
-    b.box(px, 4.6, brZ, 2.8, 0.6, 11, C.rule, { edges: true });
+    b.box(px, 0, brZ, 1.4, 0.55, 5.5, C.rule, { edges: true });
+    b.box(px, 0.55, brZ, 1.9, 0.2, 9, C.rule, { edges: true });
   }
-  // Behelfsbrücke (Bestand, schmal) daneben
-  b.box(rcx, 2.2, brZ + 14, RIVER_W + 10, 0.5, 5, C.steel, { edges: true });
-  for (const px of [rcx - 6, rcx, rcx + 6]) b.box(px, 0, brZ + 14, 0.5, 2.2, 3.6, C.steel);
+  // Behelfsbrücke (Bestand, schmal, Stahl) daneben
+  b.box(rcx, 1.0, brZ + 13, RIVER_W + 8, 0.35, 4.5, C.steel, { edges: true });
+  b.box(rcx, 1.35, brZ + 10.9, RIVER_W + 8, 0.5, 0.06, C.steel);
+  b.box(rcx, 1.35, brZ + 15.1, RIVER_W + 8, 0.5, 0.06, C.steel);
+  for (const px of [rcx - 6, rcx, rcx + 6]) b.box(px, 0, brZ + 13, 0.4, 1.0, 3.2, C.steel);
 
   // ── Bahn-Damm (Schotterbett liegt bereits, Gleis baut progressive.ts) ──
   b.box(0, 0, RAIL_Z, PLATE.w - 1, 0.5, 7.5, C.rule);
@@ -211,7 +212,7 @@ export function buildStatic(quality: "high" | "low") {
       if (hit(SITE.x0 - 8, SITE.z0 - 8, SITE.x1 + 8, SITE.z1 + 8)) continue;
       if (hit(-hx, RAIL_Z - 6, hx, RAIL_Z + 6)) continue;
       if (hit(SITE.x1, -9, hx, 9)) continue;
-      if (hit(NEW_ROAD.x1 - 20, -12, SITE.x0, 8)) continue;
+      if (hit(-hx, -12, SITE.x0, 8)) continue;
       const rxc = riverX(cz);
       if (x1 > rxc - RIVER_W / 2 - 10 && x0 < rxc + RIVER_W / 2 + 10) {
         parks.push({ x: cx, z: cz, w: bw, d: bd, h: 0 });
@@ -226,7 +227,7 @@ export function buildStatic(quality: "high" | "low") {
       b.box(cx, 0, cz, bw, 0.2, bd, C.paper);
       // Blockrand: 2–4 Baukörper, nach außen höher (Stadtkante)
       const split = rnd() < 0.5 ? 2 : 3;
-      const tall = 1 + Math.min(1.6, dist / 120);
+      const tall = 0.8 + Math.min(0.55, dist / 260);
       for (let i = 0; i < split; i++) {
         const w = (bw - 3) / split - 1.2;
         const x = x0 + 1.5 + w / 2 + i * (w + 1.2);

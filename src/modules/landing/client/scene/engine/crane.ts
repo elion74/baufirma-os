@@ -85,7 +85,7 @@ function buildCraneGeometry() {
   top.box(-cl / 2 - 0.5, jb + 1.1, -0.95, cl - 1, 0.04, 0.04, C.steel);
   top.box(-cl / 2 - 0.5, jb + 1.1, 0.95, cl - 1, 0.04, 0.04, C.steel);
   top.box(-6.5, jb + 0.1, 0, 2.2, 1.2, 1.4, C.ink2, { edges: true }); // Hubwerk
-  for (let i = 0; i < 4; i++) top.box(-cl + 0.6 + i * 0.62, jb - 1.7, 0, 0.56, 2.9, 2.3, C.concrete, { edges: true });
+  for (let i = 0; i < 4; i++) top.box(-cl + 0.7 + i * 0.6, jb - 1.25, 0, 0.5, 2.0, 1.7, C.concrete, { edges: true });
   // Abspannungen
   top.strut(V(0, ay, 0), V(26, jt, 0), 0.06, C.ink2);
   top.strut(V(0, ay, 0), V(-cl + 0.5, jb + 0.3, -0.9), 0.06, C.ink2);

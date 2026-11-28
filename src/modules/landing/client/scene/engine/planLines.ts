@@ -117,6 +117,9 @@ export function buildPlanLines(blocks: CityBlock[]) {
     const s = startFor(b.x, b.z) + 0.1 + rnd() * 0.06;
     L.add(rectPts(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2), { start: s, dur: 0.12, w: 0.42 });
   }
+  // Punktraster (10 m) als Planblatt
+  for (let x = -170; x <= 170; x += 10) L.add([v(x, -130, 0.1), v(x, 130, 0.1)], { start: (Math.abs(x) / hx) * 0.3, dur: 0.25, w: 0.32, dash: -10 });
+  for (let z = -120; z <= 120; z += 10) L.add([v(-180, z, 0.1), v(180, z, 0.1)], { start: (Math.abs(z) / hz) * 0.3, dur: 0.25, w: 0.32, dash: -10 });
   // Koordinatenkreuze (20-m-Raster)
   for (let x = -hx + 20; x < hx; x += 40)
     for (let z = -hz + 10; z < hz; z += 40) {

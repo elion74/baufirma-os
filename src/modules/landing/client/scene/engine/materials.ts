@@ -145,7 +145,7 @@ export function patchMaterial<T extends THREE.Material>(mat: T, U: SceneUniforms
     }
     if ((opts.plan ?? "dark") === "dark") {
       tail.push(`{ float rvL = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11));
-        vec3 rvP = mix(vec3(0.075, 0.082, 0.09), vec3(0.2, 0.21, 0.22), rvL);
+        vec3 rvP = mix(vec3(0.068, 0.075, 0.082), vec3(0.14, 0.15, 0.16), rvL);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, rvP, uPlan); }`);
     } else if (opts.plan === "chalk") {
       tail.push(`gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.86, 0.85, 0.81), uPlan);`);
@@ -204,6 +204,7 @@ export function planLineMaterial(color: THREE.ColorRepresentation = C.chalk) {
       void main() {
         if (vT > uDraw) discard;
         if (vDash > 0.0 && fract(vD / vDash) > 0.55) discard;
+        if (vDash < 0.0) { float f = fract(vD / -vDash); if (f > 0.07 && f < 0.93) discard; }
         float head = 1.0 - smoothstep(0.0, 0.012, uDraw - vT);
         float a = uOpacity * vW * (1.0 - smoothstep(uFade.x, uFade.y, vDist));
         gl_FragColor = vec4(mix(uColor, vec3(1.0), head * 0.6), a * (1.0 + head));

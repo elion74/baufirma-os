@@ -30,7 +30,7 @@ export const LABELS: LabelDef[] = [
   { id: "ted", pos: new THREE.Vector3(0, 0.4, 0), win: [0.035, 0.31], lines: ["TED · DEMO-000142-2026", "Ersatzneubau Brücke über die Naab", "Landkreis Schwandorf"], tone: "mark", type: true },
   { id: "cpv", pos: new THREE.Vector3(CRANE.x, CRANE.mast + 9, CRANE.z), win: [0.37, 0.58], lines: ["CPV 45221111", "Bauarbeiten für Straßenbrücken"] },
   { id: "frist", pos: new THREE.Vector3((BLD_A.x0 + BLD_A.x1) / 2, 20, BLD_A.z0), win: [0.41, 0.6], lines: ["Angebotsfrist", "19 Tage"], tone: "deadline" },
-  { id: "bridge", pos: new THREE.Vector3((BRIDGE.x0 + BRIDGE.x1) / 2, 9, BRIDGE.z), win: [0.43, 0.6], lines: ["Los 1 · Spannbetonbrücke", "zweifeldrig · ca. 68 m"] },
+  { id: "bridge", pos: new THREE.Vector3((BRIDGE.x0 + BRIDGE.x1) / 2, 3.2, BRIDGE.z), win: [0.43, 0.6], lines: ["Los 1 · Spannbetonbrücke", "zweifeldrig · ca. 68 m"] },
   ...COMPANIES.map(
     (c, i): LabelDef => ({
       id: `co${i}`,
@@ -213,9 +213,9 @@ export function createSiteEngine(initialQuality: Quality) {
     const draw = range(p, 0.0, 0.23) * 1.18;
     planMat.uniforms.uDraw.value = draw;
     const planBack = sstep(p, 0.84, 0.97);
-    planMat.uniforms.uOpacity.value = Math.max(1 - sstep(p, 0.34, 0.5), planBack * 0.75);
+    planMat.uniforms.uOpacity.value = Math.max(1 - sstep(p, 0.34, 0.5), planBack * 0.95);
     planMat.uniforms.uDraw.value = Math.max(draw, planBack * 1.2);
-    survey.update(t, 1 - sstep(p, 0.33, 0.42));
+    survey.update(t, Math.max(1 - sstep(p, 0.33, 0.42), sstep(p, 0.86, 0.96)));
 
     // Kapitel 2: Materialisieren
     const k = range(p, 0.24, 0.53);
@@ -230,7 +230,7 @@ export function createSiteEngine(initialQuality: Quality) {
     formwork.position.y = deckY;
     clipOf(scafMat).w = deckY + BLD_A.floorH + 1.2;
     clipOf(deckMat).w = deckY + BLD_A.floorH + 0.1;
-    const roadFront = lerp(SITE.x0 + 1, BRIDGE.x0 - 4, sstep(p, 0.33, 0.6));
+    const roadFront = lerp(SITE.x0 + 1, -PLATE.w / 2 - 2, sstep(p, 0.33, 0.64));
     clipOf(matRoad).set(-1, 0, 0, -roadFront);
     clipOf(edgeRoad).set(-1, 0, 0, -roadFront);
     const railFront = lerp(PLATE.w / 2, -PLATE.w / 2, sstep(p, 0.3, 0.66));
@@ -244,13 +244,13 @@ export function createSiteEngine(initialQuality: Quality) {
     // Kapitel 4: Plan
     const pl = sstep(p, 0.8, 0.95);
     U.uPlan.value = pl * 0.92;
-    edgeMat.opacity = lerp(0.3, 0.75, pl);
-    fineEdgeMat.opacity = lerp(0.18, 0.5, pl);
+    edgeMat.opacity = lerp(0.3, 0.95, pl);
+    fineEdgeMat.opacity = lerp(0.18, 0.85, pl);
     edgeA.opacity = edgeMat.opacity;
     edgeRoad.opacity = edgeMat.opacity;
 
     // Schatten erst, wenn Welt steht
-    sun.shadow.intensity = sstep(p, 0.3, 0.45);
+    sun.shadow.intensity = sstep(p, 0.3, 0.45) * (1 - pl * 0.85);
 
     // Ambient-Leben
     const alive = k > 0.05;

@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { GeoBuilder } from "./builder";
 import { C } from "./palette";
 import { BLD_A, BRIDGE, NEW_ROAD, PIT, PLATE, RAIL_Z, SITE } from "./layout";
-import { riverX } from "./world";
 
 /** Rohbau Gebäude A: alle Geschosse als eine Geometrie, Wachstum per Clip-Ebene (y). */
 export function buildTowerA() {
@@ -35,7 +34,7 @@ export function buildFormwork() {
   const cz = (z0 + z1) / 2;
   const colsX = [x0 + 0.6, x0 + w * 0.25, cx, x0 + w * 0.75, x1 - 0.6];
   const colsZ = [z0 + 0.6, cz, z1 - 0.6];
-  for (const x of colsX) for (const z of colsZ) b.box(x, 0, z, 0.75, floorH - 0.6, 0.75, C.ink2, { edges: true });
+  for (const x of colsX) for (const z of colsZ) b.box(x, 0, z, 0.7, floorH - 0.9, 0.7, C.steel, { edges: true });
   // Randschalung / Seitenschutz an der Deckenkante
   const hx = w / 2 + 0.2;
   const hz = (z1 - z0) / 2 + 0.2;
@@ -107,28 +106,48 @@ export function buildRebar() {
 export function buildNewRoad() {
   const b = new GeoBuilder();
   const z = NEW_ROAD.z;
-  const xa = BRIDGE.x1;
-  const xb = SITE.x0;
-  b.box((xa + xb) / 2, 0, z, xb - xa, 0.25, 11, C.gravel);
-  b.box((xa + xb) / 2, 0.25, z, xb - xa, 0.12, 8, C.asphalt);
-  b.box((xa + xb) / 2, 0.25, z - 4.6, xb - xa, 0.22, 1.4, C.paper);
-  b.box((xa + xb) / 2, 0.25, z + 4.6, xb - xa, 0.22, 1.4, C.paper);
-  for (let x = xa + 2; x < xb - 2; x += 6) b.box(x, 0.375, z, 3, 0.02, 0.16, C.chalk);
-  // Brückenüberbau (Hohlkasten) + Kappen + Geländer
-  const rcx = riverX(z);
   const bx0 = BRIDGE.x0;
   const bx1 = BRIDGE.x1;
-  b.box((bx0 + bx1) / 2, 5.2, z, bx1 - bx0, 1.3, 9, C.concrete, { edges: true });
-  b.box((bx0 + bx1) / 2, 6.5, z, bx1 - bx0, 0.14, 7.6, C.asphalt);
-  b.box((bx0 + bx1) / 2, 6.5, z - 4.25, bx1 - bx0, 0.35, 0.9, C.paper);
-  b.box((bx0 + bx1) / 2, 6.5, z + 4.25, bx1 - bx0, 0.35, 0.9, C.paper);
-  b.box((bx0 + bx1) / 2, 7.6, z - 4.6, bx1 - bx0, 0.05, 0.05, C.steel);
-  b.box((bx0 + bx1) / 2, 7.6, z + 4.6, bx1 - bx0, 0.05, 0.05, C.steel);
+  const deckTop = 1.75;
+  const ramp = 16;
+  const strip = (xa: number, xb: number) => {
+    b.box((xa + xb) / 2, 0, z, xb - xa, 0.25, 11, C.gravel);
+    b.box((xa + xb) / 2, 0.25, z, xb - xa, 0.12, 8, C.asphalt);
+    b.box((xa + xb) / 2, 0.25, z - 4.6, xb - xa, 0.22, 1.4, C.paper);
+    b.box((xa + xb) / 2, 0.25, z + 4.6, xb - xa, 0.22, 1.4, C.paper);
+    for (let x = xa + 2; x < xb - 2; x += 6) b.box(x, 0.375, z, 3, 0.02, 0.16, C.chalk);
+  };
+  strip(bx1 + ramp, SITE.x0);
+  strip(-PLATE.w / 2 + 0.5, bx0 - ramp);
+  // Rampen (geneigte Dammkörper)
+  const rampBox = (xa: number, xb: number, ya: number, yb: number, w: number, col: string) => {
+    const g = new THREE.BoxGeometry(xb - xa, 1, w).toNonIndexed();
+    g.translate((xa + xb) / 2, 0.5, z);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = (p.getX(i) - xa) / (xb - xa);
+      p.setY(i, p.getY(i) > 0.5 ? ya + (yb - ya) * t : 0);
+    }
+    g.computeVertexNormals();
+    b.add(g, col, undefined, { edges: true });
+  };
+  rampBox(bx1, bx1 + ramp, deckTop, 0.37, 11, C.rule);
+  rampBox(bx1, bx1 + ramp, deckTop + 0.02, 0.39, 8, C.asphalt);
+  rampBox(bx0 - ramp, bx0, 0.37, deckTop, 11, C.rule);
+  rampBox(bx0 - ramp, bx0, 0.39, deckTop + 0.02, 8, C.asphalt);
+  // Brückenüberbau (Hohlkasten) + Kappen + Geländer
+  const L = bx1 - bx0;
+  const cx = (bx0 + bx1) / 2;
+  b.box(cx, 0.75, z, L, 0.9, 9, C.concrete, { edges: true });
+  b.box(cx, 1.65, z, L, 0.12, 8, C.asphalt);
+  b.box(cx, 1.65, z - 4.3, L, 0.3, 0.8, C.paper);
+  b.box(cx, 1.65, z + 4.3, L, 0.3, 0.8, C.paper);
+  b.box(cx, 2.85, z - 4.55, L, 0.05, 0.05, C.steel);
+  b.box(cx, 2.85, z + 4.55, L, 0.05, 0.05, C.steel);
   for (let x = bx0; x <= bx1; x += 2) {
-    b.box(x, 6.85, z - 4.6, 0.05, 0.8, 0.05, C.steel);
-    b.box(x, 6.85, z + 4.6, 0.05, 0.8, 0.05, C.steel);
+    b.box(x, 1.95, z - 4.55, 0.05, 0.9, 0.05, C.steel);
+    b.box(x, 1.95, z + 4.55, 0.05, 0.9, 0.05, C.steel);
   }
-  void rcx;
   return { geometry: b.build(), edges: b.buildEdges() };
 }
 

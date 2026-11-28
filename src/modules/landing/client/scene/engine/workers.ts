@@ -99,7 +99,7 @@ type Walker = {
 type Station = { kind: "station"; x: number; y: number; z: number; yaw: number; mode: number; phase: number; deck: boolean };
 type Agent = (Walker | Station) & { tint: string };
 
-const VEST = [C.safety, C.safety, C.safety, C.chalk, C.safety, C.mark, C.safety, C.chalk];
+const VEST = [C.safety, C.safety, C.chalk, C.safety, C.safety, C.chalk, C.safety];
 
 export function createWorkers(mat: THREE.Material, max: number) {
   const rnd = mulberry32(42);
@@ -172,7 +172,8 @@ export function createWorkers(mat: THREE.Material, max: number) {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   const col = new THREE.Color();
-  agents.forEach((a, i) => mesh.setColorAt(i, col.set(a.tint)));
+  // Magenta nur für zwei Poliere (Akzent ≤ 5 %)
+  agents.forEach((a, i) => mesh.setColorAt(i, col.set(i === 4 || i === 23 ? C.mark : a.tint)));
 
   const S = 1.18; // Modellbau-Maßstab: Figuren leicht überhöht
   const _m = new THREE.Matrix4();

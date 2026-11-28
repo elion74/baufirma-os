@@ -135,7 +135,7 @@ const ROUTE_TAIL: [number, number][] = [
   [176, 2.2],
 ];
 const DUMP_BAY: [number, number] = [35.5, -6.0];
-const MIXER_BAY: [number, number] = [-2.5, -5.4];
+const MIXER_BAY: [number, number] = [1.5, -5.0];
 
 type Phase = "in" | "wait" | "out" | "gone";
 type Truck = {
@@ -215,7 +215,7 @@ export function createMachines(mat: THREE.Material, edgeMat: THREE.Material, dep
     DUMP_BAY,
   );
   const mixerPath = makePath(
-    [[176, -2.2], [100, -2.2], [46, -2.2], [22, -2.2], [7, -2.2], [1.5, -4.4], MIXER_BAY, ...ROUTE_TAIL],
+    [[176, -2.2], [100, -2.2], [46, -2.2], [22, -2.2], [10, -2.2], [5, -4.4], MIXER_BAY, ...ROUTE_TAIL],
     MIXER_BAY,
   );
 
