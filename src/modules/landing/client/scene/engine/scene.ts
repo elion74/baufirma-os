@@ -279,6 +279,9 @@ export function createSiteEngine(initialQuality: Quality) {
       else labelState[i].chars = 999;
     }
     labelPos[2].y = top + 3;
+    // CPV-Label hängt am Kranhaken (folgt dem Hubzyklus)
+    labelPos[1].copy(crane.hookWorld);
+    labelPos[1].y = Math.min(labelPos[1].y + 1.5, 24);
   }
 
   /** Hängt Hintergrund und Nebel an die Szene; Rückgabe = Cleanup. */

@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { SceneStats } from "@/modules/landing/client/scene";
+import { ScenePoster } from "@/modules/landing/client/scene/ScenePoster";
 
 const SiteScene = dynamic(() => import("@/modules/landing/client/scene"), { ssr: false });
 
@@ -20,6 +21,7 @@ function Lab() {
   const initialAuto = params.get("auto") === "1";
   const forcedQ = params.get("q");
   const hideUi = params.get("ui") === "0";
+  const poster = params.get("poster") === "1";
   const camParam = params.get("cam");
   const [debugCamera] = useState(() => (camParam ? camParam.split(",").map(Number) : undefined));
   const progress = useRef(initialP);
@@ -49,7 +51,11 @@ function Lab() {
 
   return (
     <main className="fixed inset-0 bg-[#111315] text-[#F2EFE6]">
-      <SiteScene progress={progress} quality={quality} adaptive={!forcedQ} onStats={setStats} debugCamera={debugCamera} className="absolute inset-0" />
+      {poster ? (
+        <ScenePoster className="absolute inset-0" />
+      ) : (
+        <SiteScene progress={progress} quality={quality} adaptive={!forcedQ} onStats={setStats} debugCamera={debugCamera} className="absolute inset-0" />
+      )}
       {!hideUi && (
         <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-4 border-t border-[#3A3F44] bg-[#111315]/85 px-4 py-3 font-mono text-[11px] tracking-[0.08em] uppercase">
           <span className="text-[#E0137A]">Lab · Szene</span>

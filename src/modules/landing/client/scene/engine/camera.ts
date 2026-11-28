@@ -55,7 +55,7 @@ export function createCameraRig() {
     tp.y += Math.sin(t * 0.17 + 1) * 0.6;
     if (aspect < 1) {
       dir.subVectors(tp, tl);
-      const k = Math.pow(1 / aspect, 0.85);
+      const k = Math.pow(1 / aspect, 0.62);
       tp.copy(tl).addScaledVector(dir, k);
     }
     if (!init) {
