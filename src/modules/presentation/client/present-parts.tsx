@@ -51,37 +51,6 @@ export function CountUp({
   );
 }
 
-/** Foresight-Zeichen (identisch mit ForesightMark der App-Shell; hier kopiert, um den Modul-Schnitt zu halten). */
-function ForesightMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 20 20" className={className} aria-hidden="true">
-      <rect width="20" height="20" rx="5" fill="currentColor" />
-      <path d="M5.5 12.5a4.5 4.5 0 0 1 9 0Z" fill="#fff" />
-      <rect x="4" y="14" width="12" height="1.5" rx=".75" fill="#fff" />
-    </svg>
-  );
-}
-
-export function Wordmark({
-  className,
-  markClass,
-}: {
-  className?: string;
-  markClass?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex items-center gap-[0.4em] font-semibold tracking-[-0.01em]",
-        className,
-      )}
-    >
-      <ForesightMark className={cn("text-[#5b8def]", markClass)} />
-      <span>Foresight</span>
-    </div>
-  );
-}
-
 const CONNECTION: Record<Connection, { label: string; dot: string }> = {
   connecting: {
     label: "Verbindung wird aufgebaut",

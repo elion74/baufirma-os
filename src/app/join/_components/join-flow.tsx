@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useCreateSession, useSession } from "@/modules/auth/client/use-session";
 import { useCompanyProfile } from "@/modules/company/client/use-onboarding";
+import { ForesightLogo } from "@/shared/ui/logo";
 
 type Phase = "connect" | "reserve" | "route" | "limit" | "error";
 
@@ -63,7 +64,7 @@ export function JoinFlow() {
   return (
     <main className="bg-background text-foreground flex min-h-dvh flex-col px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <header className="mx-auto flex h-10 w-full max-w-[40rem] items-center">
-        <span className="text-[0.9375rem] font-semibold tracking-[-0.01em]">Foresight</span>
+        <ForesightLogo size="mobile" />
       </header>
 
       <section className="mx-auto flex w-full max-w-[40rem] flex-1 flex-col justify-center pb-16">
@@ -106,7 +107,7 @@ function LimitScreen({ max }: { max: number }) {
   return (
     <main className="dark bg-background text-foreground flex min-h-dvh flex-col px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <header className="mx-auto flex h-10 w-full max-w-[40rem] items-center">
-        <span className="text-[0.9375rem] font-semibold tracking-[-0.01em]">Foresight</span>
+        <ForesightLogo size="mobile" />
       </header>
       <section className="mx-auto flex w-full max-w-[40rem] flex-1 flex-col justify-center pb-16" aria-live="polite">
         <p className="text-muted-foreground text-[0.8125rem] tabular-nums">

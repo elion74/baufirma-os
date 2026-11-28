@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ForesightLogo } from "./logo";
+import { ForesightLogo } from "@/shared/ui/logo";
 
 const JOIN_URL = "foresight.maximwerner.de/join";
 
@@ -24,7 +24,7 @@ export function Home() {
 
       <header className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between px-6 md:h-20 md:px-10">
         <Link href="/" aria-label="Foresight – Startseite" className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <ForesightLogo />
+          <ForesightLogo size="landing" />
         </Link>
         <PresentLink className="hidden md:flex" />
       </header>

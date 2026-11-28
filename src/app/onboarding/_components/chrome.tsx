@@ -2,6 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { ForesightLogo } from "@/shared/ui/logo";
 import { cn } from "@/shared/lib/utils";
 
 export const STEP_LABELS = ["Ihr Unternehmen", "Analyse", "Profil bestätigen"] as const;
@@ -21,8 +22,8 @@ export function Shell({
     <div className="bg-background text-foreground flex min-h-dvh flex-col">
       <header className="bg-background/95 sticky top-0 z-30 border-b">
         <div className="mx-auto flex h-14 max-w-[40rem] items-center justify-between gap-4 px-6">
-          <Link href="/" className="text-[0.9375rem] font-semibold tracking-[-0.01em]">
-            Foresight
+          <Link href="/" aria-label="Foresight – Startseite" className="-mx-1 rounded-md px-1 py-1">
+            <ForesightLogo size="mobile" />
           </Link>
           {backHref ? (
             <Link

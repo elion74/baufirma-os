@@ -10,8 +10,8 @@ import {
   CountUp,
   JOIN_URL_LABEL,
   SourceLabel,
-  Wordmark,
 } from "./present-parts";
+import { ForesightLogo } from "@/shared/ui/logo";
 import { PresentMobile } from "./present-mobile";
 import {
   companyLabel,
@@ -108,7 +108,7 @@ function Stage({
   return (
     <div className="relative flex h-full flex-col p-16">
       <header className="flex h-12 items-center justify-between">
-        <Wordmark className="text-[40px]" markClass="size-[38px]" />
+        <ForesightLogo size="beamer" tone="onDark" />
         <div className="flex items-center gap-6 text-[26px]">
           <SourceLabel source={source} className="text-[22px]" />
           <ConnectionStatus

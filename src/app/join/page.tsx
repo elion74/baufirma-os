@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { JoinFlow } from "./_components/join-flow";
 
 export const metadata: Metadata = {
-  title: "Teilnehmen",
+  title: "Einstieg",
   description: "Live-Demo beitreten und passende Ausschreibungen finden.",
 };
 

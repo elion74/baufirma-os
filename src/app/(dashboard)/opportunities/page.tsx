@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OpportunitiesView } from "@/modules/opportunities/client/list/opportunities-view";
 
-export const metadata: Metadata = { title: "Ausschreibungen · Foresight" };
+export const metadata: Metadata = { title: "Ausschreibungen" };
 
 export default function OpportunitiesPage() {
   return (
