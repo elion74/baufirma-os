@@ -27,7 +27,9 @@ export type DioramaExtraProps = DioramaProps & {
 const _v = new THREE.Vector3();
 const FOV = 30;
 // stabile Referenzen: ContactShadows baut sonst bei jedem Re-Render neue Render-Targets
-const CS_POS: [number, number, number] = [0, PLATE.base - 3.22, 0];
+const PLINTH_BOTTOM = PLATE.base - 1.6;
+const ZONE_POLAR = 0.86;
+const CS_POS: [number, number, number] = [0, PLINTH_BOTTOM - 0.02, 0];
 const CS_SCALE: [number, number] = [260, 190];
 const AZ_CENTER = OVERVIEW.azimuth;
 const AZ_RANGE = 0.7; // ≈ ±40°
@@ -96,20 +98,37 @@ const FIT_PTS: THREE.Vector3[] = (() => {
   const pts: THREE.Vector3[] = [];
   const m = 1.2;
   for (const x of [PLATE.x0 - m, PLATE.x1 + m])
-    for (const z of [PLATE.z0 - m, PLATE.z1 + m]) for (const y of [PLATE.base - 3.2, 1]) pts.push(new THREE.Vector3(x, y, z));
-  pts.push(new THREE.Vector3(CRANE.x, CRANE.mast + 7, CRANE.z));
+    for (const z of [PLATE.z0 - m, PLATE.z1 + m]) for (const y of [PLINTH_BOTTOM, 1]) pts.push(new THREE.Vector3(x, y, z));
+  // Kran nur teilweise einrechnen (Spitze darf in den Rand ragen) – sonst bleibt die Breite ungenutzt
+  pts.push(new THREE.Vector3(CRANE.x, CRANE.mast * 0.8, CRANE.z));
   return pts;
 })();
 function fitOverview(aspect: number) {
+  return fitPoints(FIT_PTS, aspect, OVERVIEW.polar, new THREE.Vector3(...OVERVIEW.target), 0.94, 0.9, 0.12);
+}
+
+/** Zone mit ~35 % Rand (plus etwas Kontext) einpassen. */
+function fitZone(id: ZoneId, aspect: number, az: number) {
+  const z = ZONES.find((q) => q.id === id)!;
+  const cx = (z.x0 + z.x1) / 2;
+  const cz = (z.z0 + z.z1) / 2;
+  const hw = ((z.x1 - z.x0) / 2) * 1.35 + 4;
+  const hd = ((z.z1 - z.z0) / 2) * 1.35 + 4;
+  const pts: THREE.Vector3[] = [];
+  for (const x of [cx - hw, cx + hw]) for (const zz of [cz - hd, cz + hd]) for (const y of [-1, z.h * 0.7]) pts.push(new THREE.Vector3(x, y, zz));
+  return fitPoints(pts, aspect, ZONE_POLAR, new THREE.Vector3(cx, 0, cz), 0.86, 0.8, 0, az);
+}
+
+/** Abstand + Zielpunkt, sodass die Punkte fillX/fillY des Bildes füllen und mittig liegen. */
+function fitPoints(pts: THREE.Vector3[], aspect: number, polar: number, target: THREE.Vector3, fillX: number, fillY: number, azSpread: number, azC = AZ_CENTER) {
   const cam = new THREE.PerspectiveCamera(FOV, aspect, 1, 3000);
-  const target = new THREE.Vector3(...OVERVIEW.target);
-  const fillX = 0.9;
-  const fillY = 0.88;
   const v = new THREE.Vector3();
+  const FIT_PTS = pts;
+  const AZ_CENTER_ = azC;
   const bounds = (d: number) => {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const az of [AZ_CENTER - AZ_RANGE * 0.15, AZ_CENTER, AZ_CENTER + AZ_RANGE * 0.15]) {
-      cam.position.setFromSphericalCoords(d, OVERVIEW.polar, az).add(target);
+    for (const az of [AZ_CENTER_ - AZ_RANGE * azSpread, AZ_CENTER_, AZ_CENTER_ + AZ_RANGE * azSpread]) {
+      cam.position.setFromSphericalCoords(d, polar, az).add(target);
       cam.lookAt(target);
       cam.updateMatrixWorld();
       for (const p of FIT_PTS) {
@@ -133,7 +152,7 @@ function fitOverview(aspect: number) {
     const b = bounds(d);
     const cx = (b.x0 + b.x1) / 2;
     const cy = (b.y0 + b.y1) / 2;
-    cam.position.setFromSphericalCoords(d, OVERVIEW.polar, AZ_CENTER).add(target);
+    cam.position.setFromSphericalCoords(d, polar, AZ_CENTER_).add(target);
     cam.lookAt(target);
     cam.updateMatrixWorld();
     const h = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * d;
@@ -236,7 +255,6 @@ function World({
 
   const aspect = size.width / Math.max(1, size.height);
   const fitted = useMemo(() => fitOverview(aspect), [aspect]);
-  const fit = fitted.dist / OVERVIEW.dist;
 
   const frameFor = (zone: ZoneId | null, out: { target: THREE.Vector3; pos: THREE.Vector3 }) => {
     const c = controls.current;
@@ -246,9 +264,9 @@ function World({
       const d = fitted.dist;
       out.pos.setFromSphericalCoords(d, OVERVIEW.polar, c ? az : AZ_CENTER).add(out.target);
     } else {
-      const z = ZONES.find((q) => q.id === zone)!;
-      out.target.set(...z.target);
-      out.pos.setFromSphericalCoords(z.dist * fit * 1.12, 0.84, az).add(out.target);
+      const f = fitZone(zone, aspect, az);
+      out.target.copy(f.target);
+      out.pos.setFromSphericalCoords(f.dist, ZONE_POLAR, az).add(out.target);
     }
   };
 
@@ -271,14 +289,13 @@ function World({
   useEffect(() => {
     const r = rig.current;
     if (!r.init) return;
-    if (!selectedZone) {
-      frameFor(null, r.tweenTo);
-      r.tweenFrom.target.copy(controls.current?.target ?? r.tweenTo.target);
-      r.tweenFrom.pos.copy(camera.position);
-      r.tween = TWEEN - 0.01;
-    }
+    // Größe des Panels geändert (z. B. Sidebar ein-/ausgeklappt) → aktuelle Rahmung neu einpassen
+    frameFor(selectedZone, r.tweenTo);
+    r.tweenFrom.target.copy(controls.current?.target ?? r.tweenTo.target);
+    r.tweenFrom.pos.copy(camera.position);
+    r.tween = TWEEN - 0.01;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fit]);
+  }, [fitted]);
 
   useFrame((state, delta) =>
     tick(state, delta, { rig: rig.current, c: controls.current, camera, size, built, chipEls, highlights, selectedZone, hovered, reduced, quality, onStats, frameFor }),
@@ -488,6 +505,7 @@ function tick(state: RootState, delta: number, x: TickCtx) {
 type ChipBox = { el: HTMLDivElement; x: number; y: number; w: number; lead: number; left: number };
 const _chips: ChipBox[] = [];
 let CHIP_H = 26;
+const BTN_ZONE = { w: 200, h: 56 };
 function layoutChips(chipEls: ChipEls, camera: THREE.Camera, size: { width: number; height: number }) {
   _chips.length = 0;
   CHIP_H = size.width < 520 ? 20 : 26;
@@ -526,6 +544,8 @@ function layoutChips(chipEls: ChipEls, camera: THREE.Camera, size: { width: numb
       }
       if (!hit) break;
     }
+    // Bereich des „Gesamtansicht"-Buttons (unten links) freihalten
+    if (c.left < BTN_ZONE.w && c.y - c.lead > size.height - BTN_ZONE.h) c.lead = c.y - (size.height - BTN_ZONE.h) + 4;
     // im Panel halten (oben)
     if (c.y - c.lead - CHIP_H < pad) c.lead = Math.max(4, c.y - CHIP_H - pad);
     const el = c.el;

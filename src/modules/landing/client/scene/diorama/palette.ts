@@ -12,7 +12,7 @@ export const D = {
   terrainDim: "#A2AB8D",
   grassLight: "#C2C8AB",
   site: "#D3CEC2",
-  section: "#DAD5CB",
+  section: "#E2DDD3",
   /** Straße fertig / frischer Asphalt / Markierung / Bord */
   road: "#77797B",
   asphalt: "#5C5F62",
