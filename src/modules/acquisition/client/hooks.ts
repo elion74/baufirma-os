@@ -35,6 +35,24 @@ export function positionBetween(prev: number | undefined, next: number | undefin
   return (prev + next) / 2;
 }
 
+/**
+ * Positionen für einen Drop. `ordered` = gewünschte Reihenfolge der Zielspalte inkl. bewegter Karte.
+ * Normalfall: nur die bewegte Karte bekommt eine fraktionale Position zwischen ihren Nachbarn.
+ * Sind die Nachbarn nicht streng aufsteigend (Gleichstand, Altdaten, Genauigkeit erschöpft),
+ * wird die ganze Spalte 0…n-1 neu nummeriert – nur geänderte Karten werden gesendet.
+ */
+export function planPositions(ordered: readonly Opportunity[], movedId: string): { id: string; position: number }[] {
+  const idx = ordered.findIndex((o) => o.id === movedId);
+  const others = ordered.filter((o) => o.id !== movedId);
+  const strictlySorted = others.every((o, i) => i === 0 || others[i - 1].position < o.position);
+  const prev = ordered[idx - 1]?.position;
+  const next = ordered[idx + 1]?.position;
+  const pos = positionBetween(prev, next);
+  const fits = Number.isFinite(pos) && (prev === undefined || prev < pos) && (next === undefined || pos < next);
+  if (strictlySorted && fits) return [{ id: movedId, position: pos }];
+  return ordered.flatMap((o, i) => (o.id === movedId || o.position !== i ? [{ id: o.id, position: i }] : []));
+}
+
 /** Position am Ende einer Spalte (ohne die Karte selbst). */
 export function endPosition(list: readonly Opportunity[] | undefined, status: BoardStatus, exceptId?: string) {
   const col = (list ?? []).filter((o) => boardStatusOf(o) === status && o.id !== exceptId).sort(byPosition);
@@ -84,25 +102,33 @@ function useOptimistic() {
   return { apply, rollback, settle };
 }
 
-/** Karte verschieben (Board-Phase + Position). Optimistisch, Rollback + Toast bei Fehler. */
+/**
+ * Karten verschieben (Board-Phase + Position). Mehrere Karten (Neu-Nummerierung einer Spalte) werden
+ * gemeinsam optimistisch gesetzt, nacheinander gespeichert und erst am Ende neu geladen – so überschreibt
+ * kein Zwischen-Refetch die optimistische Reihenfolge. Fehler → Rollback aller Karten + Toast.
+ */
 export function useMoveOpportunity() {
   const opt = useOptimistic();
   const m = useApiMutation("acquisition.move");
-  const move = (input: { id: string; status: BoardStatus; position: number }) => {
-    const c = toContract(input.status);
-    const snap = opt.apply(input.id, { status: c.status, position: input.position });
-    m.mutate(
-      { id: input.id, status: c.status, position: input.position },
-      {
-        onError: () => {
-          opt.rollback(snap);
-          toast.error("Status konnte nicht gespeichert werden", { description: "Die Karte wurde zurückgesetzt." });
-        },
-        onSettled: () => opt.settle(input.id),
-      },
-    );
+  const moveMany = (status: BoardStatus, moves: { id: string; position: number }[]) => {
+    if (!moves.length) return;
+    const c = toContract(status);
+    const snaps = moves.map((mv) => opt.apply(mv.id, { status: c.status, position: mv.position }));
+    void (async () => {
+      try {
+        for (const mv of moves) await m.mutateAsync({ id: mv.id, status: c.status, position: mv.position });
+      } catch {
+        // Rückwärts zurücksetzen: am Ende steht die Liste von vor dem Drop
+        for (const s of [...snaps].reverse()) opt.rollback(s);
+        toast.error("Status konnte nicht gespeichert werden", { description: "Die Karte wurde zurückgesetzt." });
+      } finally {
+        await Promise.all(moves.map((mv) => opt.settle(mv.id)));
+      }
+    })();
   };
-  return { move, isPending: m.isPending };
+  const move = (input: { id: string; status: BoardStatus; position: number }) =>
+    moveMany(input.status, [{ id: input.id, position: input.position }]);
+  return { move, moveMany, isPending: m.isPending };
 }
 
 export function useToggleChecklistItem() {
