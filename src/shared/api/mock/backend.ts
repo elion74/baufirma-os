@@ -121,8 +121,8 @@ function buildMatch(company: CompanyProfile, t: Tender, opps: Opportunity[]): Ma
   const dist = distanceKm === null ? null : Math.max(0, Math.round(100 - (distanceKm / company.searchRadiusKm) * 70));
   const daysLeft = t.deadline ? (new Date(t.deadline).getTime() - Date.now()) / 86_400_000 : null;
   const dl = daysLeft === null ? null : daysLeft < 0 ? 0 : Math.min(100, Math.round(daysLeft * 4));
-  const technical = sv > 0 ? Math.min(100, sv - 10 + ((t.id.charCodeAt(4) * 7) % 25)) : 15;
-  const capacity = 55 + ((t.id.charCodeAt(5) * 13) % 35);
+  const technical = sv > 0 ? Math.min(100, sv - 10 + ((t.id.charCodeAt(t.id.length - 2) * 7) % 25)) : 15;
+  const capacity = 55 + ((t.id.charCodeAt(t.id.length - 1) * 13) % 35);
   const parts = { services: sv, distance: dist, technical, capacity, deadline: dl };
   const score = Math.round(
     0.4 * sv + 0.25 * (dist ?? 40) + 0.2 * technical + 0.1 * capacity + 0.05 * (dl ?? 50),
