@@ -14,6 +14,7 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { BestProjects, BestProjectsSkeleton } from "./best-projects";
 import { DioramaSlot } from "./diorama-slot";
+import { NextSteps, RecommendationLine } from "./next-steps";
 import {
   activeAcquisitionCount,
   overviewStats,
@@ -63,15 +64,34 @@ export function OverviewView() {
       })
     );
 
-  const kpis: Array<{ label: string; value: number | null | undefined }> = [
+  const kpis: Array<{
+    label: string;
+    value: number | null | undefined;
+    href: string;
+    hint: string;
+  }> = [
     {
       label: "Passende Ausschreibungen",
       value: loading ? null : stats.matches,
+      href: "/opportunities",
+      hint: "Alle passenden Ausschreibungen anzeigen",
     },
-    { label: "Top-Treffer (Score ≥ 80)", value: loading ? null : stats.top },
-    { label: "Fristen in 7 Tagen", value: loading ? null : stats.dueSoon },
+    {
+      label: "Top-Treffer (Score ≥ 80)",
+      value: loading ? null : stats.top,
+      href: "/opportunities?min=80",
+      hint: "Nur Top-Treffer anzeigen",
+    },
+    {
+      label: "Fristen in 7 Tagen",
+      value: loading ? null : stats.dueSoon,
+      href: "/opportunities?sort=deadline",
+      hint: "Nach Frist sortiert anzeigen",
+    },
     {
       label: "In Akquise",
+      href: "/acquisition",
+      hint: "Akquise öffnen",
       value: acquisition.isPending
         ? null
         : acquisition.isError
@@ -101,19 +121,42 @@ export function OverviewView() {
         <>
           {/* Kennzahlen – kompakt, ruhig */}
           <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 lg:mt-8 lg:gap-x-10">
-            {kpis.map((k) => (
-              <div key={k.label} className="min-w-0">
-                {k.value === null ? (
-                  <>
-                    <Skeleton className="h-6 w-12" />
-                    <Skeleton className="mt-2.5 h-3 w-28" />
-                  </>
-                ) : (
-                  <Kpi size="sm" value={k.value ?? null} label={k.label} />
-                )}
-              </div>
-            ))}
+            {kpis.map((k) =>
+              k.value === null ? (
+                <div key={k.label} className="min-w-0">
+                  <Skeleton className="h-6 w-12" />
+                  <Skeleton className="mt-2.5 h-3 w-28" />
+                </div>
+              ) : (
+                <Link
+                  key={k.label}
+                  href={k.href}
+                  title={k.hint}
+                  className="group hover:bg-muted/60 focus-visible:ring-ring/50 -m-2 min-w-0 rounded-lg p-2 transition-colors duration-150 outline-none focus-visible:ring-[3px]"
+                >
+                  <Kpi
+                    size="sm"
+                    value={k.value ?? null}
+                    label={
+                      <span className="group-hover:text-foreground inline-flex items-center gap-1 transition-colors">
+                        {k.label}
+                        <ArrowRight
+                          className="size-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    }
+                  />
+                </Link>
+              ),
+            )}
           </div>
+
+          {/* Mobil/Tablet: Handlungssatz direkt unter den Kennzahlen */}
+          {!loading && (
+            <RecommendationLine matches={matches} className="mt-5 lg:hidden" />
+          )}
 
           {/* 3D-Welt – visuelles Zentrum */}
           <section
@@ -161,12 +204,7 @@ export function OverviewView() {
                       onClose={() => setZone(null)}
                     />
                   ) : (
-                    !loading && (
-                      <p className="text-muted-foreground px-2.5 py-4 text-[0.8125rem] leading-relaxed">
-                        Bereich wählen – hier oder direkt in der 3D-Welt –, um
-                        die besten Ausschreibungen darin zu sehen.
-                      </p>
-                    )
+                    !loading && <NextSteps matches={matches} />
                   )}
                 </div>
               </aside>

@@ -68,3 +68,60 @@ export function summarySentence(input: {
 
   return `${matches} ${noun}${where}${tail}`;
 }
+
+/** Frühste noch offene Frist (heute eingeschlossen). Bei Gleichstand höherer Score zuerst. */
+export function nextDeadlineMatch<T extends Pick<Match, "tender" | "score">>(
+  matches: readonly T[],
+  now = Date.now(),
+): T | null {
+  let best: T | null = null;
+  let bestD = Infinity;
+  for (const m of matches) {
+    const d = daysUntil(m.tender.deadline, now);
+    if (d === null || d < 0) continue;
+    if (d < bestD || (d === bestD && (m.score ?? -1) > (best?.score ?? -1))) {
+      best = m;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+export type Recommendation<T> = { lead: string; match: T } | null;
+
+/**
+ * Ein kurzer, datenbasierter Handlungssatz: Was zuerst prüfen?
+ * `lead` endet mit „zuerst prüfen:“ – der Titel von `match` wird als Link angehängt.
+ */
+export function recommendation<T extends Pick<Match, "tender" | "score">>(
+  matches: readonly T[],
+  now = Date.now(),
+  urgentDays = 14,
+): Recommendation<T> {
+  if (matches.length === 0) return null;
+  const open = (m: T) => {
+    const d = daysUntil(m.tender.deadline, now);
+    return d === null || d >= 0;
+  };
+  const byScore = [...matches].filter(open).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const urgentTop = byScore
+    .filter((m) => isTopMatch(m))
+    .filter((m) => {
+      const d = daysUntil(m.tender.deadline, now);
+      return d !== null && d <= urgentDays;
+    });
+  if (urgentTop.length > 0) {
+    const first = [...urgentTop].sort(
+      (a, b) => (daysUntil(a.tender.deadline, now) ?? 0) - (daysUntil(b.tender.deadline, now) ?? 0),
+    )[0];
+    const n = urgentTop.length;
+    return { lead: `${n} Top-Treffer mit Frist unter ${urgentDays} Tagen – zuerst prüfen:`, match: first };
+  }
+  const tops = byScore.filter((m) => isTopMatch(m));
+  if (tops.length > 0)
+    return { lead: `${tops.length} Top-Treffer ohne akuten Termindruck – zuerst prüfen:`, match: tops[0] };
+  const soon = nextDeadlineMatch(byScore, now);
+  if (soon && (daysUntil(soon.tender.deadline, now) ?? Infinity) <= 7)
+    return { lead: "Nächste Frist in den kommenden 7 Tagen – zuerst prüfen:", match: soon };
+  return byScore[0] ? { lead: "Kein akuter Termindruck – beste Ausschreibung:", match: byScore[0] } : null;
+}

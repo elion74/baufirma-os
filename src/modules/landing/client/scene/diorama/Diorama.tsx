@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree, type RootState, type ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, OrbitControls, PerformanceMonitor } from "@react-three/drei";
@@ -10,6 +10,7 @@ import { D } from "./palette";
 import { CRANE, OVERVIEW, PLATE, ZONES } from "./layout";
 import { buildWorld, type ZoneKey } from "./world";
 import { createLife } from "./life";
+import { makeFocusUniforms, patchMaterial } from "./shaders";
 import { clamp, damp, easeInOut } from "../engine/math";
 
 export type DioramaStats = { calls: number; triangles: number; fps: number; quality: "high" | "low" };
@@ -24,14 +25,39 @@ export type DioramaExtraProps = DioramaProps & {
 };
 
 const _v = new THREE.Vector3();
-const FOV = 27;
+const FOV = 30;
+// stabile Referenzen: ContactShadows baut sonst bei jedem Re-Render neue Render-Targets
+const CS_POS: [number, number, number] = [0, PLATE.base - 3.22, 0];
+const CS_SCALE: [number, number] = [260, 190];
 const AZ_CENTER = OVERVIEW.azimuth;
 const AZ_RANGE = 0.7; // ≈ ±40°
 const POLAR_MIN = 0.62;
 const POLAR_MAX = 1.12;
 const IDLE_MS = 6000;
 const DRIFT = 0.03; // rad/s
-const TWEEN = 0.8;
+const TWEEN = 0.9;
+
+/** Sichtbar im Viewport und Tab aktiv – sonst Renderloop anhalten. */
+function useOnScreen(ref: React.RefObject<HTMLElement | null>) {
+  const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    const onVis = () => setTabVisible(!document.hidden);
+    onVis();
+    document.addEventListener("visibilitychange", onVis);
+    let io: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver((e) => setInView(e[0]?.isIntersecting ?? true), { rootMargin: "80px" });
+      io.observe(el);
+    }
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      io?.disconnect();
+    };
+  }, [ref]);
+  return inView && tabVisible;
+}
 
 function useReducedMotion() {
   const [r, setR] = useState(false);
@@ -120,10 +146,11 @@ function fitOverview(aspect: number) {
 
 function makeBuilt(quality: "high" | "low", decalTex: THREE.Texture) {
   const w = buildWorld(quality);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 });
-  const clipMat = mat.clone();
+  const uniforms = makeFocusUniforms(D.bg);
+  const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }), uniforms);
+  const clipMat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }), uniforms);
   clipMat.clippingPlanes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), PLATE.x1), new THREE.Plane(new THREE.Vector3(1, 0, 0), -PLATE.x0)];
-  const waterMat = new THREE.MeshStandardMaterial({ color: D.water, roughness: 0.42, metalness: 0 });
+  const waterMat = patchMaterial(new THREE.MeshStandardMaterial({ color: D.water, roughness: 0.28, metalness: 0.05, envMapIntensity: 1.3 }), uniforms, { water: true });
   const life = createLife(mat, clipMat, quality);
   const zones: ZoneVisual[] = w.keys.map((key) => ({
     key,
@@ -146,7 +173,7 @@ function makeBuilt(quality: "high" | "low", decalTex: THREE.Texture) {
       z.decal.dispose();
     }
   };
-  return { ...w, mat, clipMat, waterMat, life, zones, dispose };
+  return { ...w, mat, clipMat, waterMat, life, zones, uniforms, dispose };
 }
 type Built = ReturnType<typeof makeBuilt>;
 
@@ -221,7 +248,7 @@ function World({
     } else {
       const z = ZONES.find((q) => q.id === zone)!;
       out.target.set(...z.target);
-      out.pos.setFromSphericalCoords(z.dist * fit, 0.92, az).add(out.target);
+      out.pos.setFromSphericalCoords(z.dist * fit * 1.12, 0.84, az).add(out.target);
     }
   };
 
@@ -299,11 +326,11 @@ function World({
         }}
         onEnd={markInput}
       />
-      <hemisphereLight args={["#ffffff", "#c9c9c4", 0.9]} />
+      <hemisphereLight args={["#e9eef5", "#bdb8aa", 0.85]} />
       <directionalLight
         position={[-85, 105, -5]}
-        intensity={2.7}
-        color="#fffdf8"
+        intensity={2.6}
+        color="#fff0dc"
         castShadow={shadows}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-100}
@@ -312,17 +339,13 @@ function World({
         shadow-camera-bottom={-80}
         shadow-camera-near={40}
         shadow-camera-far={340}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.05}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.06}
         shadow-intensity={0.85}
         shadow-radius={5}
       />
-      <directionalLight position={[90, 60, 40]} intensity={0.35} color="#f2f5ff" />
-      <Environment resolution={64} frames={1} environmentIntensity={0.45}>
-        <Lightformer form="rect" intensity={2} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[20, 20, 1]} />
-        <Lightformer form="rect" intensity={1} position={[-10, 3, 6]} rotation-y={Math.PI / 2.5} scale={[12, 4, 1]} />
-        <Lightformer form="rect" intensity={0.6} position={[10, 2, -6]} rotation-y={-Math.PI / 2} scale={[12, 4, 1]} />
-      </Environment>
+      <directionalLight position={[90, 60, 40]} intensity={0.45} color="#dfe8f6" />
+      <StaticEnv />
 
       <mesh geometry={built.geometry} material={built.mat} castShadow={shadows} receiveShadow={shadows} />
       <mesh geometry={built.water} material={built.waterMat} receiveShadow={shadows} />
@@ -349,11 +372,24 @@ function World({
         </group>
       ))}
       <primitive object={built.life.root} />
-      <ContactShadows position={[0, PLATE.base - 3.22, 0]} scale={[260, 190]} resolution={512} blur={3.2} far={10} opacity={0.32} color="#55554f" frames={1} />
 
     </>
   );
 }
+
+/** Einmalig gerenderte Umgebung + Kontaktschatten – memoisiert, damit Re-Renders sie nicht neu auslösen. */
+const StaticEnv = memo(function StaticEnv() {
+  return (
+    <>
+      <Environment resolution={64} frames={1} environmentIntensity={0.45}>
+        <Lightformer form="rect" intensity={2} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[20, 20, 1]} />
+        <Lightformer form="rect" intensity={1} position={[-10, 3, 6]} rotation-y={Math.PI / 2.5} scale={[12, 4, 1]} />
+        <Lightformer form="rect" intensity={0.6} position={[10, 2, -6]} rotation-y={-Math.PI / 2} scale={[12, 4, 1]} />
+      </Environment>
+      <ContactShadows position={CS_POS} scale={CS_SCALE} resolution={512} blur={3.2} far={10} opacity={0.32} color="#55554f" frames={1} />
+    </>
+  );
+});
 
 type TickCtx = {
   rig: Rig;
@@ -385,6 +421,11 @@ function tick(state: RootState, delta: number, x: TickCtx) {
   }
   if (!reduced) r.t += dt;
   built.life.update(r.t, reduced ? 0 : dt);
+  const u = built.uniforms;
+  u.uTime.value = r.t;
+  const selDef = selectedZone ? ZONES.find((q) => q.id === selectedZone) : null;
+  if (selDef) u.uFocus.value.set(selDef.x0 - 2, selDef.z0 - 2, selDef.x1 + 2, selDef.z1 + 2);
+  u.uFocusAmt.value = reduced ? (selDef ? 1 : 0) : damp(u.uFocusAmt.value, selDef ? 1 : 0, 5, dt);
 
   const now = performance.now();
   if (c) {
@@ -524,13 +565,14 @@ function Chips({
         const hl = highlights[z.id];
         if (!hl || hl.count <= 0) return null;
         const sel = selectedZone === z.id;
+        const recede = !!selectedZone && !sel;
         return (
           <div
             key={`${z.id}-${hl.count}-${hl.top}-${sel}-${compact}`}
             ref={(el) => {
               els.current[z.id] = el;
             }}
-            style={{ position: "absolute", left: 0, top: 0, visibility: "hidden", willChange: "transform" }}
+            style={{ position: "absolute", left: 0, top: 0, visibility: "hidden", willChange: "transform", opacity: recede ? 0.55 : 1, transition: "opacity 250ms ease", zIndex: sel ? 2 : 1 }}
           >
             <button
               type="button"
@@ -553,7 +595,9 @@ function Chips({
                 borderRadius: 6,
                 background: "#ffffff",
                 border: `1px solid ${sel ? D.accent : "rgba(20,22,24,0.14)"}`,
-                boxShadow: sel ? `0 0 0 1px ${D.accent}` : "0 1px 2px rgba(20,22,24,0.06)",
+                boxShadow: sel ? `0 0 0 1px ${D.accent}, 0 6px 14px -6px rgba(20,22,24,0.28)` : "0 1px 2px rgba(20,22,24,0.06)",
+                marginBottom: sel ? 4 : 0,
+                transition: "margin-bottom 200ms ease, box-shadow 200ms ease",
                 color: "#1c1d1f",
                 font: `500 ${compact ? "11px/14px" : "12.5px/16px"} var(--font-sans, Inter), Inter, ui-sans-serif, system-ui, sans-serif`,
                 fontVariantNumeric: "tabular-nums",
@@ -600,12 +644,25 @@ export function Diorama({
   const dragged = () => down.current.moved;
   const [narrow, setNarrow] = useState(false);
   const chipEls = useRef<Partial<Record<ZoneId, HTMLDivElement | null>>>({});
+  const rootRef = useRef<HTMLDivElement>(null);
+  const visible = useOnScreen(rootRef);
+
+  // Esc → Gesamtansicht
+  useEffect(() => {
+    if (!selectedZone || !onZoneSelect) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onZoneSelect(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedZone, onZoneSelect]);
 
   return (
     <div
       className={className}
       style={{ position: "relative", width: "100%", height: "100%", background: D.bg, overflow: "hidden", cursor: hovered ? "pointer" : interactive ? "grab" : "default" }}
       ref={(el) => {
+        rootRef.current = el;
         if (!el || typeof ResizeObserver === "undefined") return;
         const ro = new ResizeObserver(() => setNarrow(el.clientWidth < 520));
         ro.observe(el);
@@ -617,8 +674,8 @@ export function Diorama({
       }}
     >
       <Canvas
-        dpr={q === "high" ? [1, 1.75] : 1}
-        frameloop={paused ? "never" : "always"}
+        dpr={q === "high" ? [1, 1.5] : 1}
+        frameloop={paused || !visible ? "never" : "always"}
         shadows={q === "high" ? { type: THREE.PCFShadowMap } : false}
         camera={{ fov: FOV, near: 2, far: 1400, position: [40, 140, 180] }}
         gl={{ antialias: true, alpha: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
@@ -647,6 +704,35 @@ export function Diorama({
         />
       </Canvas>
       <Chips compact={narrow} els={chipEls} highlights={highlights} selectedZone={selectedZone} onZoneSelect={onZoneSelect} setHovered={setHovered} />
+      {selectedZone && onZoneSelect && (
+        <button
+          type="button"
+          onClick={() => onZoneSelect(null)}
+          aria-label="Gesamtansicht (Esc)"
+          style={{
+            position: "absolute",
+            left: narrow ? 8 : 14,
+            bottom: narrow ? 8 : 14,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            padding: narrow ? "4px 9px" : "6px 11px",
+            borderRadius: 7,
+            background: "rgba(255,255,255,0.94)",
+            border: "1px solid rgba(20,22,24,0.14)",
+            boxShadow: "0 1px 2px rgba(20,22,24,0.08)",
+            color: "#1c1d1f",
+            font: `500 ${narrow ? "11.5px/14px" : "12.5px/16px"} var(--font-sans, Inter), Inter, ui-sans-serif, system-ui, sans-serif`,
+            cursor: "pointer",
+          }}
+        >
+          <svg aria-hidden width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />
+          </svg>
+          Gesamtansicht
+          {!narrow && <kbd style={{ marginLeft: 2, padding: "0 4px", borderRadius: 4, border: "1px solid rgba(20,22,24,0.14)", color: "#8a8d91", font: "500 10.5px/15px ui-monospace, monospace" }}>Esc</kbd>}
+        </button>
+      )}
     </div>
   );
 }

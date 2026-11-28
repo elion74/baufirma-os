@@ -7,7 +7,8 @@ import { BLD, BRIDGE, CRANE, RAIL, ROAD, ROADWORK, TRENCH, YARD, riverX } from "
 import { BLD_TOP, ground } from "./world";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const BODY = "#ECECE9";
+const BODY = D.machine;
+const CAB = "#EAE7E0";
 
 /* ───────────────────────────── Kran ───────────────────────────── */
 
@@ -35,8 +36,8 @@ function craneGeo() {
       mast.strut(V(x0, y, z0), V(x1, y2, z1), 0.05, W);
     }
   }
-  top.box(0, 0, 0, 2.3, 0.9, 2.3, W);
-  top.box(1.0, -0.3, -1.85, 1.7, 2.0, 1.4, W);
+  top.box(0, 0, 0, 2.3, 0.9, 2.3, D.machineDark);
+  top.box(1.0, -0.3, -1.85, 1.7, 2.0, 1.4, CAB);
   top.box(1.86, 0.4, -1.85, 0.04, 1.0, 1.2, D.glass);
   const ay = 7;
   for (const [x, z] of corners) top.strut(V(x * 0.95, 0.9, z * 0.95), V(0, ay, 0), 0.13, W);
@@ -117,9 +118,26 @@ function createCrane(mat: THREE.Material) {
   const pickY = 2.8;
   const dropY = BLD_TOP + 2.6;
 
+  // Zyklen mit zufälliger Dauer und Pause (kein mechanischer Loop)
+  const rc = mulberry32(5);
+  let cStart = 0;
+  let cScale = 1;
+  let cIdle = 3;
+  let cK = 0;
+  const cLen = () => period * cScale + cIdle;
   function update(t: number) {
-    const k = Math.floor(t / period);
-    let c = t - k * period;
+    if (t < cStart) {
+      cStart = 0;
+      cK = 0;
+    }
+    while (t > cStart + cLen()) {
+      cStart += cLen();
+      cK++;
+      cScale = 0.85 + rc() * 0.35;
+      cIdle = 2 + rc() * 11;
+    }
+    const k = cK;
+    let c = Math.min((t - cStart) / cScale, period - 1e-3);
     const drop = drops[k % drops.length];
     const y0 = yaw(pick);
     const y1 = y0 + angleDelta(y0, yaw(drop));
@@ -175,7 +193,7 @@ function createCrane(mat: THREE.Material) {
     const len = CRANE.mast + 0.55 - hY;
     cable.scale.y = len;
     hook.position.y = -len;
-    hook.rotation.y = Math.sin(t * 0.21) * 0.2;
+    hook.rotation.y = Math.sin(t * 0.21) * 0.2 + Math.sin(t * 0.083) * 0.15;
     load.visible = attached;
     placed.visible = !attached && seg >= 4;
     if (placed.visible) {
@@ -199,9 +217,10 @@ function excavatorGeo() {
   under.cyl(0, 0.85, 0, 0.9, 0.9, 0.18, 16, D.dark);
   const upper = new GeoBuilder();
   upper.box(-0.3, 1.0, 0, 3.0, 1.0, 2.5, BODY);
-  upper.geo(new THREE.CylinderGeometry(1.25, 1.25, 0.95, 16, 1, false, Math.PI, Math.PI), D.steel, -1.8, 1.48, 0);
+  upper.geo(new THREE.CylinderGeometry(1.25, 1.25, 0.95, 16, 1, false, Math.PI, Math.PI), D.anthracite, -1.8, 1.48, 0);
   upper.box(-0.8, 2.0, 0.65, 2.0, 0.55, 1.15, BODY);
   upper.box(0.55, 2.0, -0.72, 1.3, 1.65, 1.0, BODY);
+  upper.box(0.55, 2.0, -0.72, 1.34, 0.12, 1.04, D.anthracite);
   upper.box(1.21, 2.25, -0.72, 0.04, 1.2, 0.85, D.glass);
   upper.box(0.55, 2.25, -1.23, 1.15, 1.2, 0.04, D.glass);
   upper.box(0.55, 3.65, -0.72, 1.4, 0.08, 1.1, D.steel);
@@ -257,11 +276,25 @@ function createExcavator(mat: THREE.Material, x: number, z: number, digYaw: numb
     [0, -0.12, 0.8, 0.65],
     [0, -0.32, 0.95, 0.75],
   ];
-  const P = KT[KT.length - 1] + 3;
+  const KEND = KT[KT.length - 1];
   const out = [0, 0, 0, 0];
+  // Grabzyklen mit zufälligem Tempo, Pausen und leicht variierender Schwenkweite
+  const rr = mulberry32(17 + Math.round(phase * 10));
+  let cs = -phase;
+  let sc = 1;
+  let idle = 2;
+  let swing = 1;
+  const len = () => KEND * sc + idle;
   function update(t: number) {
-    const ct = (t + phase) % P;
-    sampleKeys(KT, KV, Math.min(ct, KT[KT.length - 1]), out);
+    if (t < cs) cs = -phase;
+    while (t > cs + len()) {
+      cs += len();
+      sc = 0.8 + rr() * 0.45;
+      idle = 0.8 + rr() * (rr() < 0.2 ? 9 : 3);
+      swing = 0.85 + rr() * 0.3;
+    }
+    sampleKeys(KT, KV, Math.min((t - cs) / sc, KEND), out);
+    out[0] *= swing;
     upper.rotation.y = out[0] * dumpDelta;
     boom.rotation.z = out[1];
     stick.rotation.z = out[2];
@@ -276,13 +309,14 @@ const WHEEL_R = 0.5;
 function truckGeo() {
   const b = new GeoBuilder();
   b.box(0, 0.7, 0, 1.1, 0.3, 7.6, D.dark);
-  b.box(0, 0.95, 3.0, 2.4, 2.1, 1.9, BODY);
+  b.box(0, 0.95, 3.0, 2.4, 2.1, 1.9, CAB);
+  b.box(0, 0.75, 3.98, 2.3, 0.35, 0.08, D.anthracite);
   b.box(0, 2.0, 3.96, 2.1, 0.85, 0.04, D.glass);
   b.box(0, 3.05, 2.85, 2.2, 0.3, 1.5, D.steel);
   b.box(0, 1.1, -1.0, 2.4, 0.18, 5.8, D.steel);
-  for (const s of [-1, 1]) b.box(s * 1.14, 1.28, -1.0, 0.12, 1.25, 5.8, D.white);
-  b.box(0, 1.28, 1.85, 2.4, 1.5, 0.12, D.white);
-  b.box(0, 1.28, -3.85, 2.4, 1.25, 0.12, D.white);
+  for (const s of [-1, 1]) b.box(s * 1.14, 1.28, -1.0, 0.12, 1.25, 5.8, D.orange);
+  b.box(0, 1.28, 1.85, 2.4, 1.5, 0.12, D.orange);
+  b.box(0, 1.28, -3.85, 2.4, 1.25, 0.12, D.orange);
   for (const [x, z] of [
     [1.1, 3.0],
     [-1.1, 3.0],
@@ -318,7 +352,7 @@ function paverGeo() {
   b.box(0, 0.5, 0, 2.6, 1.0, 3.4, BODY);
   b.box(0, 0.15, -2.0, 3.6, 0.5, 0.9, D.steel); // Bohle (fährt in -x)
   b.box(0, 1.5, -0.6, 1.8, 0.06, 1.4, D.steel);
-  b.box(0, 1.5, 0.9, 2.4, 0.8, 1.2, D.white); // Mulde
+  b.box(0, 1.5, 0.9, 2.4, 0.8, 1.2, D.machineDark); // Mulde
   for (const s of [-1, 1]) b.box(s * 0.8, 1.5, -0.6, 0.05, 1.2, 0.05, D.anthracite);
   b.box(0, 2.7, -0.6, 2.0, 0.06, 1.7, BODY);
   return b.build();
@@ -342,16 +376,44 @@ function railMachineGeo() {
 
 /* ───────────────────────────── Figuren ───────────────────────────── */
 
-function figureGeo() {
+function figureGeo(helmet: string) {
   const b = new GeoBuilder();
-  b.box(-0.1, 0, 0, 0.15, 0.82, 0.18, "#8C8E8B");
-  b.box(0.1, 0, 0, 0.15, 0.82, 0.18, "#8C8E8B");
-  b.box(0, 0.8, 0, 0.42, 0.62, 0.24, D.figure);
-  b.box(-0.27, 0.86, 0, 0.1, 0.55, 0.12, D.figure);
-  b.box(0.27, 0.86, 0, 0.1, 0.55, 0.12, D.figure);
-  b.geo(new THREE.SphereGeometry(0.13, 10, 7), D.figure, 0, 1.58, 0);
-  b.geo(new THREE.SphereGeometry(0.15, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), D.white, 0, 1.62, 0);
+  b.box(-0.1, 0, 0, 0.15, 0.82, 0.18, D.trousers);
+  b.box(0.1, 0, 0, 0.15, 0.82, 0.18, D.trousers);
+  b.box(0, 0.8, 0, 0.42, 0.62, 0.24, D.vest);
+  b.box(0, 1.08, 0, 0.43, 0.06, 0.25, "#E7E3D6"); // Reflexstreifen
+  b.box(-0.27, 0.86, 0, 0.1, 0.55, 0.12, D.vest);
+  b.box(0.27, 0.86, 0, 0.1, 0.55, 0.12, D.vest);
+  b.geo(new THREE.SphereGeometry(0.13, 10, 7), D.skin, 0, 1.58, 0);
+  b.geo(new THREE.SphereGeometry(0.15, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), helmet, 0, 1.62, 0);
   return b.build();
+}
+
+/** Fahrmischer (steht am Rohbau, Trommel dreht langsam). */
+function mixerGeo() {
+  const body = new GeoBuilder();
+  body.box(0, 0.7, 0, 1.1, 0.3, 7.2, D.dark);
+  body.box(0, 0.95, 2.9, 2.4, 2.0, 1.7, CAB);
+  body.box(0, 1.95, 3.76, 2.1, 0.8, 0.04, D.glass);
+  body.box(0, 1.0, -0.9, 2.2, 0.2, 5.2, D.steel);
+  for (const [x, z] of [
+    [1.1, 2.9],
+    [-1.1, 2.9],
+    [1.1, -1.4],
+    [-1.1, -1.4],
+    [1.1, -2.7],
+    [-1.1, -2.7],
+  ]) {
+    const w = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.45, 12);
+    w.rotateZ(Math.PI / 2);
+    body.geo(w, D.anthracite, x, WHEEL_R, z);
+  }
+  const drum = new GeoBuilder();
+  const g = new THREE.CylinderGeometry(0.75, 1.15, 4.4, 14, 1);
+  g.rotateX(Math.PI / 2);
+  drum.geo(g, D.machine, 0, 0, 0);
+  for (let i = 0; i < 3; i++) drum.box(0, -0.06, -1.5 + i * 1.4, 2.0 + i * 0.12, 0.12, 0.2, D.machineDark);
+  return { body: body.build(), drum: drum.build() };
 }
 
 type Figure = { ax: number; az: number; bx: number; bz: number; y: number; speed: number; u: number; dir: number; pause: number; yaw: number; stand: boolean; ph: number };
@@ -364,6 +426,8 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
   root.add(crane.root);
   const exA = createExcavator(mat, 50, 31.2, Math.PI / 2, 1.5, 0);
   root.add(exA.root);
+  const exB = createExcavator(mat, -10, 19.2, Math.PI / 2, -1.4, 7.3);
+  root.add(exB.root);
 
   const add = (geo: THREE.BufferGeometry, m: THREE.Material) => {
     const o = new THREE.Mesh(geo, m);
@@ -393,10 +457,28 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
   ];
   const tGeo = truckGeo();
   const path = makePath(pts, [27.2, -3.6]);
-  const trucks = [0, 1].map((i) => ({ mesh: add(tGeo, clipMat), s: 0, t: -i * 38, inP: trapezoid(path.stopS, 5.5, 0.9), outP: trapezoid(path.length - path.stopS, 5.5, 0.9) }));
+  // zwei LKW mit eigener Standzeit/Periode → laufen nie im Gleichschritt
+  const trucks = [0, 1].map((i) => {
+    const inP = trapezoid(path.stopS, 5.5 - i * 0.6, 0.9);
+    const outP = trapezoid(path.length - path.stopS, 5.5 - i * 0.4, 0.9);
+    const dwell = i ? 19 : 13;
+    return { mesh: add(tGeo, clipMat), s: 0, t: -i * 41, inP, outP, dwell, period: inP.total + dwell + outP.total + (i ? 27 : 17) };
+  });
   const _p = new THREE.Vector3();
   const _t = new THREE.Vector3();
-  const tPeriod = trapezoid(path.stopS, 5.5, 0.9).total + 14 + trapezoid(path.length - path.stopS, 5.5, 0.9).total + 20;
+
+  // Fahrmischer am Rohbau
+  const mx = mixerGeo();
+  const mixer = add(mx.body, clipMat);
+  mixer.position.set(-1, 0.05, -8.4);
+  mixer.rotation.y = -Math.PI / 2;
+  const drumTilt = new THREE.Group();
+  drumTilt.position.set(0, 2.55, -0.9);
+  drumTilt.rotation.x = 0.2;
+  mixer.add(drumTilt);
+  const drum = new THREE.Mesh(mx.drum, clipMat);
+  drum.castShadow = drum.receiveShadow = true;
+  drumTilt.add(drum);
 
   // Walze + Fertiger auf dem Straßenlos
   const roller = add(rollerGeo(), mat);
@@ -436,13 +518,22 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
   patrol(-8, 24, 8, 24);
   patrol(-30, 20, -30, 30);
   const figN = quality === "high" ? F.length : 10;
-  const figs = new THREE.InstancedMesh(figureGeo(), mat, F.length);
-  figs.count = figN;
-  figs.castShadow = true;
-  figs.receiveShadow = true;
-  figs.frustumCulled = false;
-  figs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  root.add(figs);
+  // Helme: überwiegend weiß, jeder dritte gelb (zwei Instanzgruppen)
+  const mkFigs = (helmet: string, n: number) => {
+    const im = new THREE.InstancedMesh(figureGeo(helmet), mat, Math.max(1, n));
+    im.castShadow = true;
+    im.receiveShadow = true;
+    im.frustumCulled = false;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    root.add(im);
+    return im;
+  };
+  const slot = F.map((_, i) => (i % 3 === 2 ? 1 : 0));
+  const figsW = mkFigs(D.helmet, slot.filter((x) => x === 0).length);
+  const figsY = mkFigs(D.helmetY, slot.filter((x) => x === 1).length);
+  const figs = { count: figN };
+  // Tempo je Figur variieren (kein Gleichschritt)
+  for (const f of F) f.speed = 0.45 + rnd() * 0.5;
   const _m = new THREE.Matrix4();
   const _q = new THREE.Quaternion();
   const _s = new THREE.Vector3(1, 1, 1);
@@ -451,18 +542,22 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
   function setQuality(q: "high" | "low") {
     figs.count = q === "high" ? F.length : 10;
   }
+  let nW = 0;
+  let nY = 0;
 
   function update(t: number, dt: number) {
     const h = Math.min(dt, 0.1);
     crane.update(t);
     exA.update(t);
+    exB.update(t);
 
+    drum.rotation.z = t * 0.9;
     for (const tr of trucks) {
-      const c = (((t + tr.t) % tPeriod) + tPeriod) % tPeriod;
+      const c = (((t + tr.t) % tr.period) + tr.period) % tr.period;
       let s: number;
       if (c < tr.inP.total) s = tr.inP.at(c);
-      else if (c < tr.inP.total + 14) s = path.stopS;
-      else s = path.stopS + tr.outP.at(c - tr.inP.total - 14);
+      else if (c < tr.inP.total + tr.dwell) s = path.stopS;
+      else s = path.stopS + tr.outP.at(c - tr.inP.total - tr.dwell);
       const u = clamp(s / path.length, 0, 1);
       path.curve.getPointAt(u, _p);
       path.curve.getTangentAt(u, _t);
@@ -474,7 +569,10 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
     // Walzen: langsames Hin und Her auf frischem Asphalt
     const rw = (ROADWORK.x1 - ROADWORK.fresh - 8) / 2;
     const rc = ROADWORK.fresh + 4 + rw;
-    roller.position.set(rc + Math.sin(t * 0.09) * rw, 0.15, ROAD.z + 1.6);
+    // Walze: Bahnen mit Anfahren/Bremsen und kurzen Halten an den Enden
+    const rq = (t * 0.045 + 0.3) % 2;
+    const ruR = rq < 1 ? smooth(clamp(rq * 1.25 - 0.1, 0, 1)) : 1 - smooth(clamp((rq - 1) * 1.25 - 0.1, 0, 1));
+    roller.position.set(rc + (ruR * 2 - 1) * rw, 0.15, ROAD.z + 1.6);
     paver.position.x = ROADWORK.fresh + 2.6 + Math.sin(t * 0.03) * 0.6;
 
     // Gleisbaumaschine pendelt mit Halten
@@ -483,6 +581,8 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
     const ru = rp < 1 ? smooth(clamp(rp * 1.3 - 0.15, 0, 1)) : 1 - smooth(clamp((rp - 1) * 1.3 - 0.15, 0, 1));
     railM.position.x = RAIL.railsTo + 8 + ru * span * 0.55;
 
+    nW = 0;
+    nY = 0;
     for (let i = 0; i < figs.count; i++) {
       const f = F[i];
       let x = f.ax;
@@ -498,7 +598,8 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
           if (f.u > 1 || f.u < 0) {
             f.u = clamp(f.u, 0, 1);
             f.dir *= -1;
-            f.pause = 2 + rnd() * 5;
+            f.pause = 1 + rnd() * 7;
+            f.speed = 0.45 + rnd() * 0.5;
           }
           bob = Math.abs(Math.sin(t * 6 + f.ph)) * 0.05;
         }
@@ -509,9 +610,13 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
       }
       _q.setFromAxisAngle(_up, f.yaw);
       _m.compose(_p.set(x, f.y + bob, z), _q, _s);
-      figs.setMatrixAt(i, _m);
+      if (slot[i]) figsY.setMatrixAt(nY++, _m);
+      else figsW.setMatrixAt(nW++, _m);
     }
-    figs.instanceMatrix.needsUpdate = true;
+    figsW.count = nW;
+    figsY.count = nY;
+    figsW.instanceMatrix.needsUpdate = true;
+    figsY.instanceMatrix.needsUpdate = true;
   }
 
   return { root, update, setQuality };
