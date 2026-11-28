@@ -73,7 +73,7 @@ export function MobileBoard({
           <OpportunityCard key={o.id} opp={o} onMove={onMove} menuVariant="button" className="cursor-default" />
         ))}
         {list.length === 0 && (
-          <div className="border-rule text-steel grid min-h-32 place-items-center rounded-[3px] border border-dashed px-6 text-center font-mono text-xs">
+          <div className="border-rule text-steel grid min-h-32 place-items-center rounded-[3px] border border-dashed px-6 text-center text-sm">
             Keine Chancen in Phase {STATUS_CODE[tab]} {statusLabel(tab)}
           </div>
         )}
