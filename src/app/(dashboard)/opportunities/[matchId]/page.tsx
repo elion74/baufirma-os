@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { MatchDetail } from "@/modules/opportunities/client/detail/match-detail";
 
-export const metadata: Metadata = { title: "Ausschreibung · Foresight" };
+export const metadata: Metadata = { title: "Ausschreibung" };
 
 export default async function MatchDetailPage({
   params,

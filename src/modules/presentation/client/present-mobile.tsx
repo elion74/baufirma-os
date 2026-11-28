@@ -6,8 +6,8 @@ import {
   ConnectionStatus,
   CountUp,
   SourceLabel,
-  Wordmark,
 } from "./present-parts";
+import { ForesightLogo } from "@/shared/ui/logo";
 import {
   companyLabel,
   recentArrivals,
@@ -36,7 +36,7 @@ export function PresentMobile({
   return (
     <div className="dark bg-anthracite text-foreground min-h-dvh px-6 pt-5 pb-10">
       <header className="flex items-center justify-between">
-        <Wordmark className="text-xl" markClass="size-6" />
+        <ForesightLogo size="sidebar" tone="onDark" wordmarkClassName="text-xl" />
         <ConnectionStatus
           connection={connection}
           className="text-muted-foreground text-[15px]"
