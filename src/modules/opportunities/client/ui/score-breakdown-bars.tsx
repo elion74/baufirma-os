@@ -9,7 +9,7 @@ export const SCORE_CRITERIA = [
   { key: "deadline", label: "Frist", weight: 5 },
 ] as const satisfies readonly { key: keyof ScoreBreakdown; label: string; weight: number }[];
 
-/** Aufschlüsselung der fünf Kriterien mit (vorläufigen) Gewichten. */
+/** Aufschlüsselung der fünf Kriterien als dünne Balken. */
 export function ScoreBreakdownBars({
   breakdown,
   className,
@@ -17,34 +17,31 @@ export function ScoreBreakdownBars({
   breakdown: ScoreBreakdown | null | undefined;
   className?: string;
 }) {
-  const missing = !breakdown;
+  if (!breakdown) {
+    return (
+      <p className={cn("text-muted-foreground text-[0.8125rem] leading-relaxed", className)}>
+        Keine Aufschlüsselung verfügbar. Der Gesamtscore stammt aus der KI-Bewertung.
+      </p>
+    );
+  }
   return (
     <div className={cn("w-full", className)}>
-      {missing && (
-        <p className="border-rule text-ink-2 mb-3 border border-dashed px-2.5 py-2 text-[0.8125rem] leading-snug">
-          Keine Aufschlüsselung vom Backend – Gesamtscore aus KI-Bewertung.
-          <span className="text-steel mt-0.5 block font-mono text-[0.6875rem]">Legende: Kriterien und Gewichte</span>
-        </p>
-      )}
-      <div className="label-mono text-steel mb-2 grid grid-cols-[minmax(0,1fr)_2.5rem_2rem] gap-x-3">
-        <span>Kriterium</span>
-        <span className="text-right">Gew.</span>
-        <span className="text-right">{missing ? "" : "Wert"}</span>
-      </div>
-      <ul className="divide-rule border-rule divide-y border-y">
+      <ul className="space-y-3">
         {SCORE_CRITERIA.map((c) => {
-          const v = breakdown?.[c.key] ?? null;
+          const v = breakdown[c.key];
           return (
-            <li key={c.key} className="py-2">
-              <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_2rem] items-baseline gap-x-3">
-                <span className="truncate text-[0.8125rem]">{c.label}</span>
-                <span className="text-steel tabular text-right font-mono text-[0.6875rem]">{c.weight} %</span>
-                <span className="tabular text-right font-mono text-[0.8125rem] font-medium">
-                  {v === null ? <span className="text-steel">{missing ? "" : "—"}</span> : v}
+            <li key={c.key}>
+              <div className="flex items-baseline justify-between gap-3 text-[0.8125rem]">
+                <span className="text-foreground truncate">
+                  {c.label}
+                  <span className="text-muted-foreground ml-1.5 text-xs">{c.weight} %</span>
+                </span>
+                <span className={cn("tabular-nums", v === null ? "text-muted-foreground" : "font-medium")}>
+                  {v === null ? "–" : v}
                 </span>
               </div>
               <div
-                className="relative mt-1.5 h-1.5"
+                className="bg-muted mt-1.5 h-1 overflow-hidden rounded-full"
                 role="meter"
                 aria-label={`${c.label}, Gewicht ${c.weight} Prozent`}
                 aria-valuemin={0}
@@ -52,19 +49,13 @@ export function ScoreBreakdownBars({
                 aria-valuenow={v ?? undefined}
                 aria-valuetext={v === null ? "unbekannt" : `${v} von 100`}
               >
-                <div
-                  className={cn(
-                    "absolute inset-x-0 top-1/2 -translate-y-1/2 border-t",
-                    v === null ? "border-dashed border-steel/50" : "border-rule",
-                  )}
-                />
-                {[25, 50, 75].map((t) => (
-                  <span key={t} className="bg-rule absolute top-0 h-full w-px" style={{ left: `${t}%` }} />
-                ))}
                 {v !== null && (
                   <div
-                    className={cn("absolute inset-y-0 left-0", v >= 40 ? "bg-ink" : "bg-steel/60")}
-                    style={{ width: `${Math.max(1.5, v)}%` }}
+                    className={cn(
+                      "h-full rounded-full",
+                      v >= 80 ? "bg-brand" : v >= 60 ? "bg-foreground/80" : "bg-muted-foreground/50",
+                    )}
+                    style={{ width: `${Math.max(2, v)}%` }}
                   />
                 )}
               </div>
@@ -72,7 +63,7 @@ export function ScoreBreakdownBars({
           );
         })}
       </ul>
-      <p className="text-steel mt-2 font-mono text-[0.6875rem]">vorläufige Gewichtung – nicht validiert</p>
+      <p className="text-muted-foreground mt-3 text-xs">Gewichtung vorläufig, nicht validiert.</p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { CpvCode } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 
-/** CPV-Code als Mono-Etikett; Label optional ausgeschrieben. */
+/** CPV-Code als schlichter Kleintext; Label optional. */
 export function CpvChip({
   cpv,
   withLabel = false,
@@ -14,13 +14,10 @@ export function CpvChip({
   return (
     <span
       title={cpv.label ? `CPV ${cpv.code} – ${cpv.label}` : `CPV ${cpv.code}`}
-      className={cn(
-        "border-rule bg-paper text-ink-2 inline-flex h-6 max-w-full items-center gap-1.5 rounded-[2px] border px-1.5 text-xs",
-        className,
-      )}
+      className={cn("text-muted-foreground inline-flex max-w-full items-baseline gap-1.5 text-[0.8125rem]", className)}
     >
-      <span className="tabular font-mono text-[0.71875rem] tracking-tight">{cpv.code}</span>
-      {withLabel && cpv.label && <span className="text-steel truncate">{cpv.label}</span>}
+      <span className="text-foreground font-mono text-xs tabular-nums">{cpv.code}</span>
+      {withLabel && cpv.label && <span className="truncate">{cpv.label}</span>}
     </span>
   );
 }

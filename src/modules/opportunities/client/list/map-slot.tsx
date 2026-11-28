@@ -4,31 +4,18 @@ import dynamic from "next/dynamic";
 import type { OpportunityMapProps } from "../map/types";
 import { cn } from "@/shared/lib/utils";
 
-
-/** Ruhiger Platzhalter im Planraster-Stil (auch als Ladezustand der Karte verwendbar). */
+/** Ruhiger Platzhalter (auch Ladezustand der Karte). */
 export function MapPlaceholder({ label, sub, className }: { label: string; sub?: string; className?: string }) {
   return (
     <div
-      className={cn("bg-plan-grid bg-concrete/40 relative grid h-full min-h-[320px] place-items-center", className)}
+      className={cn("bg-muted relative grid h-full min-h-[320px] place-items-center", className)}
       aria-busy="true"
       aria-live="polite"
     >
-      {/* Koordinaten-Lineal */}
-      <div className="border-rule absolute inset-x-0 top-0 flex h-5 justify-between border-b px-3" aria-hidden="true">
-        {["12°00′", "12°15′", "12°30′", "12°45′"].map((x) => (
-          <span key={x} className="text-steel/80 font-mono text-[0.625rem] leading-5">
-            {x}
-          </span>
-        ))}
-      </div>
       <div className="text-center">
-        <svg viewBox="0 0 24 24" className="text-mark-ink mx-auto size-7 animate-pulse" aria-hidden="true">
-          <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M12 2v20M2 12h20" stroke="currentColor" strokeWidth="1.4" />
-          <circle cx="12" cy="12" r="2" fill="currentColor" />
-        </svg>
-        <p className="label-mono text-ink-2 mt-3">{label}</p>
-        {sub && <p className="text-steel mt-1 max-w-[16rem] text-xs">{sub}</p>}
+        <span className="bg-brand/70 mx-auto block size-2.5 animate-pulse rounded-full" aria-hidden="true" />
+        <p className="text-foreground mt-3 text-sm font-medium">{label}</p>
+        {sub && <p className="text-muted-foreground mt-1 max-w-[18rem] text-[0.8125rem]">{sub}</p>}
       </div>
     </div>
   );

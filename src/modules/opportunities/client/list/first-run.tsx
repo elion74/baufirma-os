@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, MoreHorizontal, RefreshCw, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useApiMutation, type ApiError } from "@/shared/api/hooks";
 import type { ImportRun, MatchingState } from "@/shared/view-models";
@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
+import { btnPrimary, btnSecondary } from "../ui/controls";
 import { relativeTime } from "./list-header";
 
 export const MATCHING_HINT = "Bewertet bis zu 10 Kandidaten mit KI – dauert ca. 20–60 s.";
@@ -42,7 +43,7 @@ export function usePipelineActions() {
 }
 
 function Spinner() {
-  return <span className="bg-mark-ink inline-block size-1.5 shrink-0 animate-pulse" aria-hidden="true" />;
+  return <span className="bg-brand inline-block size-1.5 shrink-0 animate-pulse rounded-full" aria-hidden="true" />;
 }
 
 function StepRow({
@@ -61,23 +62,29 @@ function StepRow({
   action: React.ReactNode;
 }) {
   return (
-    <li className="border-rule grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3 border-t px-4 py-4 sm:grid-cols-[3.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-x-5 sm:px-6">
+    <li className="border-border grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4 border-t py-5 sm:grid-cols-[2rem_minmax(0,1fr)_auto] sm:items-center">
       <span
         className={cn(
-          "font-display tabular row-span-2 text-[2.25rem] leading-none font-semibold sm:row-span-1",
-          state === "done" ? "text-steel" : state === "error" ? "text-deadline-urgent" : "text-ink",
+          "row-span-2 grid size-7 place-items-center rounded-full text-[0.8125rem] font-semibold tabular-nums sm:row-span-1",
+          state === "done"
+            ? "bg-success/10 text-success"
+            : state === "error"
+              ? "bg-danger/10 text-danger"
+              : state === "running"
+                ? "bg-brand-50 text-brand"
+                : "bg-muted text-foreground",
         )}
         aria-hidden="true"
       >
-        {state === "done" ? "✓" : n}
+        {state === "done" ? <Check className="size-3.5" strokeWidth={2.25} /> : n}
       </span>
       <div className="min-w-0">
-        <p className="text-[0.9375rem] font-medium">
+        <p className="text-foreground text-[0.9375rem] font-medium">
           <span className="sr-only">Schritt {n}: </span>
           {title}
         </p>
-        <p className="text-ink-2 mt-0.5 text-[0.8125rem] leading-snug">{body}</p>
-        <div className="mt-2 font-mono text-[0.71875rem]" aria-live="polite">
+        <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-snug">{body}</p>
+        <div className="mt-2 text-[0.8125rem]" aria-live="polite">
           {status}
         </div>
       </div>
@@ -85,9 +92,6 @@ function StepRow({
     </li>
   );
 }
-
-const btn =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-[3px] px-4 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed";
 
 /**
  * Erstlauf: Ohne Import und Matching gibt es im Live-Betrieb keine Treffer.
@@ -105,25 +109,17 @@ export function FirstRunPanel({ lastImport, matchingState }: { lastImport: Impor
   const matchState = matchingRunning ? "running" : matching.isError || matchingState.status === "failed" ? "error" : "open";
 
   return (
-    <section
-      aria-labelledby="first-run-title"
-      className="bg-plan-grid border-rule flex justify-center border-t px-3 py-8 sm:px-6 sm:py-12"
-    >
-      <div className="border-ink bg-paper w-full max-w-2xl border">
-        <div className="border-rule flex items-center justify-between border-b px-4 py-1.5 sm:px-6">
-          <span className="label-mono text-steel">Inbetriebnahme · Erster Lauf</span>
-          <span className="label-mono text-steel">Blatt 0/2</span>
-        </div>
-        <div className="px-4 pt-4 pb-5 sm:px-6">
-          <h2 id="first-run-title" className="font-display text-[1.75rem] leading-tight font-semibold">
-            Noch keine Bewertungen für Ihr Profil
-          </h2>
-          <p className="text-ink-2 mt-1.5 max-w-[56ch] text-sm leading-relaxed">
-            Foresight holt aktuelle Bekanntmachungen von TED und bewertet sie anschließend mit KI gegen Ihr
-            Leistungsprofil. Beide Schritte laufen auf dem Server.
-          </p>
-        </div>
-        <ol>
+    <section aria-labelledby="first-run-title" className="flex justify-center py-6 sm:py-10">
+      <div className="border-border bg-card w-full max-w-2xl rounded-lg border px-5 pt-6 sm:px-8 sm:pt-8">
+        <p className="text-muted-foreground text-[0.8125rem]">Erster Lauf</p>
+        <h2 id="first-run-title" className="text-foreground mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
+          Noch keine Bewertungen für Ihr Profil
+        </h2>
+        <p className="text-muted-foreground mt-2 max-w-[56ch] text-[0.9375rem] leading-relaxed">
+          Foresight holt aktuelle Bekanntmachungen von TED und bewertet sie anschließend mit KI gegen Ihr
+          Leistungsprofil. Beide Schritte laufen auf dem Server.
+        </p>
+        <ol className="mt-6">
           <StepRow
             n="1"
             title="TED-Ausschreibungen importieren"
@@ -131,13 +127,13 @@ export function FirstRunPanel({ lastImport, matchingState }: { lastImport: Impor
             state={importState}
             status={
               importRun.isPending ? (
-                <span className="text-ink-2 flex items-center gap-2">
+                <span className="text-foreground flex items-center gap-2">
                   <Spinner /> Import läuft – Bekanntmachungen werden abgerufen …
                 </span>
               ) : importRun.isError ? (
-                <span className="text-deadline-urgent">Fehler: {errorText(importRun.error)}</span>
+                <span className="text-danger">Fehler: {errorText(importRun.error)}</span>
               ) : imp ? (
-                <span className="text-ink-2">
+                <span className="text-muted-foreground">
                   {imp.status === "running"
                     ? `Import gestartet ${relativeTime(imp.startedAt)} …`
                     : imp.status === "failed"
@@ -146,9 +142,9 @@ export function FirstRunPanel({ lastImport, matchingState }: { lastImport: Impor
                   {stock !== null && imp.status === "succeeded" && ` · ${countText(stock)} im Bestand`}
                 </span>
               ) : stock ? (
-                <span className="text-ink-2">{countText(stock)} im Bestand.</span>
+                <span className="text-muted-foreground">{countText(stock)} im Bestand.</span>
               ) : (
-                <span className="text-steel">Noch kein Import erfolgt.</span>
+                <span className="text-muted-foreground">Noch kein Import erfolgt.</span>
               )
             }
             action={
@@ -156,12 +152,7 @@ export function FirstRunPanel({ lastImport, matchingState }: { lastImport: Impor
                 type="button"
                 disabled={busy}
                 onClick={() => importRun.mutate(undefined)}
-                className={cn(
-                  btn,
-                  importDone && !importRun.isError
-                    ? "border-rule hover:border-steel/60 border bg-transparent disabled:opacity-50"
-                    : "bg-ink text-paper hover:bg-ink-2 disabled:opacity-60",
-                )}
+                className={importDone && !importRun.isError ? btnSecondary : btnPrimary}
               >
                 {importRun.isError && <RotateCcw className="size-3.5" aria-hidden="true" />}
                 {importRun.isPending
@@ -181,22 +172,26 @@ export function FirstRunPanel({ lastImport, matchingState }: { lastImport: Impor
             state={matchState}
             status={
               matchingRunning ? (
-                <span className="text-ink-2 flex items-center gap-2">
+                <span className="text-foreground flex items-center gap-2">
                   <Spinner /> Matching läuft. {MATCHING_HINT}
                 </span>
               ) : isAiUnavailable(matching.error) ? (
-                <span className="text-deadline-urgent block">
+                <span className="text-danger block">
                   {stock ? `${countText(stock)} importiert – ` : ""}Bewertung benötigt KI, auf dem Server ist sie nicht
                   verfügbar (Gemini-Schlüssel fehlt).
-                  <span className="text-steel mt-1 block">Server: {errorText(matching.error)}</span>
+                  <span className="text-muted-foreground mt-1 block">Server: {errorText(matching.error)}</span>
                 </span>
               ) : matching.isError ? (
-                <span className="text-deadline-urgent">Fehler: {errorText(matching.error)}</span>
+                <span className="text-danger">Fehler: {errorText(matching.error)}</span>
               ) : matchingState.status === "failed" ? (
-                <span className="text-deadline-urgent">Letzter Matching-Lauf ist fehlgeschlagen.</span>
+                <span className="text-danger">Letzter Matching-Lauf ist fehlgeschlagen.</span>
               ) : (
-                <span className="text-steel">
-                  {stock ? `Bereit – ${countText(stock)} warten auf Bewertung.` : importDone ? "Bereit." : "Empfohlen nach Schritt 1."}
+                <span className="text-muted-foreground">
+                  {stock
+                    ? `Bereit – ${countText(stock)} warten auf Bewertung.`
+                    : importDone
+                      ? "Bereit."
+                      : "Empfohlen nach Schritt 1."}
                 </span>
               )
             }
@@ -205,7 +200,7 @@ export function FirstRunPanel({ lastImport, matchingState }: { lastImport: Impor
                 type="button"
                 disabled={busy || matchingRunning}
                 onClick={() => matching.mutate(undefined)}
-                className={cn(btn, "bg-ink text-paper hover:bg-ink-2 disabled:opacity-60", !importDone && "bg-ink-2")}
+                className={importDone ? btnPrimary : btnSecondary}
               >
                 {matching.isError && <RotateCcw className="size-3.5" aria-hidden="true" />}
                 {matchingRunning ? "Bewertet …" : matching.isError ? "Erneut versuchen" : "Matching starten"}
@@ -213,15 +208,15 @@ export function FirstRunPanel({ lastImport, matchingState }: { lastImport: Impor
             }
           />
         </ol>
-        <p className="border-rule text-steel border-t px-4 py-2.5 font-mono text-[0.6875rem] sm:px-6">
-          Bewertungen sind KI-gestützt und vorläufig · Gewichtung nicht validiert
+        <p className="border-border text-muted-foreground -mx-5 mt-1 border-t px-5 py-3 text-xs sm:-mx-8 sm:px-8">
+          Bewertungen sind KI-gestützt und vorläufig. Die Gewichtung ist nicht validiert.
         </p>
       </div>
     </section>
   );
 }
 
-/** Kompaktes Überlaufmenü im Listenkopf: TED aktualisieren / Neu bewerten. */
+/** Überlaufmenü im Seitenkopf: TED aktualisieren / Neu bewerten. */
 export function PipelineMenu({ className }: { className?: string }) {
   const { importRun, matching, busy } = usePipelineActions();
 
@@ -249,35 +244,28 @@ export function PipelineMenu({ className }: { className?: string }) {
           type="button"
           aria-label="Weitere Aktionen"
           className={cn(
-            "border-rule bg-card hover:border-steel/60 text-ink-2 grid size-8 place-items-center rounded-[3px] border",
-            busy && "text-mark-ink",
+            "border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground grid size-9 place-items-center rounded-md border transition-colors",
+            busy && "text-brand",
             className,
           )}
         >
-          {busy ? <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" /> : <MoreHorizontal className="size-4" aria-hidden="true" />}
+          {busy ? (
+            <RefreshCw className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <MoreHorizontal className="size-4" aria-hidden="true" />
+          )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="bg-paper border-rule w-64 rounded-[3px] border p-1 shadow-none ring-0"
-      >
-        <DropdownMenuLabel className="label-mono text-steel px-2 py-1.5 font-normal">Datenbestand</DropdownMenuLabel>
-        <DropdownMenuItem
-          disabled={busy}
-          onSelect={runImport}
-          className="flex-col items-start gap-0 rounded-[2px] px-2 py-1.5"
-        >
+      <DropdownMenuContent align="end" className="bg-popover border-border w-64 rounded-lg border p-1 shadow-sm ring-0">
+        <DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-medium">Datenbestand</DropdownMenuLabel>
+        <DropdownMenuItem disabled={busy} onSelect={runImport} className="flex-col items-start gap-0 rounded-md px-2 py-2">
           <span className="text-[0.8125rem] font-medium">TED aktualisieren</span>
-          <span className="text-steel text-xs">Neue Bekanntmachungen abrufen</span>
+          <span className="text-muted-foreground text-xs">Neue Bekanntmachungen abrufen</span>
         </DropdownMenuItem>
-        <DropdownMenuSeparator className="bg-rule" />
-        <DropdownMenuItem
-          disabled={busy}
-          onSelect={runMatching}
-          className="flex-col items-start gap-0 rounded-[2px] px-2 py-1.5"
-        >
+        <DropdownMenuSeparator className="bg-border" />
+        <DropdownMenuItem disabled={busy} onSelect={runMatching} className="flex-col items-start gap-0 rounded-md px-2 py-2">
           <span className="text-[0.8125rem] font-medium">Neu bewerten</span>
-          <span className="text-steel text-xs">KI-Matching erneut ausführen (20–60 s)</span>
+          <span className="text-muted-foreground text-xs">KI-Matching erneut ausführen (20–60 s)</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
