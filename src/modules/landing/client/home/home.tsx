@@ -26,7 +26,6 @@ export function Home() {
         <Link href="/" aria-label="Foresight – Startseite" className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <ForesightLogo size="landing" />
         </Link>
-        <PresentLink className="hidden md:flex" />
       </header>
 
       <main className="mx-auto grid w-full max-w-[1280px] flex-1 grid-cols-1 content-start gap-y-12 px-6 pb-10 pt-4 md:content-center lg:grid-cols-12 md:gap-x-10 md:px-10 md:py-12 lg:gap-x-16">
@@ -61,8 +60,7 @@ export function Home() {
           </div>
 
           <div className="mt-6 md:hidden">
-            <PresentLink className="inline-flex" />
-            <details className="group mt-5 border-t border-border pt-4">
+            <details className="group border-t border-border pt-4">
               <summary className="cursor-pointer list-none text-[13px] text-muted-foreground [&::-webkit-details-marker]:hidden">
                 Auf einem anderen Gerät öffnen
                 <span className="ml-1 inline-block transition-transform group-open:rotate-90">›</span>
@@ -101,17 +99,5 @@ export function Home() {
         <span>Hackathon-Prototyp</span>
       </footer>
     </div>
-  );
-}
-
-function PresentLink({ className = "flex" }: { className?: string }) {
-  return (
-    <Link
-      href="/present"
-      className={`items-center gap-2 rounded-md text-[14px] text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}
-    >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
-      Live-Präsentation
-    </Link>
   );
 }

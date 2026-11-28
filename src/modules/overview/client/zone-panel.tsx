@@ -9,21 +9,24 @@ import {
 } from "@/modules/landing/client/scene/diorama";
 import type { Match } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
-import { ZONE_ORDER } from "./zones";
 import { DeadlineStatus, Score } from "./ui/meta";
 
 type ZoneSelectProps = {
-  highlights: Record<ZoneId, ZoneHighlight>;
+  /** Kategorien des Unternehmens (Reihenfolge wie CATEGORY_IDS) */
+  zones: readonly ZoneId[];
+  highlights: Partial<Record<ZoneId, ZoneHighlight>>;
   selected: ZoneId | null;
   onSelect: (z: ZoneId | null) => void;
 };
 
+const NO_HITS: ZoneHighlight = { count: 0, top: false };
+
 /** Zonenliste (Desktop, im 3D-Rahmen) – barrierefreie Alternative zum Klicken in der 3D-Welt. */
-export function ZoneList({ highlights, selected, onSelect }: ZoneSelectProps) {
+export function ZoneList({ zones, highlights, selected, onSelect }: ZoneSelectProps) {
   return (
     <ul aria-label="Leistungsbereiche" className="flex flex-col gap-px">
-      {ZONE_ORDER.map((zone) => {
-        const h = highlights[zone];
+      {zones.map((zone) => {
+        const h = highlights[zone] ?? NO_HITS;
         const isSel = selected === zone;
         const empty = h.count === 0;
         return (
@@ -62,11 +65,11 @@ export function ZoneList({ highlights, selected, onSelect }: ZoneSelectProps) {
               )}
               <span
                 className={cn(
-                  "w-6 text-right tabular-nums",
-                  empty ? "text-muted-foreground" : "font-medium",
+                  "min-w-6 text-right tabular-nums",
+                  empty ? "text-muted-foreground text-xs" : "font-medium",
                 )}
               >
-                {h.count}
+                {empty ? "0 Treffer" : h.count}
               </span>
             </button>
           </li>
@@ -77,14 +80,14 @@ export function ZoneList({ highlights, selected, onSelect }: ZoneSelectProps) {
 }
 
 /** Zonen als horizontal scrollbare Chips (Mobil/Tablet). */
-export function ZoneChips({ highlights, selected, onSelect }: ZoneSelectProps) {
+export function ZoneChips({ zones, highlights, selected, onSelect }: ZoneSelectProps) {
   return (
     <ul
       aria-label="Leistungsbereiche"
       className="-mx-6 flex snap-x gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0"
     >
-      {ZONE_ORDER.map((zone) => {
-        const h = highlights[zone];
+      {zones.map((zone) => {
+        const h = highlights[zone] ?? NO_HITS;
         const isSel = selected === zone;
         const empty = h.count === 0;
         return (
@@ -108,13 +111,26 @@ export function ZoneChips({ highlights, selected, onSelect }: ZoneSelectProps) {
                   isSel ? "text-brand font-medium" : "text-muted-foreground",
                 )}
               >
-                {h.count}
+                {empty ? "0 Treffer" : h.count}
               </span>
             </button>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** Ehrlicher Hinweis auf Treffer, die keiner gewählten Kategorie zugeordnet sind. */
+export function OutsideNote({ count, className }: { count: number; className?: string }) {
+  if (count <= 0) return null;
+  return (
+    <p className={cn("text-muted-foreground text-xs leading-relaxed", className)}>
+      {count === 1 ? "1 weiterer Treffer passt" : `${count} weitere Treffer passen`} zu keinem Ihrer Bereiche.{" "}
+      <Link href="/opportunities" className="text-foreground underline-offset-4 hover:underline">
+        Alle anzeigen
+      </Link>
+    </p>
   );
 }
 
@@ -209,7 +225,7 @@ export function ZonePreview({
       {matches.length > 0 && (
         <div className={cn("py-3", bare ? "px-2.5" : "border-t px-4")}>
           <Link
-            href={`/opportunities?zone=${zone}`}
+            href={`/opportunities?zone=${zone}&min=60`}
             className="text-brand inline-flex items-center gap-1.5 text-sm font-medium hover:underline hover:underline-offset-4"
           >
             Alle in Ausschreibungen anzeigen

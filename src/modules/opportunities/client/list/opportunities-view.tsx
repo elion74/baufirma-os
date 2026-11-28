@@ -6,6 +6,7 @@ import { zoneOfMatch } from "@/modules/overview/client/zones";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useCompany } from "@/modules/auth/client/use-session";
+import { usePipeline } from "@/modules/company/client/use-pipeline";
 import { useApiQuery } from "@/shared/api/hooks";
 import type { Match } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
@@ -58,9 +59,11 @@ export function OpportunitiesView() {
   const company = useCompany();
   const radiusKm = company.data?.searchRadiusKm ?? null;
 
+  const pipe = usePipeline(company.data?.companyId ?? null);
+  const pipelineActive = !!pipe.status?.active || pipe.start.isPending;
   const list = useApiQuery("opportunities.listMatches", filters, {
     placeholderData: (prev) => prev,
-    refetchInterval: (q) => (q.state.data?.matching.status === "running" ? 2000 : false),
+    refetchInterval: (q) => (pipelineActive || q.state.data?.matching.status === "running" ? 3000 : false),
   });
   // Ungefilterte Gesamtmenge für die Zählzeile (gleicher Cache-Key wie die Standardansicht).
   const all = useApiQuery("opportunities.listMatches", { sort: "score" });
@@ -93,7 +96,7 @@ export function OpportunitiesView() {
   const filtered = activeFilterCount(state) > 0;
   const showSkeleton = list.isPending;
   // Live-Betrieb: ohne Import + Matching gibt es keine Treffer → Erstlauf-Panel statt Leerzustand.
-  const firstRun = !!list.data && list.data.total === 0 && list.data.matching.status !== "done";
+  const firstRun = !!list.data && list.data.total === 0;
 
   const body = (compact: boolean) => {
     if (list.isError && !list.data) {
@@ -219,7 +222,7 @@ export function OpportunitiesView() {
 
       {firstRun && list.data ? (
         <div className="px-4 pb-10 md:px-8">
-          <FirstRunPanel lastImport={list.data.lastImport} matchingState={list.data.matching} />
+          <FirstRunPanel pipe={pipe} />
         </div>
       ) : (
         <>

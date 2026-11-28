@@ -1,13 +1,22 @@
 /** Kennzahlen und Zusammenfassung der Übersicht – reine Funktionen, unit-getestet. */
 import type { Match, Opportunity } from "@/shared/view-models";
 import { daysUntil } from "../../../shared/lib/format";
+import { MATCH_THRESHOLD } from "@/shared/contracts/presentation";
 import { isTopMatch } from "./zones";
 
 export type OverviewStats = {
+  /** passende Ausschreibungen: Score ≥ MATCH_THRESHOLD (60) – wie Beamer und Control Room */
   matches: number;
   top: number;
+  /** Fristen in 7 Tagen unter den passenden */
   dueSoon: number;
+  /** alle bewerteten (auch unpassende) */
+  evaluated: number;
 };
+
+export function isRelevant(m: Pick<Match, "score">): boolean {
+  return m.score !== null && m.score >= MATCH_THRESHOLD;
+}
 
 /** Fristen innerhalb der nächsten `days` Tage (heute eingeschlossen, abgelaufene nicht). */
 export function countDueWithin(
@@ -25,10 +34,12 @@ export function overviewStats(
   matches: ReadonlyArray<Pick<Match, "tender" | "score">>,
   now = Date.now(),
 ): OverviewStats {
+  const relevant = matches.filter(isRelevant);
   return {
-    matches: matches.length,
-    top: matches.filter(isTopMatch).length,
-    dueSoon: countDueWithin(matches, 7, now),
+    matches: relevant.length,
+    top: relevant.filter(isTopMatch).length,
+    dueSoon: countDueWithin(relevant, 7, now),
+    evaluated: matches.length,
   };
 }
 
@@ -45,10 +56,14 @@ export function summarySentence(input: {
   top: number;
   radiusKm: number | null;
   location: string | null;
+  /** bewertete Ausschreibungen insgesamt (optional) */
+  evaluated?: number;
 }): string {
-  const { matches, top, radiusKm, location } = input;
+  const { matches, top, radiusKm, location, evaluated = matches } = input;
   if (matches === 0)
-    return "Noch keine passenden Ausschreibungen – die Bewertung wurde noch nicht ausgeführt.";
+    return evaluated > 0
+      ? `Von ${evaluated} bewerteten Ausschreibungen passt derzeit keine gut zu Ihrem Profil (Score ab ${MATCH_THRESHOLD}).`
+      : "Noch keine passenden Ausschreibungen – die Bewertung wurde noch nicht ausgeführt.";
 
   const noun =
     matches === 1 ? "passende Ausschreibung" : "passende Ausschreibungen";
@@ -66,7 +81,8 @@ export function summarySentence(input: {
           : ", alle mit hoher Relevanz."
         : ` – ${top} davon mit hoher Relevanz.`;
 
-  return `${matches} ${noun}${where}${tail}`;
+  const of = evaluated > matches ? ` (von ${evaluated} bewerteten)` : "";
+  return `${matches} ${noun}${of}${where}${tail}`;
 }
 
 /** Frühste noch offene Frist (heute eingeschlossen). Bei Gleichstand höherer Score zuerst. */
