@@ -1,4 +1,11 @@
-/** Platzhalter – wird von WP6 ersetzt. */
-export default function Page() {
-  return <div className="p-8"><p className="label-mono text-steel">WP6</p><h1 className="font-display text-4xl">Präsentation</h1></div>;
+"use client";
+
+import { PresentView } from "@/modules/presentation/client/present-view";
+
+/**
+ * Beamer-Ansicht „Der Plan wächst“ (1920×1080, night).
+ * Liest ausschließlich presentation.stats – legt NIE eine Session an.
+ */
+export default function PresentPage() {
+  return <PresentView />;
 }
