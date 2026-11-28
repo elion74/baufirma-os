@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   byScoreDesc,
+  categoryStats,
   highlightsFromMatches,
   matchesInZone,
   zoneOfMatch,
@@ -129,6 +130,33 @@ describe("highlightsFromMatches", () => {
   });
 });
 
+describe("categoryStats", () => {
+  const list = [
+    m("Kanalsanierung", [], 85),
+    m("Ortsdurchfahrt B 16", [], 70),
+    m("Neubau Kita", [], 90),
+    m("Reinigungsleistungen", ["90910000"], 40),
+  ];
+
+  it("nur gewählte Kategorien, auch mit 0 Treffern", () => {
+    const s = categoryStats(list, ["strassenbau", "gleisbau"]);
+    expect(Object.keys(s.highlights)).toEqual(["strassenbau", "gleisbau"]);
+    expect(s.highlights.strassenbau).toEqual({ count: 1, top: false });
+    expect(s.highlights.gleisbau).toEqual({ count: 0, top: false });
+  });
+
+  it("Treffer fremder oder unbekannter Bereiche zählen als außerhalb", () => {
+    expect(categoryStats(list, ["strassenbau", "gleisbau"]).outside).toBe(3);
+    expect(categoryStats(list, ["tiefbau", "strassenbau", "hochbau"]).outside).toBe(1);
+  });
+
+  it("leeres Profil: keine Bereiche, alles außerhalb", () => {
+    const s = categoryStats(list, []);
+    expect(s.highlights).toEqual({});
+    expect(s.outside).toBe(4);
+  });
+});
+
 describe("matchesInZone / byScoreDesc", () => {
   it("filtert und sortiert absteigend, null zuletzt", () => {
     const list = [
@@ -164,7 +192,7 @@ describe("stats", () => {
   it("overviewStats", () => {
     expect(
       overviewStats([m("a", [], 80), m("b", [], 79), m("c", [], null)], now),
-    ).toEqual({ matches: 3, top: 1, dueSoon: 0 });
+    ).toEqual({ matches: 2, top: 1, dueSoon: 0, evaluated: 3 });
   });
 
   it("aktive Akquise ohne gewonnen/verloren", () => {
@@ -176,6 +204,21 @@ describe("stats", () => {
         { status: "contacted" },
       ]),
     ).toBe(2);
+  });
+
+  it("passend erst ab Score 60, Frist nur unter passenden", () => {
+    expect(
+      overviewStats([m("a", [], 59, inDays(2)), m("b", [], 60, inDays(3)), m("c", [], 15)], now),
+    ).toEqual({ matches: 1, top: 0, dueSoon: 1, evaluated: 3 });
+  });
+
+  it("Zusammenfassung mit bewerteten", () => {
+    expect(summarySentence({ matches: 2, top: 0, radiusKm: 80, location: "Regensburg", evaluated: 10 })).toBe(
+      "2 passende Ausschreibungen (von 10 bewerteten) in 80 km um Regensburg, noch keine mit hoher Relevanz.",
+    );
+    expect(summarySentence({ matches: 0, top: 0, radiusKm: 80, location: "Regensburg", evaluated: 10 })).toMatch(
+      /^Von 10 bewerteten Ausschreibungen passt derzeit keine/,
+    );
   });
 
   it("Zusammenfassung", () => {

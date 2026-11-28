@@ -5,6 +5,7 @@ import { makePath, trapezoid } from "../engine/trucks";
 import { D } from "./palette";
 import { BLD, BRIDGE, CRANE, RAIL, ROAD, ROADWORK, TRENCH, YARD, riverX } from "./layout";
 import { BLD_TOP, ground } from "./world";
+import type { ZoneId } from "../diorama";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const BODY = D.machine;
@@ -418,6 +419,78 @@ function mixerGeo() {
 
 type Figure = { ax: number; az: number; bx: number; bz: number; y: number; speed: number; u: number; dir: number; pause: number; yaw: number; stand: boolean; ph: number };
 
+/** Instanzierte Figuren (Helme weiß/gelb) mit Patrouillen- und Stehbewegung. */
+function createFigures(F: Figure[], mat: THREE.Material, quality: "high" | "low", rnd: () => number) {
+  const root = new THREE.Group();
+  const lowN = Math.min(F.length, 10);
+  // Helme: überwiegend weiß, jeder dritte gelb (zwei Instanzgruppen)
+  const mkFigs = (helmet: string, n: number) => {
+    const im = new THREE.InstancedMesh(figureGeo(helmet), mat, Math.max(1, n));
+    im.castShadow = true;
+    im.receiveShadow = true;
+    im.frustumCulled = false;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.count = 0;
+    root.add(im);
+    return im;
+  };
+  const slot = F.map((_, i) => (i % 3 === 2 ? 1 : 0));
+  const figsW = mkFigs(D.helmet, slot.filter((x) => x === 0).length);
+  const figsY = mkFigs(D.helmetY, slot.filter((x) => x === 1).length);
+  const figs = { count: quality === "high" ? F.length : lowN };
+  // Tempo je Figur variieren (kein Gleichschritt)
+  for (const f of F) f.speed = 0.45 + rnd() * 0.5;
+  const _m = new THREE.Matrix4();
+  const _q = new THREE.Quaternion();
+  const _s = new THREE.Vector3(1, 1, 1);
+  const _up = new THREE.Vector3(0, 1, 0);
+  const _p = new THREE.Vector3();
+
+  function setQuality(q: "high" | "low") {
+    figs.count = q === "high" ? F.length : lowN;
+  }
+
+  function update(t: number, h: number) {
+    let nW = 0;
+    let nY = 0;
+    for (let i = 0; i < figs.count; i++) {
+      const f = F[i];
+      let x = f.ax;
+      let z = f.az;
+      let bob = 0;
+      if (f.stand) {
+        f.yaw += Math.sin(t * 0.25 + f.ph) * h * 0.25;
+      } else {
+        const L = Math.max(0.5, Math.hypot(f.bx - f.ax, f.bz - f.az));
+        if (f.pause > 0) f.pause -= h;
+        else {
+          f.u += (f.dir * f.speed * h) / L;
+          if (f.u > 1 || f.u < 0) {
+            f.u = clamp(f.u, 0, 1);
+            f.dir *= -1;
+            f.pause = 1 + rnd() * 7;
+            f.speed = 0.45 + rnd() * 0.5;
+          }
+          bob = Math.abs(Math.sin(t * 6 + f.ph)) * 0.05;
+        }
+        x = f.ax + (f.bx - f.ax) * f.u;
+        z = f.az + (f.bz - f.az) * f.u;
+        const target = Math.atan2((f.bx - f.ax) * f.dir, (f.bz - f.az) * f.dir);
+        f.yaw += angleDelta(f.yaw, target) * Math.min(1, h * 3);
+      }
+      _q.setFromAxisAngle(_up, f.yaw);
+      _m.compose(_p.set(x, f.y + bob, z), _q, _s);
+      if (slot[i]) figsY.setMatrixAt(nY++, _m);
+      else figsW.setMatrixAt(nW++, _m);
+    }
+    figsW.count = nW;
+    figsY.count = nY;
+    figsW.instanceMatrix.needsUpdate = true;
+    figsY.instanceMatrix.needsUpdate = true;
+  }
+  return { root, update, setQuality };
+}
+
 /* ───────────────────────────── Leben ───────────────────────────── */
 
 export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality: "high" | "low") {
@@ -517,33 +590,12 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
   patrol(50, TRENCH.z1 + 4, 50, TRENCH.z1 + 4, 0, true);
   patrol(-8, 24, 8, 24);
   patrol(-30, 20, -30, 30);
-  const figN = quality === "high" ? F.length : 10;
-  // Helme: überwiegend weiß, jeder dritte gelb (zwei Instanzgruppen)
-  const mkFigs = (helmet: string, n: number) => {
-    const im = new THREE.InstancedMesh(figureGeo(helmet), mat, Math.max(1, n));
-    im.castShadow = true;
-    im.receiveShadow = true;
-    im.frustumCulled = false;
-    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    root.add(im);
-    return im;
-  };
-  const slot = F.map((_, i) => (i % 3 === 2 ? 1 : 0));
-  const figsW = mkFigs(D.helmet, slot.filter((x) => x === 0).length);
-  const figsY = mkFigs(D.helmetY, slot.filter((x) => x === 1).length);
-  const figs = { count: figN };
-  // Tempo je Figur variieren (kein Gleichschritt)
-  for (const f of F) f.speed = 0.45 + rnd() * 0.5;
-  const _m = new THREE.Matrix4();
-  const _q = new THREE.Quaternion();
-  const _s = new THREE.Vector3(1, 1, 1);
-  const _up = new THREE.Vector3(0, 1, 0);
+  const figures = createFigures(F, mat, quality, rnd);
+  root.add(figures.root);
 
   function setQuality(q: "high" | "low") {
-    figs.count = q === "high" ? F.length : 10;
+    figures.setQuality(q);
   }
-  let nW = 0;
-  let nY = 0;
 
   function update(t: number, dt: number) {
     const h = Math.min(dt, 0.1);
@@ -581,43 +633,216 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
     const ru = rp < 1 ? smooth(clamp(rp * 1.3 - 0.15, 0, 1)) : 1 - smooth(clamp((rp - 1) * 1.3 - 0.15, 0, 1));
     railM.position.x = RAIL.railsTo + 8 + ru * span * 0.55;
 
-    nW = 0;
-    nY = 0;
-    for (let i = 0; i < figs.count; i++) {
-      const f = F[i];
-      let x = f.ax;
-      let z = f.az;
-      let bob = 0;
-      if (f.stand) {
-        f.yaw += Math.sin(t * 0.25 + f.ph) * h * 0.25;
-      } else {
-        const L = Math.max(0.5, Math.hypot(f.bx - f.ax, f.bz - f.az));
-        if (f.pause > 0) f.pause -= h;
-        else {
-          f.u += (f.dir * f.speed * h) / L;
-          if (f.u > 1 || f.u < 0) {
-            f.u = clamp(f.u, 0, 1);
-            f.dir *= -1;
-            f.pause = 1 + rnd() * 7;
-            f.speed = 0.45 + rnd() * 0.5;
-          }
-          bob = Math.abs(Math.sin(t * 6 + f.ph)) * 0.05;
-        }
-        x = f.ax + (f.bx - f.ax) * f.u;
-        z = f.az + (f.bz - f.az) * f.u;
-        const target = Math.atan2((f.bx - f.ax) * f.dir, (f.bz - f.az) * f.dir);
-        f.yaw += angleDelta(f.yaw, target) * Math.min(1, h * 3);
-      }
-      _q.setFromAxisAngle(_up, f.yaw);
-      _m.compose(_p.set(x, f.y + bob, z), _q, _s);
-      if (slot[i]) figsY.setMatrixAt(nY++, _m);
-      else figsW.setMatrixAt(nW++, _m);
-    }
-    figsW.count = nW;
-    figsY.count = nY;
-    figsW.instanceMatrix.needsUpdate = true;
-    figsY.instanceMatrix.needsUpdate = true;
+    figures.update(t, h);
   }
 
   return { root, update, setQuality };
+}
+
+/* ───────────────────────────── Leben je Modulplatte ───────────────────────────── */
+
+type Part = { update: (t: number, dt: number) => void };
+
+/** LKW auf einer Route mit Halt (Abladen) – je LKW eigene Standzeit, damit sie nie im Gleichschritt fahren. */
+function createTrucks(parent: THREE.Object3D, mat: THREE.Material, pts: [number, number][], stop: [number, number], n: number): Part {
+  const path = makePath(pts, stop);
+  const geo = truckGeo();
+  const _p = new THREE.Vector3();
+  const _t = new THREE.Vector3();
+  const list = Array.from({ length: n }, (_, i) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.visible = false;
+    parent.add(mesh);
+    const inP = trapezoid(path.stopS, 5.0 - i * 0.5, 0.9);
+    const outP = trapezoid(path.length - path.stopS, 5.0 - i * 0.3, 0.9);
+    const dwell = i ? 17 : 12;
+    return { mesh, t: -i * 33, inP, outP, dwell, period: inP.total + dwell + outP.total + (i ? 21 : 13) };
+  });
+  return {
+    update(t) {
+      for (const tr of list) {
+        const c = (((t + tr.t) % tr.period) + tr.period) % tr.period;
+        let s: number;
+        if (c < tr.inP.total) s = tr.inP.at(c);
+        else if (c < tr.inP.total + tr.dwell) s = path.stopS;
+        else s = path.stopS + tr.outP.at(c - tr.inP.total - tr.dwell);
+        const u = clamp(s / path.length, 0, 1);
+        path.curve.getPointAt(u, _p);
+        path.curve.getTangentAt(u, _t);
+        tr.mesh.position.set(_p.x, 0.12, _p.z);
+        tr.mesh.rotation.y = Math.atan2(_t.x, _t.z);
+        tr.mesh.visible = u > 0.001 && u < 0.999;
+      }
+    },
+  };
+}
+
+/** Fahrmischer mit drehender Trommel (steht). */
+function createMixer(parent: THREE.Object3D, mat: THREE.Material, x: number, z: number, ry: number): Part {
+  const mx = mixerGeo();
+  const body = new THREE.Mesh(mx.body, mat);
+  body.castShadow = body.receiveShadow = true;
+  body.position.set(x, 0.05, z);
+  body.rotation.y = ry;
+  parent.add(body);
+  const tilt = new THREE.Group();
+  tilt.position.set(0, 2.55, -0.9);
+  tilt.rotation.x = 0.2;
+  body.add(tilt);
+  const drum = new THREE.Mesh(mx.drum, mat);
+  drum.castShadow = drum.receiveShadow = true;
+  tilt.add(drum);
+  return { update: (t) => void (drum.rotation.z = t * 0.9) };
+}
+
+/** Pendelbewegung mit Anfahren, Bremsen und Halten an den Enden (0..1). */
+function shuttle(t: number, speed: number, offset = 0) {
+  const q = (t * speed + offset) % 2;
+  return q < 1 ? smooth(clamp(q * 1.25 - 0.1, 0, 1)) : 1 - smooth(clamp((q - 1) * 1.25 - 0.1, 0, 1));
+}
+
+/**
+ * Animierte Elemente einer einzelnen Modulplatte (Koordinaten der vollständigen Welt).
+ * `clipMat` schneidet an den Plattenkanten ab (ein- und ausfahrende Fahrzeuge).
+ */
+export function createTileLife(zone: ZoneId, mat: THREE.Material, clipMat: THREE.Material, quality: "high" | "low") {
+  const root = new THREE.Group();
+  const parts: Part[] = [];
+  const mesh = (geo: THREE.BufferGeometry, m: THREE.Material) => {
+    const o = new THREE.Mesh(geo, m);
+    o.castShadow = o.receiveShadow = true;
+    root.add(o);
+    return o;
+  };
+  const rnd = mulberry32(23 + zone.length * 7);
+  const F: Figure[] = [];
+  const patrol = (ax: number, az: number, bx: number, bz: number, y?: number, stand = false) =>
+    F.push({ ax, az, bx, bz, y: y ?? ground(ax, az), speed: 0.55 + rnd() * 0.3, u: rnd(), dir: rnd() < 0.5 ? 1 : -1, pause: rnd() * 3, yaw: rnd() * 6, stand, ph: rnd() * 6 });
+
+  switch (zone) {
+    case "hochbau": {
+      const crane = createCrane(mat);
+      root.add(crane.root);
+      parts.push({ update: (t) => crane.update(t) });
+      parts.push(createMixer(root, mat, -1, -8.4, -Math.PI / 2));
+      // LKW kommen über die Baustraße von Süden, wenden am Lager und fahren zurück
+      parts.push(
+        createTrucks(
+          root,
+          clipMat,
+          [
+            [18.6, 22],
+            [18.6, 8],
+            [19.4, 2],
+            [20, -3.5],
+            [23, -6.6],
+            [27.5, -5.4],
+            [27, -1],
+            [22, 0.4],
+            [21.4, 5],
+            [21.4, 22],
+          ],
+          [27.2, -3.6],
+          2,
+        ),
+      );
+      const top = BLD_TOP;
+      patrol(BLD.x0 + 3, BLD.z1 - 2, BLD.x0 + 12, BLD.z1 - 2, top);
+      patrol(BLD.x0 + 14, BLD.z0 + 3, BLD.x0 + 14, BLD.z1 - 6, top);
+      patrol(BLD.x0 + 8, BLD.z1 - 5, BLD.x0 + 8, BLD.z1 - 5, top, true);
+      patrol(BLD.x1 - 3, BLD.z0 + 4, BLD.x1 - 3, BLD.z0 + 4, top, true);
+      patrol(YARD.x - 2, YARD.z + 2.2, YARD.x + 6, YARD.z + 2.2);
+      patrol(22, -20, 22, -10);
+      patrol(BLD.x0 + 2, BLD.z1 + 3.2, BLD.x1 - 2, BLD.z1 + 3.2);
+      patrol(-4, -9.6, -4, -9.6, 0, true);
+      break;
+    }
+    case "strassenbau": {
+      const ex = createExcavator(mat, -10, 19.2, Math.PI / 2, -1.4, 7.3);
+      root.add(ex.root);
+      parts.push(ex);
+      const roller = mesh(rollerGeo(), mat);
+      roller.rotation.y = Math.PI / 2;
+      const roller2 = mesh(rollerGeo(), mat);
+      roller2.rotation.y = Math.PI / 2;
+      const paver = mesh(paverGeo(), mat);
+      paver.rotation.y = Math.PI / 2;
+      paver.position.set(ROADWORK.fresh + 2.2, 0.1, ROAD.z - 1.2);
+      // Asphalt-LKW beschickt den Fertiger (Heck zur Mulde)
+      const feeder = mesh(truckGeo(), mat);
+      feeder.rotation.y = Math.PI / 2;
+      const rw = (ROADWORK.x1 - ROADWORK.fresh - 8) / 2;
+      const rc = ROADWORK.fresh + 4 + rw;
+      parts.push({
+        update(t) {
+          roller.position.set(rc + (shuttle(t, 0.045, 0.3) * 2 - 1) * rw, 0.15, ROAD.z + 1.6);
+          roller2.position.set(rc + (shuttle(t, 0.038, 1.1) * 2 - 1) * rw * 0.8, 0.15, ROAD.z - 1.7);
+          const px = ROADWORK.fresh + 2.6 + Math.sin(t * 0.03) * 0.6;
+          paver.position.x = px;
+          feeder.position.set(px + 6.4, 0.12, ROAD.z - 1.2);
+        },
+      });
+      patrol(ROADWORK.x0 + 4, ROAD.z + 2, ROADWORK.x0 + 12, ROAD.z + 2);
+      patrol(ROADWORK.fresh + 5, ROAD.z - 4.6, ROADWORK.fresh + 5, ROAD.z - 4.6, 0, true);
+      patrol(ROADWORK.fresh - 1, ROAD.z + 1.8, ROADWORK.fresh - 1, ROAD.z + 1.8, 0, true);
+      patrol(ROADWORK.fresh + 1, ROAD.z - 2.6, ROADWORK.fresh + 1, ROAD.z - 2.6, 0, true);
+      patrol(ROADWORK.x0 + 14, ROAD.z - 2, ROADWORK.fresh - 4, ROAD.z - 2);
+      patrol(-18, 21, -12, 21);
+      break;
+    }
+    case "brueckenbau": {
+      const rx = riverX(ROAD.z);
+      // Fahrmischer am östlichen Widerlager betoniert das Mittelfeld
+      parts.push(createMixer(root, mat, BRIDGE.x1 + 5.5, ROAD.z - 1.6, -Math.PI / 2));
+      patrol(rx - 4, ROAD.z - 1.2, rx + 4, ROAD.z - 1.2, BRIDGE.deck - 0.7);
+      patrol(rx + 1, ROAD.z + 1.5, rx + 1, ROAD.z + 1.5, BRIDGE.deck - 0.7, true);
+      patrol(rx - 9, ROAD.z + 1.2, rx - 13, ROAD.z + 1.2, BRIDGE.deck);
+      patrol(rx + 10, ROAD.z - 0.6, rx + 10, ROAD.z - 0.6, BRIDGE.deck, true);
+      patrol(BRIDGE.x1 + 3, ROAD.z + 2.4, BRIDGE.x1 + 9, ROAD.z + 2.4);
+      patrol(BRIDGE.x0 - 3, ROAD.z - 5.5, BRIDGE.x0 - 3, ROAD.z - 5.5, 0, true);
+      break;
+    }
+    case "gleisbau": {
+      const railM = mesh(railMachineGeo(), clipMat);
+      railM.position.set(30, 0, RAIL.z);
+      const span = RAIL.x1 + 8 - (RAIL.railsTo + 8);
+      parts.push({ update: (t) => void (railM.position.x = RAIL.railsTo + 8 + shuttle(t, 0.035, 0) * span * 0.55) });
+      patrol(RAIL.sleepersTo - 6, RAIL.z + 0.4, RAIL.railsTo - 2, RAIL.z + 0.4, 0.75);
+      patrol(RAIL.railsTo - 4, RAIL.z - 0.8, RAIL.railsTo - 4, RAIL.z - 0.8, 0.75, true);
+      patrol(RAIL.x0 + 6, RAIL.z + 3.2, RAIL.x0 + 6, RAIL.z + 3.2, 0, true);
+      patrol(RAIL.x0 + 2, RAIL.z + 2.6, RAIL.sleepersTo - 2, RAIL.z + 2.6);
+      patrol(RAIL.railsTo + 2, RAIL.z + 2.4, RAIL.railsTo + 2, RAIL.z + 2.4, 0, true);
+      break;
+    }
+    case "tiefbau": {
+      const ex = createExcavator(mat, 50, 31.2, Math.PI / 2, 1.5, 0);
+      root.add(ex.root);
+      parts.push(ex);
+      // Muldenkipper wartet an der Baustraße
+      const tr = mesh(truckGeo(), mat);
+      tr.position.set(30, 0.12, 14);
+      tr.rotation.y = 0;
+      const mid = (TRENCH.z0 + TRENCH.z1) / 2 + 0.95;
+      patrol(TRENCH.x0 + 4, mid, TRENCH.x0 + 14, mid, -TRENCH.depth);
+      patrol(TRENCH.x0 + 22, mid, TRENCH.x0 + 22, mid, -TRENCH.depth, true);
+      patrol(TRENCH.x0 + 2, TRENCH.z1 + 1.5, TRENCH.x0 + 10, TRENCH.z1 + 1.5);
+      patrol(50, TRENCH.z1 + 4, 50, TRENCH.z1 + 4, 0, true);
+      patrol(31, 19.5, 31, 23.5);
+      patrol(60, TRENCH.z0 - 1.4, 66, TRENCH.z0 - 1.4);
+      break;
+    }
+  }
+
+  const figures = createFigures(F, mat, quality, rnd);
+  root.add(figures.root);
+  return {
+    root,
+    update(t: number, dt: number) {
+      const h = Math.min(dt, 0.1);
+      for (const p of parts) p.update(t, h);
+      figures.update(t, h);
+    },
+    setQuality: figures.setQuality,
+  };
 }

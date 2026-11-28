@@ -13,6 +13,7 @@ import {
   useCompanyProfile,
 } from "@/modules/company/client/use-onboarding";
 import type { CompanyInput, CompanyUpdate } from "@/shared/view-models";
+import { pipelineStarted, startPipeline } from "@/shared/api/live/pipeline";
 import { ActionBar, PrimaryButton, SecondaryButton, Shell, Spinner, focusField } from "./chrome";
 import { StepAnalysis } from "./step-analysis";
 import { StepCompany, type Choice } from "./step-company";
@@ -126,7 +127,14 @@ export function OnboardingFlow() {
     }, "retry");
   };
 
-  const save = (u: CompanyUpdate) => update.mutate(u, { onSuccess: () => router.push(OVERVIEW) });
+  const save = (u: CompanyUpdate) =>
+    update.mutate(u, {
+      onSuccess: (saved) => {
+        // Erststart: nach der Bestätigung laufen Import und KI-Bewertung automatisch an (Fortschritt in der Übersicht)
+        if (u.confirmed && !pipelineStarted(saved.companyId)) void startPipeline(saved.companyId).catch(() => {});
+        router.push(OVERVIEW);
+      },
+    });
 
   if (view === "error") {
     return (

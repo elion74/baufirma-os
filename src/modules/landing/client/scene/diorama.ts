@@ -6,15 +6,13 @@
  * Zonen repräsentieren Leistungsbereiche, nicht reale Baustellen.
  */
 
-export type ZoneId = "hochbau" | "strassenbau" | "brueckenbau" | "gleisbau" | "tiefbau";
+import { CATEGORY_LABEL, type CategoryId } from "@/shared/categories";
 
-export const ZONE_LABEL: Record<ZoneId, string> = {
-  hochbau: "Hochbau",
-  strassenbau: "Straßenbau",
-  brueckenbau: "Brückenbau",
-  gleisbau: "Gleisbau",
-  tiefbau: "Tiefbau & Kanal",
-};
+/** Zonen der Miniaturwelt = zentrale Baukategorien (`src/shared/categories.ts`). */
+export type ZoneId = CategoryId;
+
+/** Beschriftung je Zone – identisch mit `CATEGORY_LABEL` (keine zweite Liste). */
+export const ZONE_LABEL: Record<ZoneId, string> = CATEGORY_LABEL;
 
 export type ZoneHighlight = {
   /** Anzahl passender Ausschreibungen in dieser Zone */
@@ -24,8 +22,15 @@ export type ZoneHighlight = {
 };
 
 export type DioramaProps = {
-  /** Hervorgehobene Zonen (nur Zonen mit count > 0 werden markiert) */
+  /** Treffer je Zone. Ohne `categories` werden nur Zonen mit count > 0 markiert, mit `categories` alle gezeigten. */
   highlights?: Partial<Record<ZoneId, ZoneHighlight>>;
+  /**
+   * Baukategorien des Unternehmens: Die Szene setzt sich ausschließlich daraus zusammen (1–4 Modulplatten,
+   * alle 5 = vollständiges Diorama, leer = neutrale Platte). Ohne Angabe: vollständige Welt (Landing, Pitch).
+   */
+  categories?: readonly ZoneId[] | null;
+  /** Zuletzt gezeigte Kategorien (z. B. vor einer Änderung in den Einstellungen): Szene startet damit und animiert. */
+  previousCategories?: readonly ZoneId[] | null;
   /** gesteuerte Auswahl */
   selectedZone?: ZoneId | null;
   onZoneSelect?: (zone: ZoneId | null) => void;

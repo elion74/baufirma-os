@@ -8,16 +8,12 @@
  *  3. allgemeine Gebäude-CPV (4521x, 4526x) → Hochbau
  * So gewinnt z. B. „Bahnsteigerneuerung“ (CPV 45213321 Bahnhöfe) gegen den Gebäude-Code.
  */
+import { CATEGORY_IDS, type CategoryId } from "@/shared/categories";
 import type { Match } from "@/shared/view-models";
 import type { ZoneHighlight, ZoneId } from "../../landing/client/scene/diorama";
 
-export const ZONE_ORDER: readonly ZoneId[] = [
-  "hochbau",
-  "strassenbau",
-  "brueckenbau",
-  "gleisbau",
-  "tiefbau",
-];
+/** Reihenfolge der Bereiche = zentrale Kategorienliste (`src/shared/categories.ts`) */
+export const ZONE_ORDER: readonly ZoneId[] = CATEGORY_IDS;
 
 /** Spezifische CPV-Präfixe → Zone (längster Präfix zuerst geprüft) */
 const CPV_SPECIFIC: ReadonlyArray<readonly [prefix: string, zone: ZoneId]> = [
@@ -108,4 +104,27 @@ export function matchesInZone<T extends Pick<Match, "tender" | "score">>(
   zone: ZoneId,
 ): T[] {
   return matches.filter((m) => zoneOfMatch(m) === zone).sort(byScoreDesc);
+}
+
+export type CategoryStats = {
+  /** Treffer je gewählter Kategorie (immer alle gewählten, auch mit 0) */
+  highlights: Partial<Record<CategoryId, ZoneHighlight>>;
+  /** Treffer, die keiner gewählten Kategorie zugeordnet werden können */
+  outside: number;
+};
+
+/** Trefferzahlen nur für die Kategorien des Unternehmens; der Rest wird ehrlich als „außerhalb“ gezählt. */
+export function categoryStats(
+  matches: ReadonlyArray<Pick<Match, "tender" | "score">>,
+  categories: readonly CategoryId[],
+): CategoryStats {
+  const all = highlightsFromMatches(matches);
+  const highlights: Partial<Record<CategoryId, ZoneHighlight>> = {};
+  for (const c of categories) highlights[c] = all[c];
+  let outside = 0;
+  for (const m of matches) {
+    const z = zoneOfMatch(m);
+    if (!z || !categories.includes(z)) outside++;
+  }
+  return { highlights, outside };
 }
