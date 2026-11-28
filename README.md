@@ -175,3 +175,26 @@ MapLibre übernimmt Navigation und geografische Darstellung. Three.js beziehungs
 - Elion: [Backend-Orchestrator](prompts/ELION_BACKEND_ORCHESTRATOR.md)
 - Gemeinsamer API-Vertrag: `src/shared/contracts/`
 
+## Lokale Entwicklung
+
+```bash
+cp .env.example .env
+docker compose up -d --wait db
+npm install
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Wenn Port `5432` bereits belegt ist, kann der PostgreSQL-Port über `POSTGRES_PORT` geändert werden. `DATABASE_URL` muss dann denselben Host-Port verwenden.
+
+Wichtige Backend-Endpunkte:
+
+- `POST /api/session` – Session anlegen oder bestehende Session verwenden
+- `GET /api/session` – Sessionstatus lesen
+- `DELETE /api/session` – Session beenden
+- `GET /api/health` – Datenbankstatus prüfen
+- `/api/trpc/*` – typisierte Company-, Tender-, Matching- und Akquise-API
+
+`docker compose up --build` führt ausstehende Migrationen vor dem App-Start automatisch aus.
+
