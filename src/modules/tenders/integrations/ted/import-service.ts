@@ -31,7 +31,9 @@ export async function importTedNotices(options: {
   try {
     const { response } = await searchTedNotices({ limit: options.limit, query });
     // Kartenpunkt = Mittelpunkt der NUTS-Region (TED liefert keinen genaueren Ort)
-    const normalized = response.notices.map((notice) => {
+    // TED liefert dieselbe Bekanntmachung gelegentlich doppelt in einer Seite → nach Nummer zusammenfassen
+    const unique = new Map(response.notices.map((notice) => [notice["publication-number"], notice]));
+    const normalized = [...unique.values()].map((notice) => {
       const tender = normalizeTedNotice(notice);
       const point = pointOfTenderNuts(tender.nutsCodes);
       return { ...tender, latitude: point?.lat ?? null, longitude: point?.lng ?? null };

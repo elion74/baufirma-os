@@ -16,8 +16,9 @@ const serverEnvSchema = z.object({
     .string()
     .url()
     .default("https://api.ted.europa.eu/v3/notices/search"),
-  /** Ausschreibungen je TED-Import (eine Seite der Search API). 50 statt 20, damit der Prefilter genug Auswahl hat. */
-  TED_IMPORT_LIMIT: z.coerce.number().int().min(1).max(250).default(50),
+  /** Ausschreibungen je TED-Import (eine Seite der Search API, ~0,9 MB bei 100). 100 statt 20: Die neuesten
+   *  Bekanntmachungen sind überwiegend Hochbau-Lose, bei 20–50 bleiben für Tief-/Straßenbau kaum Kandidaten. */
+  TED_IMPORT_LIMIT: z.coerce.number().int().min(1).max(250).default(100),
   /** Automatischer TED-Import über matching.autoStart, wenn der Bestand älter als so viele Stunden ist */
   TED_REFRESH_HOURS: z.coerce.number().min(0.25).max(168).default(6),
   /** gleichzeitige Gemini-Aufrufe (global, alle Sessions) */

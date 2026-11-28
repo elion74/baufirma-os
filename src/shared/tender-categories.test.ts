@@ -18,6 +18,14 @@ describe("categoryOfTender", () => {
     expect(categoryOfTender({ cpvCodes: ["45000000"], title: "Sanierung Abwasserkanal" })).toBe("tiefbau");
   });
 
+  it("ignoriert Neben-CPV, Haustechnik und Adressen im Titel", () => {
+    expect(categoryOfTender({ cpvCodes: ["45442100", "45233228"], title: "Umbau Medico Palais Malerarbeiten" })).toBeNull();
+    expect(categoryOfTender({ cpvCodes: ["45232460"], title: "Tieloh 28 - Sanitär" })).toBeNull();
+    expect(categoryOfTender({ cpvCodes: ["45331000"], title: "Triftstraße 43 - Lüftung" })).toBeNull();
+    expect(categoryOfTender({ cpvCodes: ["45000000"], title: "Ausbau der Hauptstraße" })).toBe("strassenbau");
+    expect(categoryOfTender({ cpvCodes: ["45232410"], title: "Kanalsanierung" })).toBe("tiefbau");
+  });
+
   it("Bahnsteig-CPV schlägt Gebäude-CPV, unbekanntes bleibt null", () => {
     expect(categoryOfTender({ cpvCodes: ["45213321"], title: "Bahnsteigerneuerung" })).toBe("gleisbau");
     expect(categoryOfTender({ cpvCodes: ["45000000"], title: "Malerarbeiten" })).toBeNull();
