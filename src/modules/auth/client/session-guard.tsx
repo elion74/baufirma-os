@@ -24,13 +24,13 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
     else if (needsOnboarding) router.replace("/onboarding");
   }, [needsJoin, needsOnboarding, router]);
 
-  if (session.isError) {
+  if (session.isError || company.isError) {
     return (
       <div className="grid min-h-[60dvh] place-items-center p-6 text-center">
         <div>
           <p className="label-mono text-steel">Verbindung</p>
           <p className="mt-2 text-lg">Der Server ist gerade nicht erreichbar.</p>
-          <button className="mt-4 underline underline-offset-4" onClick={() => session.refetch()}>
+          <button className="mt-4 underline underline-offset-4" onClick={() => (session.isError ? session.refetch() : company.refetch())}>
             Erneut versuchen
           </button>
         </div>

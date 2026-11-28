@@ -4,7 +4,7 @@ import { Id, IsoDateTime } from "./common";
 export const SessionState = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("active"),
-    sessionId: Id,
+    /** KEINE Session-ID: das Cookie ist HttpOnly und bleibt für JS unsichtbar. */
     expiresAt: IsoDateTime,
     hasCompany: z.boolean(),
     companyId: Id.nullable(),

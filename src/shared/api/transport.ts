@@ -6,14 +6,17 @@
  *           Typsicherheit kommt aus dem gemeinsamen Prozedur-Katalog.
  *  - Mock:  In-Browser-Mock-Backend mit identischem Vertrag.
  *
- * Umschalten: NEXT_PUBLIC_USE_MOCKS=true|false (Build-Zeit),
- *             Runtime-Override per ?mock=1 / ?mock=0 (Cookie `fs_mock`).
+ * Umschalten: NEXT_PUBLIC_USE_MOCKS=true (Build-Zeit; Standard = LIVE),
+ *             Runtime-Override per ?mock=1 / ?mock=0 (Cookie `fs_mock`), nur wenn
+ *             NEXT_PUBLIC_ALLOW_MOCK_OVERRIDE=true. Override wirkt nur beim Laden der Seite (Cookie vor dem ersten Query), Caches mischen sich daher nicht.
  * Pro-Prozedur-Fallback: NEXT_PUBLIC_MOCK_PATHS="presentation.stats,acquisition.*"
  */
 import { createTRPCUntypedClient, httpBatchLink, TRPCClientError } from "@trpc/client";
 import { procedures, type ProcedurePath, type ProcInput, type ProcOutput } from "@/shared/contracts";
 
-const BUILD_USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
+const BUILD_USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
+/** ?mock=1 nur erlaubt, wenn explizit freigeschaltet (Notfall-Deploy / Dev). */
+const ALLOW_OVERRIDE = process.env.NEXT_PUBLIC_ALLOW_MOCK_OVERRIDE === "true" || BUILD_USE_MOCKS;
 const MOCK_PATHS = (process.env.NEXT_PUBLIC_MOCK_PATHS ?? "")
   .split(",")
   .map((s) => s.trim())
@@ -27,7 +30,7 @@ function readCookie(name: string): string | null {
 
 /** Liest ?mock=… einmalig und merkt es sich als Cookie (Notfall-Schalter für die Demo). */
 export function initMockOverride() {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !ALLOW_OVERRIDE) return;
   const p = new URLSearchParams(window.location.search).get("mock");
   if (p === "1" || p === "0") {
     document.cookie = `fs_mock=${p}; path=/; max-age=86400; samesite=lax`;
@@ -35,7 +38,7 @@ export function initMockOverride() {
 }
 
 export function shouldMock(path: ProcedurePath): boolean {
-  const override = readCookie("fs_mock");
+  const override = ALLOW_OVERRIDE ? readCookie("fs_mock") : null;
   if (override === "1") return true;
   if (override === "0") return MOCK_PATHS.some((p) => matches(p, path));
   if (BUILD_USE_MOCKS) return true;
@@ -52,6 +55,13 @@ function liveClient() {
     links: [httpBatchLink({ url: "/api/trpc", fetch: (u, o) => fetch(u, { ...o, credentials: "include" }) })],
   });
   return live;
+}
+
+/** Aktueller Datenmodus – Teil jedes Query-Keys, damit Mock- und Live-Cache nie vermischt werden. */
+export function dataMode(): "mock" | "live" | "mixed" {
+  const override = ALLOW_OVERRIDE ? readCookie("fs_mock") : null;
+  if (override === "1" || (override !== "0" && BUILD_USE_MOCKS)) return "mock";
+  return MOCK_PATHS.length ? "mixed" : "live";
 }
 
 export class ApiError extends Error {

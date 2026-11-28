@@ -277,7 +277,6 @@ const handlers: Handlers = {
     if (!s.session) return { status: "none" };
     return {
       status: "active",
-      sessionId: s.session.sessionId,
       expiresAt: s.session.expiresAt,
       hasCompany: !!s.company,
       companyId: s.company?.companyId ?? null,
@@ -288,7 +287,6 @@ const handlers: Handlers = {
     s.session ??= { sessionId: uid("s"), expiresAt: new Date(Date.now() + 24 * 3600_000).toISOString() };
     return {
       status: "active",
-      sessionId: s.session.sessionId,
       expiresAt: s.session.expiresAt,
       hasCompany: !!s.company,
       companyId: s.company?.companyId ?? null,
@@ -331,7 +329,7 @@ const handlers: Handlers = {
     const c = s.company;
     if (input.name) c.name = input.name;
     if (input.website !== undefined) c.website = input.website;
-    if (input.location) c.location = { label: input.location, point: MOCK_PLACES[input.location.toLowerCase()] ?? c.location.point };
+    if (input.location) c.location = { label: input.location, point: MOCK_PLACES[input.location.toLowerCase().split(/[\s,]/)[0] ?? ""] ?? null };
     if (input.services) c.services = input.services;
     if (input.specializations) c.specializations = input.specializations;
     if (input.searchRadiusKm) c.searchRadiusKm = input.searchRadiusKm;
@@ -411,11 +409,11 @@ const handlers: Handlers = {
       "",
       "Sehr geehrte Damen und Herren,",
       "",
-      `mit Interesse haben wir Ihre Bekanntmachung zu „${t.title}“ zur Kenntnis genommen. Die ${s.company.name} ist auf ${s.company.services.slice(0, 3).join(", ")} spezialisiert und führt vergleichbare Maßnahmen für öffentliche Auftraggeber aus.`,
+      `mit Interesse haben wir Ihre Bekanntmachung zu „${t.title}“ zur Kenntnis genommen. Die ${s.company.name} ist in den Bereichen ${s.company.services.slice(0, 3).join(", ")} tätig. [Bitte ergänzen: Referenzprojekte, Kapazitäten]`,
       "",
       m.distanceKm !== null
-        ? `Unser Standort ${s.company.location.label} liegt rund ${m.distanceKm} km vom Leistungsort entfernt. Damit können wir kurze Reaktionszeiten und eine kontinuierliche Bauleitung vor Ort sicherstellen.`
-        : `Gern stimmen wir die Baustellenorganisation mit Ihnen ab, sobald der genaue Leistungsort feststeht.`,
+        ? `Unser Standort ${s.company.location.label} liegt rund ${m.distanceKm} km vom Leistungsort entfernt.`
+        : `Der genaue Leistungsort ist der Bekanntmachung nicht zu entnehmen.`,
       "",
       "Wir werden die Vergabeunterlagen prüfen und unser Angebot fristgerecht über das vorgeschriebene Vergabeportal einreichen. Für Rückfragen stehen wir Ihnen jederzeit zur Verfügung.",
       "",
@@ -523,6 +521,14 @@ const handlers: Handlers = {
   "presentation.stats": (_i, s) => presentationStats(s),
 };
 
+/** Serialisiert alle Mock-Aufrufe → keine verlorenen Schreibvorgänge bei parallelen Requests. */
+let chain: Promise<unknown> = Promise.resolve();
+function serialized<T>(fn: () => Promise<T>): Promise<T> {
+  const run = chain.then(fn, fn);
+  chain = run.catch(() => undefined);
+  return run;
+}
+
 export async function mockCall<P extends ProcedurePath>(path: P, input: ProcInput<P>): Promise<ProcOutput<P>> {
   const sc = scenario();
   await sleep(sc === "slow" ? 2000 + Math.random() * 1000 : 250 + Math.random() * 450);
@@ -532,10 +538,16 @@ export async function mockCall<P extends ProcedurePath>(path: P, input: ProcInpu
   }
   const parsedIn = def.input.safeParse(input);
   if (!parsedIn.success) throw new ApiError("Ungültige Eingabe", "BAD_REQUEST", parsedIn.error);
-  const s = load();
-  const handler = handlers[path] as (i: unknown, s: State) => unknown;
-  const out = await handler(parsedIn.data, s);
-  save(s);
+  const out = await serialized(async () => {
+    const s = load();
+    if (s.session && Date.parse(s.session.expiresAt) < Date.now()) {
+      s.session = null; // 24-h-Ablauf simulieren
+    }
+    const handler = handlers[path] as (i: unknown, s: State) => unknown;
+    const result = await handler(parsedIn.data, s);
+    save(s);
+    return result;
+  });
   const parsedOut = def.output.safeParse(out);
   if (!parsedOut.success) {
     console.error(`[foresight mock] Fixture verletzt Vertrag bei ${path}`, parsedOut.error.issues);
