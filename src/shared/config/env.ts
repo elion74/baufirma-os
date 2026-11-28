@@ -16,7 +16,22 @@ const serverEnvSchema = z.object({
     .string()
     .url()
     .default("https://api.ted.europa.eu/v3/notices/search"),
-  TED_IMPORT_LIMIT: z.coerce.number().int().min(1).max(100).default(20),
+  /** Ausschreibungen je TED-Import (eine Seite der Search API). 50 statt 20, damit der Prefilter genug Auswahl hat. */
+  TED_IMPORT_LIMIT: z.coerce.number().int().min(1).max(250).default(50),
+  /** Automatischer TED-Import über matching.autoStart, wenn der Bestand älter als so viele Stunden ist */
+  TED_REFRESH_HOURS: z.coerce.number().min(0.25).max(168).default(6),
+  /** gleichzeitige Gemini-Aufrufe (global, alle Sessions) */
+  GEMINI_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(4),
+  /** Zeitlimit je Gemini-Aufruf in Millisekunden */
+  GEMINI_TIMEOUT_MS: z.coerce.number().int().min(2_000).max(120_000).default(25_000),
+  /** gleichzeitig laufende Matching-Jobs (je Job bis zu 2 Gemini-Aufrufe parallel) */
+  MATCHING_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(4),
+  /** Basis-URL für Join-Links/QR-Codes der Präsentationssessions */
+  PUBLIC_BASE_URL: z
+    .string()
+    .url()
+    .default("https://foresight.maximwerner.de")
+    .transform((value) => value.replace(/\/+$/, "")),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

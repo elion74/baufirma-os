@@ -76,10 +76,23 @@ const notSupported = (what: string) => new ApiError(what, "NOT_SUPPORTED");
 
 /* ───────────────────────── Session (REST) ───────────────────────── */
 
+/** Join-Token der Präsentation aus `/join?event=…` (nur auf der Join-Seite), sonst null. */
+function joinEventToken(): string | null {
+  if (typeof window === "undefined" || window.location.pathname !== "/join") return null;
+  const token = new URLSearchParams(window.location.search).get("event");
+  return token && /^[A-Za-z0-9_-]{16,64}$/.test(token) ? token : null;
+}
+
 async function sessionRequest(method: "GET" | "POST"): Promise<SessionState> {
   let res: Response;
   try {
-    res = await fetch("/api/session", { method, credentials: "include", headers: { accept: "application/json" } });
+    const event = method === "POST" ? joinEventToken() : null;
+    res = await fetch("/api/session", {
+      method,
+      credentials: "include",
+      headers: event ? { accept: "application/json", "content-type": "application/json" } : { accept: "application/json" },
+      body: event ? JSON.stringify({ event }) : undefined,
+    });
   } catch (e) {
     throw new ApiError("Netzwerkfehler", "NETWORK", e);
   }

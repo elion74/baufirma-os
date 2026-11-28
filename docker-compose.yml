@@ -29,7 +29,16 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       GEMINI_MAX_CALLS_PER_HOUR: ${GEMINI_MAX_CALLS_PER_HOUR:-1000}
       TED_API_URL: ${TED_API_URL:-https://api.ted.europa.eu/v3/notices/search}
-      TED_IMPORT_LIMIT: ${TED_IMPORT_LIMIT:-20}
+      TED_IMPORT_LIMIT: ${TED_IMPORT_LIMIT:-50}
+      TED_REFRESH_HOURS: ${TED_REFRESH_HOURS:-6}
+      GEMINI_CONCURRENCY: ${GEMINI_CONCURRENCY:-4}
+      GEMINI_TIMEOUT_MS: ${GEMINI_TIMEOUT_MS:-25000}
+      MATCHING_CONCURRENCY: ${MATCHING_CONCURRENCY:-4}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://foresight.maximwerner.de}
+      # Team-Bereich (/present, /pitch, team.*). Fehlen sie, ist der Bereich gesperrt.
+      # In der .env den Hash in EINFACHE Anführungszeichen setzen (enthält „$“).
+      TEAM_PASSWORD_HASH: ${TEAM_PASSWORD_HASH:-}
+      TEAM_COOKIE_SECRET: ${TEAM_COOKIE_SECRET:-}
     ports:
       # Standard: nur localhost (Reverse Proxy davor). Öffentlich: APP_BIND=0.0.0.0
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
