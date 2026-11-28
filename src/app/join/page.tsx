@@ -3,10 +3,10 @@ import { JoinFlow } from "./_components/join-flow";
 
 export const metadata: Metadata = {
   title: "Teilnehmen",
-  description: "Live-Demo beitreten – in 60 Sekunden zu Ihren passenden Ausschreibungen.",
+  description: "Live-Demo beitreten und passende Ausschreibungen finden.",
 };
 
-export const viewport: Viewport = { themeColor: "#111315" };
+export const viewport: Viewport = { themeColor: "#fafaf9" };
 
 export default function JoinPage() {
   return <JoinFlow />;

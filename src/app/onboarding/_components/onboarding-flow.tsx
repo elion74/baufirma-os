@@ -1,41 +1,44 @@
 "use client";
 
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "@/modules/auth/client/use-session";
-import { COMPANY_PRESETS } from "@/modules/company/client/presets";
+import { COMPANY_PRESETS, clampRadius } from "@/modules/company/client/presets";
 import {
-  STEP_FIELDS,
-  toCompanyInput,
+  draftToInput,
+  presetToInput,
   useCompanyDraft,
   useCompanyMutations,
   useCompanyProfile,
-  validateDraft,
 } from "@/modules/company/client/use-onboarding";
-import { ActionBar, PrimaryButton, SecondaryButton, TopBar } from "./chrome";
-import { AnalysisView, type ReviewValues } from "./analysis-view";
-import { PlanSheet } from "./plan-sheet";
-import { StepCompany, StepLocation, StepServices } from "./steps";
+import type { CompanyInput, CompanyUpdate } from "@/shared/view-models";
+import { ActionBar, PrimaryButton, SecondaryButton, Shell, Spinner, focusField } from "./chrome";
+import { StepAnalysis } from "./step-analysis";
+import { StepCompany, type Choice } from "./step-company";
+import { StepReview } from "./step-review";
 
-type FormStep = 1 | 2 | 3;
+const OVERVIEW = "/overview";
 
 export function OnboardingFlow() {
   const router = useRouter();
-  const params = useSearchParams();
-  const isEdit = params.get("edit") === "1";
+  const isEdit = useSearchParams().get("edit") === "1";
 
   const session = useSession();
   const active = session.data?.status === "active";
   const company = useCompanyProfile(active);
   const { create, update } = useCompanyMutations();
-  const { draft, errors, patch, applyPreset, check, setDraft } = useCompanyDraft();
+  const { draft, errors, patch, check } = useCompanyDraft();
 
-  const [step, setStep] = useState<FormStep>(1);
-  /** null = automatisch (Profil vorhanden → Analyse), "form" = Nutzer erfasst neu */
-  const [mode, setMode] = useState<"form" | "analysis" | null>(null);
-  const [submittedId, setSubmittedId] = useState<string | null>(null);
-  const formTop = useRef<HTMLDivElement>(null);
+  const [choice, setChoice] = useState<Choice>(null);
+  const [choiceError, setChoiceError] = useState(false);
+  /** Nutzer will neu erfassen, obwohl schon ein Profil existiert */
+  const [forceForm, setForceForm] = useState(false);
+  /** Nach fehlgeschlagener Analyse mit den eigenen Angaben weiter */
+  const [continueWithInput, setContinueWithInput] = useState(false);
+  /** Zeitpunkt des letzten Anlegens – ältere Profildaten werden bis zum Refetch ignoriert */
+  const [submittedAt, setSubmittedAt] = useState(0);
+  const [origin, setOrigin] = useState<"form" | "retry">("form");
 
   // Keine Session → /join
   useEffect(() => {
@@ -43,198 +46,197 @@ export function OnboardingFlow() {
     if (s === "none" || s === "limit_reached") router.replace("/join");
   }, [session.data?.status, router]);
 
-  const profile = company.data ?? null;
-  const view: "loading" | "form" | "analysis" =
-    !session.data || (active && company.isPending)
-      ? "loading"
-      : mode ?? (profile ? "analysis" : "form");
+  const fresh = company.dataUpdatedAt >= submittedAt;
+  const profile = fresh ? (company.data ?? null) : null;
+  const status = profile?.profileStatus;
+  const busy = status === "pending" || status === "running";
+  const awaitingNew = submittedAt > 0 && !fresh;
 
-  // Während eines Neu-Anlegens das alte Profil nicht zeigen
-  const shownProfile = submittedId && profile?.companyId !== submittedId ? null : profile;
+  type View = "loading" | "error" | "form" | "analysis" | "review" | "edit" | "leave";
+  const view: View =
+    session.isError || company.isError
+      ? "error"
+      : !session.data || (active && company.isPending)
+        ? "loading"
+        : forceForm
+          ? "form"
+          : create.isPending
+            ? origin === "retry" ? "analysis" : "form"
+          : awaitingNew
+            ? "analysis"
+            : !profile
+              ? "form"
+              : isEdit
+                ? "edit"
+                : busy
+                  ? "analysis"
+                  : profile.confirmed
+                    ? "leave"
+                    : status === "failed" && !continueWithInput
+                      ? "analysis"
+                      : "review";
 
-  const goStep = (n: FormStep) => {
-    setStep(n);
-    formTop.current?.scrollIntoView({ block: "start" });
-    window.scrollTo({ top: 0 });
-  };
+  // Bestätigtes Profil ohne Bearbeitungswunsch → Übersicht
+  useEffect(() => {
+    if (view === "leave") router.replace(OVERVIEW);
+  }, [view, router]);
 
-  const next = () => {
-    if (!check(STEP_FIELDS[step])) return;
-    if (step < 3) return goStep((step + 1) as FormStep);
-    if (!check()) {
-      // Fehler in früherem Schritt → dorthin springen
-      const bad = ([1, 2] as const).find((n) => Object.keys(validateDraft(draft, STEP_FIELDS[n])).length);
-      if (bad) goStep(bad);
-      return;
-    }
-    create.mutate(toCompanyInput(draft), {
-      onSuccess: ({ companyId }) => {
-        setSubmittedId(companyId);
-        setMode("analysis");
+  const startCreate = (input: CompanyInput, from: "form" | "retry") => {
+    setOrigin(from);
+    // Vor dem Absenden stempeln: die Invalidierung lädt das Profil noch vor `onSuccess` neu.
+    const at = Date.now();
+    create.mutate(input, {
+      onSuccess: () => {
+        setSubmittedAt(at);
+        setForceForm(false);
+        setContinueWithInput(false);
         window.scrollTo({ top: 0 });
       },
     });
   };
 
-  const editInputs = () => {
-    if (profile) {
-      setDraft({
-        name: profile.name,
-        website: profile.website ?? "",
-        location: profile.location.label,
-        services: [...profile.services],
-        searchRadiusKm: Math.min(300, Math.max(10, profile.searchRadiusKm)),
-        presetKey: COMPANY_PRESETS.find((p) => p.name === profile.name)?.key ?? null,
-      });
+  const analyse = () => {
+    if (!choice) {
+      setChoiceError(true);
+      focusField("company-choice");
+      return;
     }
-    setStep(1);
-    setMode("form");
-    window.scrollTo({ top: 0 });
+    if (choice === "own") {
+      const bad = check();
+      if (bad) {
+        focusField(bad === "services" ? "services-group" : bad);
+        return;
+      }
+      startCreate(draftToInput(draft), "form");
+      return;
+    }
+    const preset = COMPANY_PRESETS.find((p) => p.key === choice);
+    if (preset) startCreate(presetToInput(preset), "form");
   };
-
-  const confirm = (v: ReviewValues) =>
-    update.mutate({ ...v, confirmed: true }, { onSuccess: () => router.push("/opportunities") });
 
   const retry = () => {
     if (!profile) return;
-    create.mutate(
-      {
-        name: profile.name,
-        website: profile.website,
-        location: profile.location.label,
-        services: profile.services,
-        searchRadiusKm: Math.min(300, Math.max(10, profile.searchRadiusKm)),
-      },
-      { onSuccess: ({ companyId }) => setSubmittedId(companyId) },
-    );
+    startCreate({
+      name: profile.name,
+      website: profile.website,
+      location: profile.location.label,
+      services: profile.services,
+      searchRadiusKm: clampRadius(profile.searchRadiusKm),
+      point: profile.location.point,
+    }, "retry");
   };
 
-  if (session.isError || company.isError) {
+  const save = (u: CompanyUpdate) => update.mutate(u, { onSuccess: () => router.push(OVERVIEW) });
+
+  if (view === "error") {
     return (
-      <Frame step={1}>
-        <div className="py-24" role="alert">
-          <p className="label-mono text-deadline-urgent">Verbindung</p>
-          <h1 className="font-display mt-2 text-4xl font-semibold">Der Server ist gerade nicht erreichbar.</h1>
+      <Shell step={null}>
+        <div className="my-auto pb-24" role="alert">
+          <h1 className="text-xl font-semibold tracking-[-0.01em]">Keine Verbindung zum Server</h1>
+          <p className="text-muted-foreground mt-2 text-[0.9375rem]">Bitte versuchen Sie es in einem Moment noch einmal.</p>
           <PrimaryButton
             type="button"
-            className="mt-8 flex-none"
+            className="mt-6"
             onClick={() => (session.isError ? session.refetch() : company.refetch())}
           >
             Erneut versuchen
           </PrimaryButton>
         </div>
-      </Frame>
+      </Shell>
     );
   }
 
-  if (view === "loading") {
+  if (view === "loading" || view === "leave") {
     return (
-      <Frame step={1}>
-        <div className="grid min-h-[50dvh] place-items-center" aria-busy="true" aria-live="polite">
-          <span className="label-mono text-steel motion-safe:animate-pulse">Profil wird geladen …</span>
+      <Shell step={null}>
+        <div className="text-muted-foreground my-auto flex items-center justify-center gap-3 pb-24 text-[0.9375rem]" aria-busy="true" aria-live="polite">
+          <Spinner />
+          {view === "leave" ? "Weiter zur Übersicht …" : "Wird geladen …"}
         </div>
-      </Frame>
+      </Shell>
     );
   }
 
-  if (view === "analysis") {
-    return (
-      <Frame step={4} isEdit={isEdit && !!profile?.confirmed}>
-        <AnalysisView
-          profile={shownProfile}
-          isEdit={isEdit}
-          onConfirm={confirm}
-          confirming={update.isPending || update.isSuccess}
-          confirmError={update.isError ? "Speichern fehlgeschlagen. Bitte erneut versuchen." : null}
-          onRetry={retry}
-          retrying={create.isPending}
-          onContinueAnyway={() =>
-            profile &&
-            confirm({
-              services: profile.services,
-              specializations: profile.specializations,
-              searchRadiusKm: Math.min(300, Math.max(10, profile.searchRadiusKm)),
-            })
-          }
-          onEditInputs={editInputs}
-        />
-      </Frame>
-    );
-  }
+  const backHref = isEdit && profile?.confirmed ? OVERVIEW : undefined;
+  const step = view === "form" ? 1 : view === "analysis" ? 2 : view === "review" ? 3 : null;
 
   return (
-    <Frame step={step} isEdit={isEdit && !!profile?.confirmed}>
-      <div ref={formTop} className="grid gap-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 xl:gap-24">
-        <form
-          className="min-w-0 lg:max-w-[36rem]"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            next();
-          }}
-        >
-          {step === 1 && (
+    <Shell step={backHref ? null : step} backHref={backHref}>
+      <div
+        key={view}
+        className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 flex flex-1 flex-col duration-200"
+      >
+        {view === "form" && (
+          <form
+            noValidate
+            className="flex flex-1 flex-col"
+            onSubmit={(e) => {
+              e.preventDefault();
+              analyse();
+            }}
+          >
             <StepCompany
+              choice={choice}
+              onChoice={(c) => {
+                setChoice(c);
+                setChoiceError(false);
+              }}
               draft={draft}
               errors={errors}
               patch={patch}
-              onPreset={(key) => {
-                const p = COMPANY_PRESETS.find((x) => x.key === key);
-                if (p) applyPreset(p);
-              }}
+              choiceError={choiceError}
             />
-          )}
-          {step === 2 && <StepLocation draft={draft} errors={errors} patch={patch} />}
-          {step === 3 && <StepServices draft={draft} errors={errors} patch={patch} />}
-
-          {create.isError && (
-            <p role="alert" className="text-deadline-urgent mt-6 text-sm">
-              Übermittlung fehlgeschlagen: {create.error.message}. Bitte erneut versuchen.
-            </p>
-          )}
-
-          <ActionBar>
-            {step > 1 ? (
-              <SecondaryButton type="button" onClick={() => goStep((step - 1) as FormStep)} aria-label="Zurück">
-                <ArrowLeft className="size-4" aria-hidden />
-                <span className="max-sm:sr-only">Zurück</span>
-              </SecondaryButton>
-            ) : profile ? (
-              <SecondaryButton type="button" onClick={() => setMode("analysis")}>
-                Abbrechen
-              </SecondaryButton>
-            ) : null}
-            <PrimaryButton type="submit" disabled={create.isPending}>
-              {step < 3 ? "Weiter" : create.isPending ? "Wird übermittelt …" : "Profil analysieren"}
-              {!create.isPending && <ArrowRight className="size-4" aria-hidden />}
-            </PrimaryButton>
-          </ActionBar>
-        </form>
-
-        <aside className="hidden lg:block" aria-label="Vorschau Planblatt">
-          <div className="sticky top-32">
-            <PlanSheet
-              name={draft.name}
-              location={draft.location}
-              radiusKm={draft.searchRadiusKm}
-              services={draft.services}
-              sheet={step}
+            {create.isError && (
+              <p role="alert" className="text-danger mt-6 text-[0.8125rem]">
+                Das hat nicht geklappt: {create.error.message}. Bitte versuchen Sie es erneut.
+              </p>
+            )}
+            <ActionBar
+              primary={
+                <PrimaryButton type="submit" disabled={create.isPending}>
+                  {create.isPending ? "Wird gesendet …" : "Analysieren"}
+                  {!create.isPending && <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />}
+                </PrimaryButton>
+              }
+              secondary={
+                profile ? (
+                  <SecondaryButton type="button" onClick={() => setForceForm(false)}>
+                    Abbrechen
+                  </SecondaryButton>
+                ) : undefined
+              }
             />
-            <p className="text-steel mt-3 font-mono text-[0.6875rem]">
-              Vorschau · füllt sich mit Ihren Eingaben
-            </p>
-          </div>
-        </aside>
+          </form>
+        )}
+
+        {view === "analysis" && (
+          <StepAnalysis
+            profile={profile}
+            onContinue={() => setContinueWithInput(true)}
+            onRetry={retry}
+            retrying={create.isPending}
+          />
+        )}
+
+        {(view === "review" || view === "edit") && profile && (
+          <StepReview
+            key={`${profile.companyId}:${profile.profileStatus}`}
+            profile={profile}
+            mode={view === "edit" ? "edit" : "confirm"}
+            onSubmit={save}
+            submitting={update.isPending || update.isSuccess}
+            error={update.isError ? "Speichern fehlgeschlagen. Bitte versuchen Sie es erneut." : null}
+            onSecondary={() => {
+              if (view === "edit") router.push(OVERVIEW);
+              else {
+                setChoice(null);
+                setForceForm(true);
+                window.scrollTo({ top: 0 });
+              }
+            }}
+          />
+        )}
       </div>
-    </Frame>
-  );
-}
-
-function Frame({ step, isEdit, children }: { step: number; isEdit?: boolean; children: React.ReactNode }) {
-  return (
-    <div className="bg-paper text-ink min-h-dvh">
-      <TopBar step={step} editHref={isEdit ? "/opportunities" : undefined} />
-      <main className="mx-auto max-w-[1320px] px-5 pt-5 pb-6 sm:pt-8 lg:px-10 lg:pt-12 lg:pb-20">{children}</main>
-    </div>
+    </Shell>
   );
 }
