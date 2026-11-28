@@ -31,7 +31,7 @@ const STATUS_LABEL: Record<string, string> = {
   pending: "In Warteschlange",
   running: "Analyse läuft",
   done: "Profil erstellt",
-  failed: "Unterbrochen",
+  failed: "Ohne KI-Analyse",
 };
 
 export function AnalysisView(props: Props) {
@@ -47,12 +47,12 @@ export function AnalysisView(props: Props) {
       ? "Ihr Profil"
       : "Ihr Profil steht."
     : failed
-      ? "Analyse unterbrochen."
+      ? "Profil aus Ihren Angaben."
       : "Wir lesen Ihr Unternehmen.";
   const sub = done
     ? "Prüfen Sie, was erkannt wurde. Entfernen oder ergänzen Sie Leistungen und Spezialisierungen – danach suchen wir passende Ausschreibungen."
     : failed
-      ? "Die automatische Auswertung hat nicht geklappt. Ihre Eingaben sind gespeichert."
+      ? "Die KI-Auswertung steht gerade nicht zur Verfügung. Kein Problem – Ihre Eingaben reichen für die Suche."
       : "Foresight wertet Ihre Angaben aus und strukturiert daraus ein Leistungsprofil für das Matching.";
 
   const active = stages.find((s) => s.state === "active");
@@ -65,16 +65,31 @@ export function AnalysisView(props: Props) {
         : "";
 
   return (
-    <div className="grid gap-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 xl:gap-24">
-      <div className="min-w-0">
+    <div
+      className={cn(
+        "grid gap-10 lg:gap-14 xl:gap-20",
+        done
+          ? "lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem]"
+          : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]",
+      )}
+    >
+      <div className={cn("min-w-0", done && "max-w-[50rem]")}>
         <p className="label-mono text-mark-ink">Schritt 04 · Analyse · Gemini</p>
-        <h1 className="font-display mt-2 text-[2.5rem] leading-[0.95] font-semibold tracking-tight lg:text-[3.25rem]">{title}</h1>
-        <p className="text-ink-2 mt-3 max-w-[34rem] text-[0.9375rem] leading-relaxed">{sub}</p>
+        <h1 className="font-display mt-1.5 text-[2rem] leading-[0.95] font-semibold tracking-tight sm:mt-2 sm:text-[2.5rem] lg:text-[3rem]">
+          {title}
+        </h1>
+        <p className="text-ink-2 mt-2 max-w-[38rem] text-[0.9375rem] leading-relaxed sm:mt-3">{sub}</p>
         <p className="sr-only" aria-live="polite" aria-atomic="true">
           {live}
         </p>
 
-        {!(done && profile?.confirmed) && <StageTable stages={stages} status={status} running={!done && !failed} />}
+        {failed && <FailedPanel {...props} />}
+
+        {done ? (
+          !profile?.confirmed && <StageSummary count={stages.length} />
+        ) : (
+          <StageTable stages={stages} status={status} running={!failed} />
+        )}
 
         {/* Mobil: kompakter Lageplan */}
         {!done && (
@@ -87,7 +102,6 @@ export function AnalysisView(props: Props) {
           </div>
         )}
 
-        {failed && <FailedPanel {...props} />}
         {done && profile && <Review key={profile.updatedAt} {...props} profile={profile} />}
       </div>
 
@@ -99,6 +113,7 @@ export function AnalysisView(props: Props) {
             radiusKm={profile?.searchRadiusKm ?? 80}
             services={profile?.services ?? []}
             sheet={4}
+            compact={done}
             phase={done ? "done" : failed ? "idle" : "scan"}
             extraPlaces={extraPlaces}
             statusLabel={STATUS_LABEL[status]}
@@ -119,7 +134,7 @@ function StageTable({ stages, status, running }: { stages: Stage[]; status: stri
         <span className="label-mono text-ink">
           <span className="max-sm:hidden">Schriftfeld · </span>Profilanalyse
         </span>
-        <span className={cn("label-mono tabular", status === "failed" ? "text-deadline-urgent" : status === "done" ? "text-ink" : "text-mark-ink")}>
+        <span className={cn("label-mono tabular", status === "failed" ? "text-steel" : status === "done" ? "text-ink" : "text-mark-ink")}>
           {STATUS_LABEL[status]}
           {running && ` · ${fmt(elapsed)}`}
         </span>
@@ -140,7 +155,7 @@ function StageTable({ stages, status, running }: { stages: Stage[]; status: stri
               <span className={cn("block text-[0.9375rem] font-medium", s.state === "waiting" && "text-steel font-normal")}>
                 {s.label}
               </span>
-              <span className={cn("text-steel mt-0.5 block truncate font-mono text-[0.6875rem]", status === "done" && "max-sm:hidden")}>
+              <span className="text-steel mt-0.5 block truncate text-[0.8125rem]">
                 {s.detail}
               </span>
             </span>
@@ -161,6 +176,21 @@ function StageTable({ stages, status, running }: { stages: Stage[]; status: stri
   );
 }
 
+/** Nach Abschluss: Analyse-Stufen als eine Zeile, damit die Prüfung im Fokus steht. */
+function StageSummary({ count }: { count: number }) {
+  return (
+    <p className="border-rule text-ink-2 mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-y py-2 text-sm">
+      <span className="label-mono text-ink inline-flex items-center gap-1.5 tracking-[0.04em]">
+        <Check className="size-3.5" aria-hidden /> Profilanalyse
+      </span>
+      <span className="font-mono text-xs tabular">
+        {count}/{count}
+      </span>
+      <span>Stufen erledigt – bitte Ergebnis prüfen.</span>
+    </p>
+  );
+}
+
 function StageBadge({ s, pending }: { s: Stage; pending: boolean }) {
   if (s.state === "done")
     return (
@@ -178,7 +208,7 @@ function StageBadge({ s, pending }: { s: Stage; pending: boolean }) {
         {pending && s.code === "02" ? "Wartet" : "Läuft"}
       </span>
     );
-  if (s.state === "failed") return <span className="label-mono text-deadline-urgent">Fehler</span>;
+  if (s.state === "failed") return <span className="label-mono text-steel">Übersprungen</span>;
   return <span className="label-mono text-steel">Offen</span>;
 }
 
@@ -197,21 +227,47 @@ const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${Str
 /* ───────────────────────── Fehler ───────────────────────── */
 
 function FailedPanel({ profile, onRetry, retrying, onContinueAnyway, confirming }: Props) {
+  const services = profile?.services ?? [];
   return (
-    <div className="border-deadline-urgent/50 mt-6 border-l-2 pl-4" role="alert">
-      <p className="label-mono text-deadline-urgent">Fehlermeldung</p>
-      <p className="text-ink-2 mt-1.5 font-mono text-[0.8125rem]">
-        {profile?.profileError ?? "Die Analyse konnte nicht abgeschlossen werden."}
-      </p>
-      <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
-        <PrimaryButton type="button" onClick={onRetry} disabled={retrying}>
-          <RotateCcw className="size-4" aria-hidden /> {retrying ? "Wird neu gestartet …" : "Erneut versuchen"}
-        </PrimaryButton>
-        <SecondaryButton type="button" onClick={onContinueAnyway} disabled={confirming}>
-          Mit meinen Eingaben fortfahren
-        </SecondaryButton>
+    <section className="border-ink/80 mt-6 border bg-[#fbfaf7]" aria-labelledby="failed-h">
+      <header className="border-ink/80 flex items-center justify-between gap-3 border-b px-4 py-2.5">
+        <h2 id="failed-h" className="label-mono text-ink tracking-[0.04em]">
+          Weiter ohne KI-Auswertung
+        </h2>
+        <span className="label-mono text-steel tracking-[0.04em] max-sm:hidden">Eingaben gespeichert</span>
+      </header>
+      <div className="px-4 py-4">
+        <p className="text-ink-2 text-[0.9375rem] leading-relaxed">
+          Das Matching funktioniert auch mit Ihren eigenen Angaben. Die automatische Profilanalyse können Sie später
+          erneut starten.
+        </p>
+        {services.length > 0 && (
+          <p className="mt-3 text-sm">
+            <span className="text-steel">Wir verwenden: </span>
+            <span className="font-medium">{services.join(" · ")}</span>
+            {profile && (
+              <>
+                <span className="text-steel"> · </span>
+                {profile.location.label} <span className="font-mono text-xs tabular">{profile.searchRadiusKm} km</span>
+              </>
+            )}
+          </p>
+        )}
+        <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+          <PrimaryButton type="button" onClick={onContinueAnyway} disabled={confirming} className="flex-none">
+            {confirming ? "Wird gespeichert …" : "Mit meinen Eingaben fortfahren"}
+            {!confirming && <ArrowRight className="size-4" aria-hidden />}
+          </PrimaryButton>
+          <SecondaryButton type="button" onClick={onRetry} disabled={retrying}>
+            <RotateCcw className="size-4" aria-hidden /> {retrying ? "Wird neu gestartet …" : "Analyse erneut starten"}
+          </SecondaryButton>
+        </div>
       </div>
-    </div>
+      <p className="border-rule text-steel border-t px-4 py-2 text-xs" role="status">
+        Technischer Hinweis:{" "}
+        <span className="font-mono">{profile?.profileError ?? "Die Analyse konnte nicht abgeschlossen werden."}</span>
+      </p>
+    </section>
   );
 }
 
@@ -240,10 +296,10 @@ function Review({
   };
 
   return (
-    <div className="mt-10 space-y-9">
-      <div className="flex items-baseline justify-between gap-3">
+    <div className="mt-6 space-y-6">
+      <div className="border-ink/80 flex items-baseline justify-between gap-3 border-b pb-2">
         <h2 className="font-display text-2xl font-semibold">Erkanntes Profil</h2>
-        <span className="label-mono text-steel">
+        <span className="label-mono text-steel tracking-[0.04em]">
           Quelle: Ihre Angaben{profile.website ? " · Website" : ""}
         </span>
       </div>
@@ -256,7 +312,7 @@ function Review({
             setServices(v);
             if (v.length) setError(null);
           }}
-          suggestions={SERVICE_SUGGESTIONS.slice(0, 12)}
+          suggestions={SERVICE_SUGGESTIONS.slice(0, 8)}
           invalid={!!error}
           animateIn
           size="sm"
@@ -274,18 +330,19 @@ function Review({
         />
       </ReviewBlock>
 
+      <div className="grid gap-7 xl:grid-cols-2 xl:gap-8">
       <ReviewBlock code="C" label="Standorte">
-        <ul className="flex flex-wrap gap-2">
+        <ul className="border-rule divide-rule divide-y border bg-[#fbfaf7]">
           {places.map((p, i) => (
             <li
               key={p.label}
-              className="border-rule motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 inline-flex h-9 items-center gap-2 rounded-[2px] border bg-[#fbfaf7] px-3 text-sm"
+              className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 flex h-10 items-center gap-2 px-3 text-sm"
               style={{ animationDelay: `${300 + i * 90}ms`, animationFillMode: "both" }}
             >
               <SurveyMark className={cn("size-3.5", i === 0 ? "text-mark-ink" : "text-ink")} />
               {p.label}
               {p.point && (
-                <span className="text-steel font-mono text-[0.6875rem] tabular">
+                <span className="text-steel ml-auto font-mono text-[0.6875rem] tabular">
                   {p.point.lat.toFixed(2)}° N · {p.point.lng.toFixed(2)}° E
                 </span>
               )}
@@ -295,8 +352,9 @@ function Review({
       </ReviewBlock>
 
       <ReviewBlock code="D" label="Suchradius">
-        <RadiusSlider value={radius} onChange={setRadius} />
+        <RadiusSlider value={radius} onChange={setRadius} compact />
       </ReviewBlock>
+      </div>
 
       {confirmError && (
         <p role="alert" className="text-deadline-urgent text-sm">
@@ -333,7 +391,7 @@ function ReviewBlock({
     <section>
       <div className="mb-2.5 flex items-baseline gap-2.5">
         <span className="text-mark-ink font-mono text-[0.6875rem]">{code}</span>
-        <h3 className="label-mono text-ink">{label}</h3>
+        <h3 className="label-mono text-ink tracking-[0.05em]">{label}</h3>
       </div>
       {children}
       {error && (
