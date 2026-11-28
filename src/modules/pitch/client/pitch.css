@@ -1,0 +1,319 @@
+/* Foresight Pitch – Bühne 1920×1080, anthrazit, Kreide, ein Akzent. */
+
+.pitch-root {
+  --p-bg: #1b1c1e;
+  --p-bg-2: #242528;
+  --p-letterbox: #121314;
+  --p-chalk: #ecebe7;
+  --p-dim: rgba(236, 235, 231, 0.54);
+  --p-faint: rgba(236, 235, 231, 0.16);
+  --p-line: rgba(236, 235, 231, 0.12);
+  --p-accent: #5b8def;
+  --p-accent-strong: #1f5fbf;
+  --p-light: #f1f1ef;
+  --p-ink: #171717;
+  --p-ink-dim: #6e6e69;
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--p-bg);
+  color: var(--p-chalk);
+  font-family: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  touch-action: none;
+}
+.pitch-root[data-idle="true"] {
+  cursor: none;
+}
+
+.pitch-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.pitch-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background: transparent;
+  contain: layout paint;
+  z-index: 2;
+}
+
+.pitch-slide {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* Diorama-Ebene: außerhalb der skalierten Bühne, in echten Pixeln (scharf in 4K) */
+.pitch-diorama {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 900ms cubic-bezier(0.2, 0, 0, 1);
+  pointer-events: none;
+}
+.pitch-diorama[data-on="true"] {
+  opacity: 1;
+}
+.pitch-diorama > div {
+  background: transparent !important;
+}
+/* Diorama-Chips/Buttons sind im Pitch nicht nötig */
+.pitch-diorama button {
+  display: none !important;
+}
+
+.pitch-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Typografie (Bühnenpixel) */
+.p-display {
+  font-size: 104px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.p-h1 {
+  font-size: 88px;
+  line-height: 1.02;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.p-h2 {
+  font-size: 56px;
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.p-h3 {
+  font-size: 40px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.p-body {
+  font-size: 30px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.p-meta {
+  font-size: 22px;
+  line-height: 1.35;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.p-mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.p-dim {
+  color: var(--p-dim);
+}
+.p-accent {
+  color: var(--p-accent);
+}
+.p-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Zeilen-Masken für Reveal */
+.p-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.p-mask > span {
+  display: block;
+}
+
+/* Ausschreibungs-Karte */
+.p-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 340px;
+  height: 128px;
+  padding: 18px 22px;
+  border-radius: 12px;
+  background: #26272a;
+  border: 1px solid rgba(236, 235, 231, 0.09);
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+.p-card .c-cpv {
+  font-size: 17px;
+  color: var(--p-dim);
+}
+.p-card .c-title {
+  font-size: 23px;
+  line-height: 1.2;
+  font-weight: 500;
+  color: var(--p-chalk);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.p-card .c-meta {
+  font-size: 17px;
+  color: var(--p-dim);
+}
+
+/* Chips */
+.p-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 22px;
+  border-radius: 10px;
+  background: #2a2b2f;
+  border: 1px solid rgba(236, 235, 231, 0.1);
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--p-chalk);
+  white-space: nowrap;
+}
+
+/* Fortschritt */
+.pitch-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(236, 235, 231, 0.08);
+  transition: opacity 300ms ease;
+  z-index: 20;
+}
+.pitch-progress > div {
+  height: 100%;
+  background: var(--p-accent);
+  transform-origin: 0 50%;
+  transition: transform 600ms cubic-bezier(0.2, 0, 0, 1);
+}
+.pitch-progress[data-hidden="true"] {
+  opacity: 0;
+}
+
+.pitch-curtain {
+  position: absolute;
+  inset: 0;
+  background: var(--p-bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 450ms cubic-bezier(0.2, 0, 0, 1);
+  z-index: 50;
+}
+.pitch-curtain[data-on="true"] {
+  opacity: 1;
+}
+
+.pitch-live-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  height: 56px;
+  padding: 0 24px;
+  border-radius: 10px;
+  border: 1px solid rgba(236, 235, 231, 0.16);
+  background: transparent;
+  color: var(--p-dim);
+  font: 500 22px/1 var(--font-inter), Inter, sans-serif;
+  cursor: pointer;
+  transition: color 180ms ease, border-color 180ms ease;
+}
+.pitch-live-btn:hover,
+.pitch-live-btn:focus-visible {
+  color: var(--p-chalk);
+  border-color: rgba(236, 235, 231, 0.4);
+  outline: none;
+}
+.pitch-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(236, 235, 231, 0.22);
+  font: 500 16px/1 var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* Presenter-Ansicht */
+.pitch-notes {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 32px 36px;
+  background: #151617;
+  border-left: 1px solid rgba(236, 235, 231, 0.08);
+  color: var(--p-chalk);
+  overflow: auto;
+  user-select: text;
+}
+.pitch-notes h2 {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--p-dim);
+  margin: 0;
+}
+.pitch-notes .n-cur {
+  font-size: 26px;
+  line-height: 1.45;
+}
+.pitch-notes .n-next {
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--p-dim);
+}
+.pitch-notes .n-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 18px;
+  color: var(--p-dim);
+  font-variant-numeric: tabular-nums;
+}
+.pitch-notes .n-timer {
+  font-size: 40px;
+  font-weight: 600;
+  color: var(--p-chalk);
+  font-variant-numeric: tabular-nums;
+}
+.pitch-notes .n-keys {
+  margin-top: auto;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--p-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pitch-diorama,
+  .pitch-progress > div,
+  .pitch-curtain {
+    transition: none;
+  }
+}
