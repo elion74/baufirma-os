@@ -1,6 +1,8 @@
 "use client";
 
-import { List, Map as MapIcon, RotateCcw } from "lucide-react";
+import { List, Map as MapIcon, RotateCcw, X } from "lucide-react";
+import { ZONE_LABEL } from "@/modules/landing/client/scene/diorama";
+import { zoneOfMatch } from "@/modules/overview/client/zones";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useCompany } from "@/modules/auth/client/use-session";
@@ -81,7 +83,11 @@ export function OpportunitiesView() {
     rows[next]?.focus();
   }, []);
 
-  const items: Match[] = list.data?.items ?? [];
+  const zone = state.zone;
+  const items: Match[] = useMemo(() => {
+    const all = list.data?.items ?? [];
+    return zone ? all.filter((m) => zoneOfMatch(m) === zone) : all;
+  }, [list.data, zone]);
   const total = list.data?.total ?? null;
   const isMap = state.view === "map";
   const filtered = activeFilterCount(state) > 0;
@@ -196,7 +202,7 @@ export function OpportunitiesView() {
             <PipelineMenu />
           </div>
         </div>
-        <div className="mt-3">
+        <div className="mt-3 hidden sm:block">
           <ImportStatus
             lastImport={list.data?.lastImport ?? null}
             matching={list.data?.matching ?? null}
@@ -230,6 +236,19 @@ export function OpportunitiesView() {
               reset={reset}
               radiusKm={radiusKm}
               resultCount={list.data ? items.length : null}
+              zoneChip={
+                zone ? (
+                  <button
+                    type="button"
+                    onClick={() => update({ zone: null })}
+                    className="bg-brand-50 text-brand hover:bg-brand-100 inline-flex h-8 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-full pr-2 pl-3 text-[0.8125rem] font-medium transition-colors"
+                    aria-label={`Filter Bereich ${ZONE_LABEL[zone]} entfernen`}
+                  >
+                    Bereich: {ZONE_LABEL[zone]}
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                ) : undefined
+              }
               mobileExtra={
                 <button
                   type="button"
@@ -251,7 +270,7 @@ export function OpportunitiesView() {
           {!isMap ? (
             <section aria-label="Trefferliste" className="px-1 pt-2 pb-12 md:px-4 lg:pt-4">
               <ColumnHeader />
-              <div className="border-border border-t">{body(false)}</div>
+              <div className="border-border md:border-t">{body(false)}</div>
               {items.length > 0 && (
                 <p className="text-muted-foreground hidden px-4 pt-4 text-xs lg:block">
                   Pfeiltasten zum Navigieren, Enter zum Öffnen. Bewertungen sind KI-gestützt und vorläufig.

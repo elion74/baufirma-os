@@ -24,6 +24,8 @@ type Props = {
   resultCount: number | null;
   /** Mobile: zusätzliche Schaltfläche neben „Filter“ (z. B. Liste/Karte) */
   mobileExtra?: React.ReactNode;
+  /** Entfernbarer Bereichs-Filter (aus der Übersicht) */
+  zoneChip?: React.ReactNode;
 };
 
 /** Suchfeld mit Entprellung – schreibt nach 250 ms in die URL. */
@@ -153,7 +155,7 @@ const recSelectOptions = RECOMMENDATION_OPTIONS.map((o) => ({
   label: o.label,
 }));
 
-export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileExtra }: Props) {
+export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileExtra, zoneChip }: Props) {
   const active = activeFilterCount(state);
   const distOpts = distanceOptions(radiusKm);
 
@@ -183,6 +185,7 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileE
           onChange={(v) => update({ maxDistanceKm: v ? Number(v) : null })}
           active={state.maxDistanceKm !== null}
         />
+        {zoneChip}
         {active > 0 && (
           <button type="button" onClick={reset} className={btnGhost}>
             Zurücksetzen
@@ -200,7 +203,7 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileE
       {/* Mobile/Tablet: Suche + Sheet */}
       <div className="flex flex-col gap-2 lg:hidden">
         <SearchField value={state.query} onCommit={(q) => update({ query: q })} className="h-10 w-full" />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Sheet>
             <SheetTrigger asChild>
               <button type="button" className={cn(btnSecondary, "h-9", active > 0 && "border-foreground/30")}>
@@ -296,6 +299,7 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileE
             </SheetContent>
           </Sheet>
           {mobileExtra}
+          {zoneChip}
           <span className="text-muted-foreground ml-auto truncate text-[0.8125rem]">
             {resultCount === null
               ? ""

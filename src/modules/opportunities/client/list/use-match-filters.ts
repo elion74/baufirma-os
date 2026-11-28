@@ -3,6 +3,8 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
 import type { MatchFilters, MatchSort, Recommendation } from "@/shared/view-models";
+import type { ZoneId } from "@/modules/landing/client/scene/diorama";
+import { ZONE_ORDER } from "@/modules/overview/client/zones";
 
 /** URL-Zustand der Chancenliste. Alles, was teilbar/zurück-navigierbar sein soll, lebt in den Search-Params. */
 export type ListState = {
@@ -12,6 +14,8 @@ export type ListState = {
   maxDistanceKm: number | null;
   sort: MatchSort;
   view: "list" | "map";
+  /** Leistungsbereich (clientseitiger Filter, Link aus der Übersicht) */
+  zone: ZoneId | null;
 };
 
 export const MIN_SCORE_OPTIONS = [
@@ -55,6 +59,7 @@ export function parseListState(sp: URLSearchParams | { get(k: string): string | 
     maxDistanceKm: num(sp.get("dist")),
     sort: sort && SORT.has(sort) ? sort : "score",
     view: sp.get("view") === "map" ? "map" : "list",
+    zone: (ZONE_ORDER as readonly string[]).includes(sp.get("zone") ?? "") ? (sp.get("zone") as ZoneId) : null,
   };
 }
 
@@ -68,7 +73,7 @@ export function toMatchFilters(s: ListState): MatchFilters {
 }
 
 export function activeFilterCount(s: ListState) {
-  return [s.query.trim() !== "", s.minScore !== null, s.recommendation !== null, s.maxDistanceKm !== null].filter(Boolean)
+  return [s.query.trim() !== "", s.minScore !== null, s.recommendation !== null, s.maxDistanceKm !== null, s.zone !== null].filter(Boolean)
     .length;
 }
 
@@ -88,6 +93,7 @@ export function useListState() {
       if (next.maxDistanceKm !== null) p.set("dist", String(next.maxDistanceKm));
       if (next.sort !== "score") p.set("sort", next.sort);
       if (next.view !== "list") p.set("view", next.view);
+      if (next.zone) p.set("zone", next.zone);
       const qs = p.toString();
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
@@ -95,7 +101,7 @@ export function useListState() {
   );
 
   const reset = useCallback(
-    () => update({ query: "", minScore: null, recommendation: null, maxDistanceKm: null }),
+    () => update({ query: "", minScore: null, recommendation: null, maxDistanceKm: null, zone: null }),
     [update],
   );
 
