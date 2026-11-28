@@ -1,18 +1,17 @@
-/* Foresight Pitch – Bühne 1920×1080, anthrazit, Kreide, ein Akzent. */
+/* Foresight Pitch – Bühne 1920×1080. Anthrazit, Kreide, ein Akzent (Foresight-Blau). */
 
 .pitch-root {
-  --p-bg: #1b1c1e;
-  --p-bg-2: #242528;
-  --p-letterbox: #121314;
-  --p-chalk: #ecebe7;
-  --p-dim: rgba(236, 235, 231, 0.54);
-  --p-faint: rgba(236, 235, 231, 0.16);
-  --p-line: rgba(236, 235, 231, 0.12);
+  --p-bg: #121315;
+  --p-bg-2: #1a1b1e;
+  --p-panel: #1c1d20;
+  --p-chalk: #eeede9;
+  --p-dim: rgba(238, 237, 233, 0.56);
+  --p-faint: rgba(238, 237, 233, 0.32);
+  --p-line: rgba(238, 237, 233, 0.12);
+  --p-line-2: rgba(238, 237, 233, 0.22);
   --p-accent: #5b8def;
+  --p-accent-soft: rgba(91, 141, 239, 0.16);
   --p-accent-strong: #1f5fbf;
-  --p-light: #f1f1ef;
-  --p-ink: #171717;
-  --p-ink-dim: #6e6e69;
 
   position: fixed;
   inset: 0;
@@ -24,6 +23,9 @@
   -webkit-font-smoothing: antialiased;
   user-select: none;
   touch-action: none;
+}
+.pitch-root[data-embedded="true"] {
+  position: absolute;
 }
 .pitch-root[data-idle="true"] {
   cursor: none;
@@ -43,7 +45,6 @@
   height: 1080px;
   transform-origin: 0 0;
   overflow: hidden;
-  background: transparent;
   contain: layout paint;
   z-index: 2;
 }
@@ -55,21 +56,29 @@
   opacity: 0;
 }
 
-/* Diorama-Ebene: außerhalb der skalierten Bühne, in echten Pixeln (scharf in 4K) */
-.pitch-diorama {
+/* 3D-Ebenen: außerhalb der skalierten Bühne, in echten Pixeln (scharf bis 4K) */
+.pitch-layer {
   position: absolute;
   opacity: 0;
-  transition: opacity 900ms cubic-bezier(0.2, 0, 0, 1);
+  visibility: hidden;
+  transition:
+    opacity 800ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 800ms;
   pointer-events: none;
+  overflow: hidden;
 }
-.pitch-diorama[data-on="true"] {
+.pitch-layer[data-on="true"] {
   opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 900ms cubic-bezier(0.2, 0, 0, 1) 120ms,
+    visibility 0s;
 }
-.pitch-diorama > div {
-  background: transparent !important;
+.pitch-layer canvas {
+  outline: none;
 }
-/* Diorama-Chips/Buttons sind im Pitch nicht nötig */
-.pitch-diorama button {
+/* Bedienelemente der App-Szene sind im Pitch nicht nötig */
+.pitch-dio button {
   display: none !important;
 }
 
@@ -78,50 +87,78 @@
   inset: 0;
   pointer-events: none;
 }
+.pitch-overlay button,
+.pitch-overlay a {
+  pointer-events: auto;
+}
 
-/* Typografie (Bühnenpixel) */
+/* ── Typografie (Bühnenpixel) ── */
+.p-kicker {
+  position: absolute;
+  left: 120px;
+  top: 96px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--p-accent);
+}
+.p-kicker .k-n {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  color: var(--p-faint);
+  font-size: 20px;
+}
 .p-display {
-  font-size: 104px;
-  line-height: 1;
+  font-size: 132px;
+  line-height: 0.98;
   font-weight: 600;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.045em;
+  margin: 0;
 }
 .p-h1 {
-  font-size: 88px;
+  font-size: 92px;
   line-height: 1.02;
   font-weight: 600;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.038em;
+  margin: 0;
 }
 .p-h2 {
-  font-size: 56px;
-  line-height: 1.08;
+  font-size: 60px;
+  line-height: 1.06;
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.028em;
+  margin: 0;
 }
 .p-h3 {
   font-size: 40px;
   line-height: 1.15;
   font-weight: 600;
   letter-spacing: -0.02em;
+  margin: 0;
 }
 .p-body {
-  font-size: 30px;
-  line-height: 1.4;
+  font-size: 32px;
+  line-height: 1.38;
   font-weight: 400;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
 }
 .p-meta {
   font-size: 22px;
   line-height: 1.35;
   font-weight: 500;
-  letter-spacing: 0;
 }
 .p-mono {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 .p-dim {
   color: var(--p-dim);
+}
+.p-faint {
+  color: var(--p-faint);
 }
 .p-accent {
   color: var(--p-accent);
@@ -129,39 +166,48 @@
 .p-num {
   font-variant-numeric: tabular-nums;
 }
+.p-note {
+  position: absolute;
+  left: 120px;
+  bottom: 72px;
+  font-size: 20px;
+  color: var(--p-faint);
+}
 
 /* Zeilen-Masken für Reveal */
 .p-mask {
   display: block;
   overflow: hidden;
-  padding-bottom: 0.08em;
-  margin-bottom: -0.08em;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
 }
 .p-mask > span {
   display: block;
 }
 
-/* Ausschreibungs-Karte */
+/* ── Ausschreibungs-Karte (Folie Problem) ── */
 .p-card {
   position: absolute;
   left: 0;
   top: 0;
-  width: 340px;
-  height: 128px;
+  width: 360px;
+  height: 150px;
   padding: 18px 22px;
-  border-radius: 12px;
-  background: #26272a;
-  border: 1px solid rgba(236, 235, 231, 0.09);
-  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55);
+  border-radius: 14px;
+  background: #222327;
+  border: 1px solid rgba(238, 237, 233, 0.08);
+  box-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.7);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
   will-change: transform, opacity;
 }
-.p-card .c-cpv {
-  font-size: 17px;
-  color: var(--p-dim);
+.p-card .c-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 16px;
+  color: var(--p-faint);
 }
 .p-card .c-title {
   font-size: 23px;
@@ -173,45 +219,78 @@
   text-overflow: ellipsis;
 }
 .p-card .c-meta {
-  font-size: 17px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 16px;
   color: var(--p-dim);
+}
+.p-card[data-match="true"] {
+  border-color: var(--p-accent);
+  background: #1e2533;
+}
+.p-card[data-match="true"] .c-top {
+  color: var(--p-accent);
 }
 
 /* Chips */
 .p-chip {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
   height: 52px;
   padding: 0 22px;
-  border-radius: 10px;
-  background: #2a2b2f;
-  border: 1px solid rgba(236, 235, 231, 0.1);
-  font-size: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--p-line-2);
+  font-size: 26px;
   font-weight: 500;
   color: var(--p-chalk);
   white-space: nowrap;
 }
 
-/* Fortschritt */
+/* ── Chrome: Fortschritt, Eingabe, Hinweis ── */
 .pitch-progress {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   height: 3px;
-  background: rgba(236, 235, 231, 0.08);
+  background: rgba(238, 237, 233, 0.06);
   transition: opacity 300ms ease;
   z-index: 20;
 }
 .pitch-progress > div {
   height: 100%;
   background: var(--p-accent);
+  opacity: 0.85;
   transform-origin: 0 50%;
   transition: transform 600ms cubic-bezier(0.2, 0, 0, 1);
 }
 .pitch-progress[data-hidden="true"] {
   opacity: 0;
+}
+.pitch-hud {
+  position: absolute;
+  right: 48px;
+  bottom: 36px;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: rgba(28, 29, 32, 0.92);
+  border: 1px solid var(--p-line-2);
+  font-size: 22px;
+  color: var(--p-chalk);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 200ms ease,
+    transform 200ms ease;
+  pointer-events: none;
+}
+.pitch-hud[data-on="true"] {
+  opacity: 1;
+  transform: none;
 }
 
 .pitch-curtain {
@@ -227,26 +306,6 @@
   opacity: 1;
 }
 
-.pitch-live-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  height: 56px;
-  padding: 0 24px;
-  border-radius: 10px;
-  border: 1px solid rgba(236, 235, 231, 0.16);
-  background: transparent;
-  color: var(--p-dim);
-  font: 500 22px/1 var(--font-inter), Inter, sans-serif;
-  cursor: pointer;
-  transition: color 180ms ease, border-color 180ms ease;
-}
-.pitch-live-btn:hover,
-.pitch-live-btn:focus-visible {
-  color: var(--p-chalk);
-  border-color: rgba(236, 235, 231, 0.4);
-  outline: none;
-}
 .pitch-kbd {
   display: inline-grid;
   place-items: center;
@@ -254,66 +313,16 @@
   height: 30px;
   padding: 0 7px;
   border-radius: 6px;
-  border: 1px solid rgba(236, 235, 231, 0.22);
+  border: 1px solid rgba(238, 237, 233, 0.22);
   font: 500 16px/1 var(--font-geist-mono), ui-monospace, monospace;
 }
 
-/* Presenter-Ansicht */
-.pitch-notes {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 32px 36px;
-  background: #151617;
-  border-left: 1px solid rgba(236, 235, 231, 0.08);
-  color: var(--p-chalk);
-  overflow: auto;
-  user-select: text;
-}
-.pitch-notes h2 {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--p-dim);
-  margin: 0;
-}
-.pitch-notes .n-cur {
-  font-size: 26px;
-  line-height: 1.45;
-}
-.pitch-notes .n-next {
-  font-size: 18px;
-  line-height: 1.45;
-  color: var(--p-dim);
-}
-.pitch-notes .n-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 18px;
-  color: var(--p-dim);
-  font-variant-numeric: tabular-nums;
-}
-.pitch-notes .n-timer {
-  font-size: 40px;
-  font-weight: 600;
-  color: var(--p-chalk);
-  font-variant-numeric: tabular-nums;
-}
-.pitch-notes .n-keys {
-  margin-top: auto;
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--p-dim);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .pitch-diorama,
+  .pitch-layer,
+  .pitch-layer[data-on="true"],
   .pitch-progress > div,
-  .pitch-curtain {
+  .pitch-curtain,
+  .pitch-hud {
     transition: none;
   }
 }
