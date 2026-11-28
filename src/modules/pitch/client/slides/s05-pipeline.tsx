@@ -78,7 +78,7 @@ export function PipelineSlide({ active, step }: SlideProps) {
     tl.eventCallback("onUpdate", render);
 
     tl.from(".p5-k", { autoAlpha: 0, duration: 0.6 }, 0)
-      .from(".p5-h > span > span", { yPercent: 110, duration: 1.0, ease: EASE.expo, stagger: 0.08 }, 0.1)
+      .from(".p5-h > span > span", { yPercent: 130, duration: 1.0, ease: EASE.expo, stagger: 0.08 }, 0.1)
       .from(".p5-edge", { strokeDashoffset: (_i: number, el: SVGPathElement) => el.getTotalLength(), duration: 0.9, ease: "power2.inOut", stagger: 0.12 }, 0.5)
       .from(".p5-n", { autoAlpha: 0, y: 14, duration: 0.6, ease: EASE.out, stagger: 0.1 }, 0.4)
       .from(".p5-lane", { autoAlpha: 0, duration: 0.6, stagger: 0.2 }, 0.6)

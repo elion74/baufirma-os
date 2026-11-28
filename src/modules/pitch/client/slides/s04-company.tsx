@@ -30,7 +30,7 @@ export function CompanySlide({ active, step }: SlideProps) {
   const ref = useRef<HTMLDivElement>(null);
   useStepTimeline(ref, active, step, (tl) => {
     tl.from(".p4-k", { autoAlpha: 0, duration: 0.6 }, 0)
-      .from(".p4-h > span > span", { yPercent: 110, duration: 1.1, ease: EASE.expo, stagger: 0.08 }, 0.1)
+      .from(".p4-h > span > span", { yPercent: 130, duration: 1.1, ease: EASE.expo, stagger: 0.08 }, 0.1)
       .from(".p4-row", { autoAlpha: 0, y: 22, duration: 0.7, ease: EASE.out, stagger: 0.16 }, 0.5)
       .from(".p4-rule", { scaleX: 0, transformOrigin: "0 50%", duration: 0.8, ease: EASE.out, stagger: 0.16 }, 0.5)
       .from(".p4-chip", { autoAlpha: 0, scale: 0.85, duration: 0.5, ease: "back.out(2)", stagger: 0.08 }, 1.0)

@@ -72,7 +72,7 @@ export function TedSlide({ active, step }: SlideProps) {
     tl.eventCallback("onUpdate", render);
 
     tl.from(".p3-k", { autoAlpha: 0, duration: 0.6 }, 0)
-      .from(".p3-ted > span > span", { yPercent: 110, duration: 1.1, ease: EASE.expo, stagger: 0.08 }, 0.1)
+      .from(".p3-ted > span > span", { yPercent: 130, duration: 1.1, ease: EASE.expo, stagger: 0.08 }, 0.1)
       .from(".p3-def", { autoAlpha: 0, y: 14, duration: 0.8, ease: EASE.out }, 0.6)
       .from(".p3-line", { scaleX: 0, transformOrigin: "0 50%", duration: 1.6, ease: "power2.inOut" }, 0.4)
       .from(".p3-st", { autoAlpha: 0, y: 10, duration: 0.6, ease: EASE.out, stagger: 0.25 }, 0.5)

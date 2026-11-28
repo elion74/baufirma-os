@@ -20,11 +20,11 @@ export function FutureSlide({ active, step }: SlideProps) {
   const ref = useRef<HTMLDivElement>(null);
   useStepTimeline(ref, active, step, (tl) => {
     tl.from(".p9-k", { autoAlpha: 0, duration: 0.6 }, 0)
-      .from(".p9-now .p9-t > span", { yPercent: 110, duration: 1.0, ease: EASE.expo }, 0.1)
+      .from(".p9-now .p9-t > span", { yPercent: 130, duration: 1.0, ease: EASE.expo }, 0.1)
       .from(".p9-now .p9-i", { autoAlpha: 0, y: 16, duration: 0.55, ease: EASE.out, stagger: 0.09 }, 0.5)
       .from(".p9-now .p9-m", { scaleY: 0, duration: 0.4, ease: EASE.out, stagger: 0.09 }, 0.55)
       .addLabel("s0", 1.6);
-    tl.from(".p9-next .p9-t > span", { yPercent: 110, duration: 1.0, ease: EASE.expo }, "s0")
+    tl.from(".p9-next .p9-t > span", { yPercent: 130, duration: 1.0, ease: EASE.expo }, "s0")
       .from(".p9-next .p9-i", { autoAlpha: 0, y: 16, duration: 0.55, ease: EASE.out, stagger: 0.09 }, "s0+=0.35")
       .from(".p9-div", { scaleY: 0, transformOrigin: "50% 0%", duration: 0.8, ease: EASE.inOut }, "s0")
       .addLabel("s1", "s0+=1.4");

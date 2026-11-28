@@ -26,7 +26,7 @@ export function LiveSlide({ active, step, joinUrl = DEFAULT_JOIN_URL, qrSrc = DE
   const ref = useRef<HTMLDivElement>(null);
   useStepTimeline(ref, active, step, (tl) => {
     tl.from(".p8-k", { autoAlpha: 0, duration: 0.6 }, 0)
-      .from(".p8-h > span > span", { yPercent: 110, duration: 1.1, ease: EASE.expo, stagger: 0.1 }, 0.2)
+      .from(".p8-h > span > span", { yPercent: 130, duration: 1.1, ease: EASE.expo, stagger: 0.1 }, 0.2)
       .from(".p8-step", { autoAlpha: 0, y: 14, duration: 0.6, ease: EASE.out, stagger: 0.14 }, 0.8)
       .from(".p8-url", { autoAlpha: 0, duration: 0.7 }, 1.3)
       .addLabel("s0");
@@ -35,7 +35,11 @@ export function LiveSlide({ active, step, joinUrl = DEFAULT_JOIN_URL, qrSrc = DE
   return (
     <div ref={ref} className="pitch-overlay">
       <div style={{ position: "absolute", left: 140, top: 176, width: 760, height: 760, borderRadius: 32, background: "#ffffff", display: "grid", placeItems: "center" }} data-qr>
-        {qr ?? (
+        {qr ? (
+          <div className="p8-qr" style={{ width: 680, height: 680, display: "grid", placeItems: "center" }}>
+            {qr}
+          </div>
+        ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={qrSrc} alt={`QR-Code: ${displayUrl(joinUrl)}`} width={680} height={680} style={{ display: "block", width: 680, height: 680, imageRendering: "pixelated" }} draggable={false} />
         )}

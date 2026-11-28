@@ -19,9 +19,9 @@ export type ModelMode = "title" | "close";
 type Props = { mode: ModelMode; active: boolean; buildKey: number; reduced: boolean; warm?: boolean };
 
 const CAM = {
-  title: { r: 158, polar: 0.98, az: 0.7, offX: -0.2, offY: 0.0, lookY: 1.5 },
+  title: { r: 172, polar: 0.98, az: 0.7, offX: -0.235, offY: 0.0, lookY: 1.5 },
   close: { r: 188, polar: 1.0, az: 0.55, offX: -0.22, offY: -0.13, lookY: 1 },
-  start: { r: 215, polar: 0.3, az: 1.25 },
+  start: { r: 235, polar: 0.82, az: 1.55 },
 };
 
 function Scene({ mode, buildKey, reduced }: Omit<Props, "warm" | "active">) {

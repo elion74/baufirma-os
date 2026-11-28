@@ -14,7 +14,7 @@ export function ProblemSlide({ active, step }: SlideProps) {
   const ref = useRef<HTMLDivElement>(null);
   useStepTimeline(ref, active, step, (tl) => {
     const q = gsap.utils.selector(ref);
-    tl.from(".p2-head > span > span", { yPercent: 110, duration: 1.1, ease: EASE.expo, stagger: 0.08 }, 0.1)
+    tl.from(".p2-head > span > span", { yPercent: 130, duration: 1.1, ease: EASE.expo, stagger: 0.08 }, 0.1)
       .from(".p2-k", { autoAlpha: 0, duration: 0.6 }, 0.1);
     const w0 = q(".pc[data-wave='0']");
     w0.forEach((el, k) => {
@@ -30,7 +30,7 @@ export function ProblemSlide({ active, step }: SlideProps) {
     });
     tl.to(".p2-head, .p2-k", { autoAlpha: 0, y: -16, duration: 0.5, ease: EASE.inOut }, "s0")
       .to(".p2-plane", { autoAlpha: 0.14, duration: 0.9, ease: EASE.inOut }, "s0+=1.1")
-      .from(".p2-big > span > span", { yPercent: 110, duration: 1.2, ease: EASE.expo, stagger: 0.1 }, "s0+=1.3")
+      .from(".p2-big > span > span", { yPercent: 130, duration: 1.2, ease: EASE.expo, stagger: 0.1 }, "s0+=1.3")
       .addLabel("s1", "s0+=2.7");
   });
 

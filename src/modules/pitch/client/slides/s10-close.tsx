@@ -10,7 +10,7 @@ export function CloseSlide({ active, step }: SlideProps) {
   const ref = useRef<HTMLDivElement>(null);
   useStepTimeline(ref, active, step, (tl) => {
     tl.from(".p10-logo", { autoAlpha: 0, y: 12, duration: 0.8, ease: EASE.out }, 0.2)
-      .from(".p10-h > span > span", { yPercent: 110, duration: 1.2, ease: EASE.expo, stagger: 0.12 }, 0.5)
+      .from(".p10-h > span > span", { yPercent: 130, duration: 1.2, ease: EASE.expo, stagger: 0.12 }, 0.5)
       .from(".p10-thx", { autoAlpha: 0, duration: 0.8 }, 1.4)
       .addLabel("s0", 2.2);
   });

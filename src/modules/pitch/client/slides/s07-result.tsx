@@ -13,7 +13,7 @@ export function ResultSlide({ active, step }: SlideProps) {
   const ref = useRef<HTMLDivElement>(null);
   useStepTimeline(ref, active, step, (tl) => {
     tl.from(".p7-k", { autoAlpha: 0, duration: 0.6 }, 0)
-      .from(".p7-h > span > span", { yPercent: 110, duration: 1.1, ease: EASE.expo, stagger: 0.08 }, 0.1)
+      .from(".p7-h > span > span", { yPercent: 130, duration: 1.1, ease: EASE.expo, stagger: 0.08 }, 0.1)
       .from(".p7-row", { autoAlpha: 0, y: 26, duration: 0.7, ease: EASE.out, stagger: 0.12 }, 0.6)
       .from(".p7-bar", { scaleX: 0, transformOrigin: "0 50%", duration: 0.9, ease: EASE.out, stagger: 0.12 }, 0.8)
       .from(".p7-win", { autoAlpha: 0, y: 24, duration: 0.9, ease: EASE.out }, 0.3)
