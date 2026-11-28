@@ -244,14 +244,18 @@ export function toCompanyView(
 ): CompanyProfile {
   const ai = parseAiProfile(c.aiProfile);
   const label = [c.postalCode, c.city].filter(Boolean).join(" ");
-  const locations: NamedPlace[] = (ai?.regions ?? []).map((r) => ({ label: r, point: null }));
+  // Regionen der KI ohne Ländercodes („DE“), Land und den Firmensitz selbst
+  const same = (r: string) => r.trim().toLowerCase() === (c.city ?? "").trim().toLowerCase();
+  const locations: NamedPlace[] = dedupe((ai?.regions ?? []).filter((r) => r.trim() && !/^[A-Z]{2,3}$/.test(r.trim()) && !/^(deutschland|germany)$/i.test(r.trim()) && !same(r))).map((r) => ({ label: r, point: null }));
   return {
     companyId: c.id,
     name: c.name,
     website: c.website,
     location: { label, point: toPoint(c.latitude, c.longitude) },
     locations,
-    services: dedupe([...c.services, ...(ai?.services ?? [])]),
+    // Vor der Bestätigung: KI-Vorschläge zum Prüfen dazu. Danach gilt allein die gespeicherte Liste –
+    // sonst kämen in den Einstellungen entfernte Leistungen (und ihre 3D-Bereiche) über das alte KI-Profil zurück.
+    services: local.confirmed ? [...c.services] : dedupe([...c.services, ...(ai?.services ?? [])]),
     specializations: local.specializations ?? ai?.specializations ?? [],
     searchRadiusKm: local.searchRadiusKm,
     profileStatus: local.profileStatus,

@@ -41,4 +41,10 @@ export const keys = {
   profileJob: (companyId: string) => `fs_profile_job:${companyId}`,
   checklistDone: (messageId: string) => `fs_checklist_done:${messageId}`,
   positions: () => `fs_positions`,
+  /** zuletzt in der 3D-Übersicht gezeigte Kategorien (für die Übergangsanimation nach Änderungen) */
+  dioramaCategories: (companyId: string) => `fs_dio_cats:${companyId}`,
+  /** Erststart-Pipeline im Browser (Fallback ohne matching.autoStart) */
+  pipeline: (companyId: string) => `fs_pipeline:${companyId}`,
+  /** Server-Pipeline wurde in diesem Browser gestartet */
+  pipelineServerStarted: (companyId: string) => `fs_pipeline_srv:${companyId}`,
 };

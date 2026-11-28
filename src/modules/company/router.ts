@@ -3,16 +3,15 @@ import {
   companyAiProfileSchema,
   companyInputSchema,
   companySchema,
+  pipelineStatusSchema,
 } from "@/shared/contracts";
 import { createTRPCRouter, limitedProcedure, protectedProcedure } from "@/shared/api/trpc";
 import { MissingGeminiKeyError } from "@/shared/ai/gemini";
-import { generateCompanyProfile } from "./ai-profile-service";
+import { geocodeGermanLocation } from "@/shared/geo";
+import { runProfileJob } from "@/modules/matching/jobs";
+import { findPipeline, toPipelineStatus } from "@/modules/matching/pipeline";
 import { toCompanyContract } from "./mapper";
-import {
-  findCompanyByUserId,
-  updateCompanyAiProfile,
-  upsertCompanyForUser,
-} from "./repository";
+import { findCompanyByUserId, upsertCompanyForUser } from "./repository";
 
 export const companyRouter = createTRPCRouter({
   get: protectedProcedure.output(companySchema.nullable()).query(async ({ ctx }) => {
@@ -24,9 +23,23 @@ export const companyRouter = createTRPCRouter({
     .input(companyInputSchema)
     .output(companySchema)
     .mutation(async ({ ctx, input }) => {
-      const company = await upsertCompanyForUser(ctx.session.userId, input);
+      // Ohne Koordinaten offline über PLZ/Ort geokodieren (GeoNames); unbekannt bleibt null
+      const point =
+        input.latitude === null || input.longitude === null
+          ? geocodeGermanLocation({ postalCode: input.postalCode, city: input.city })
+          : null;
+      const company = await upsertCompanyForUser(
+        ctx.session.userId,
+        point ? { ...input, latitude: point.lat, longitude: point.lng } : input,
+      );
       return toCompanyContract(company);
     }),
+
+  /** Status von KI-Profil und Matching des eigenen Unternehmens (Polling durch das Frontend) */
+  pipelineStatus: protectedProcedure.output(pipelineStatusSchema).query(async ({ ctx }) => {
+    const company = await findCompanyByUserId(ctx.session.userId);
+    return toPipelineStatus(company, company ? await findPipeline(company.id) : null);
+  }),
 
   generateAiProfile: limitedProcedure({ max: 5, windowMinutes: 10 })
     .output(companyAiProfileSchema)
@@ -40,9 +53,7 @@ export const companyRouter = createTRPCRouter({
       }
 
       try {
-        const profile = await generateCompanyProfile(company);
-        await updateCompanyAiProfile(company.id, profile);
-        return profile;
+        return await runProfileJob(company);
       } catch (error) {
         if (error instanceof MissingGeminiKeyError) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: error.message });

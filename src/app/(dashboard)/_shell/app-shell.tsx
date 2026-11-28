@@ -7,7 +7,6 @@ import {
   FileText,
   KanbanSquare,
   LayoutDashboard,
-  MonitorPlay,
   PanelLeft,
   Settings,
   type LucideIcon,
@@ -35,7 +34,6 @@ const NAV: readonly NavItem[] = [
 ];
 
 const SECONDARY: readonly NavItem[] = [
-  { href: "/present", label: "Live-Präsentation", icon: MonitorPlay },
   { href: "/settings", label: "Einstellungen", icon: Settings },
 ];
 
@@ -311,12 +309,6 @@ export function AppShell({
               <Link href="/settings">
                 <Settings className="size-4" strokeWidth={1.75} />
                 Unternehmensprofil
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/present">
-                <MonitorPlay className="size-4" strokeWidth={1.75} />
-                Live-Präsentation
               </Link>
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { CATEGORY_LABEL, categoriesOfServices, categoryOfService } from "@/shared/categories";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -377,6 +378,7 @@ function SettingsForm({ profile }: { profile: CompanyProfile }) {
                   describedBy={errors.services ? "s-services-error" : undefined}
                 />
               </Field>
+              <CategoryPreview services={draft.services} />
             </Row>
             <Row>
               <Field
@@ -472,6 +474,31 @@ function SettingsForm({ profile }: { profile: CompanyProfile }) {
           )}
         </form>
       </div>
+    </div>
+  );
+}
+
+/** Welche Bereiche der 3D-Übersicht aus den Leistungen folgen (zentrale Zuordnung, nichts geraten). */
+function CategoryPreview({ services }: { services: string[] }) {
+  const cats = categoriesOfServices(services);
+  const unmapped = services.filter((x) => categoryOfService(x) === null);
+  return (
+    <div className="mt-3 text-[0.8125rem]" aria-live="polite">
+      <p className="text-muted-foreground">Bereiche in Ihrer 3D-Übersicht</p>
+      {cats.length ? (
+        <ul className="mt-1.5 flex flex-wrap gap-1.5">
+          {cats.map((c) => (
+            <li key={c} className="bg-brand-50 text-brand rounded-md px-2 py-0.5 font-medium">
+              {CATEGORY_LABEL[c]}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-foreground mt-1">Noch keiner – ergänzen Sie z. B. „Straßenbau“, „Hochbau“ oder „Kanalbau“.</p>
+      )}
+      {unmapped.length > 0 && (
+        <p className="text-muted-foreground mt-1.5">Ohne eigenen Bereich: {unmapped.join(", ")}</p>
+      )}
     </div>
   );
 }

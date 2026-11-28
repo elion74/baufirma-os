@@ -1,152 +1,202 @@
-/* Live-Präsentation (Beamer) – Kartenfarben und wenige, ruhige Bewegungen.
- * Globales CSS mit Präfix fp-. prefers-reduced-motion schaltet alles ab. */
+/* Presentation Shell (Beamer) – Präfix fp-. Bühne 1920×1080, auf jede Auflösung skaliert.
+ * Nachtblau, Weiß, ein Akzent (Verkehrsblau aufgehellt). prefers-reduced-motion schaltet Bewegung ab. */
 
 .fp-root {
-  --fp-plate: #232428;
-  --fp-state: #2d2e34;
-  --fp-plinth: #141517;
-  --fp-outline: #5c5e66;
-  --fp-state-line: #3d3e44;
-  --fp-edge: #c9d6f2;
-  --fp-tender: #8e8e88;
+  --fp-bg-0: #04060c;
+  --fp-bg-1: #070c18;
+  --fp-bg-2: #0d1730;
+  --fp-fg: #eef3ff;
+  --fp-dim: rgba(214, 226, 250, 0.62);
+  --fp-faint: rgba(214, 226, 250, 0.36);
+  --fp-line: rgba(160, 188, 255, 0.16);
   --fp-accent: #5b8def;
-  --fp-accent-soft: #9dbcf6;
-  --fp-fg: #f7f7f5;
+  --fp-accent-2: #9cc0ff;
+  --fp-demo: #f2b84b;
   --fp-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--fp-bg-0);
+  color: var(--fp-fg);
+  font-family: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  touch-action: none;
 }
-.fp-root.fp-idle,
-.fp-root.fp-idle * {
+.fp-root[data-idle="true"],
+.fp-root[data-idle="true"] * {
   cursor: none !important;
 }
 
-/* Kartenbühne: leichte 2,5D-Neigung */
-.fp-tilt {
-  perspective: 2400px;
-}
-.fp-tilt > svg {
-  transform: rotateX(16deg);
-  transform-origin: 50% 60%;
-}
-
-.fp-region {
-  transition: fill-opacity 900ms var(--fp-ease);
-}
-.fp-data {
-  transition: opacity 600ms var(--fp-ease);
-}
-.fp-edge {
-  animation: fp-fade 900ms var(--fp-ease) both;
+.fp-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background:
+    radial-gradient(1200px 900px at 52% 46%, rgba(40, 72, 150, 0.22), transparent 70%),
+    radial-gradient(900px 700px at 85% 110%, rgba(60, 100, 200, 0.1), transparent 70%),
+    linear-gradient(180deg, var(--fp-bg-1), var(--fp-bg-0));
 }
 
-/* Linie wird gezogen (pathLength=1) */
-.fp-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: fp-draw 1000ms cubic-bezier(0.45, 0, 0.2, 1) forwards;
-}
-@keyframes fp-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-/* Ein einzelner, weicher Puls um das neue Unternehmen */
-.fp-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-  opacity: 0;
-  animation: fp-pulse 1700ms cubic-bezier(0.2, 0.6, 0.3, 1) 1 both;
-}
-@keyframes fp-pulse {
-  0% {
-    scale: 0.8;
-    opacity: 0.85;
-  }
-  100% {
-    scale: 4.2;
-    opacity: 0;
-  }
-}
-
-/* Punkt erscheint */
-.fp-pop {
-  animation: fp-pop 520ms cubic-bezier(0.34, 1.5, 0.64, 1) both;
-}
-@keyframes fp-pop {
-  from {
-    scale: 0;
-    opacity: 0;
-  }
-  to {
-    scale: 1;
-    opacity: 1;
-  }
-}
-
-.fp-fade {
-  animation: fp-fade 500ms var(--fp-ease) both;
-}
-@keyframes fp-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-/* Textwechsel */
-.fp-enter {
-  animation: fp-enter 520ms var(--fp-ease) both;
-}
-.fp-enter-late {
-  animation-delay: 1200ms;
-}
-@keyframes fp-enter {
-  from {
-    opacity: 0;
-    translate: 0 12px;
-  }
-}
-
-/* Kennzahl hat sich geändert: kurz Akzentfarbe */
-.fp-kpi-flash {
-  animation: fp-kpi-flash 1600ms var(--fp-ease);
-}
-@keyframes fp-kpi-flash {
-  0%,
-  35% {
-    color: var(--fp-accent-soft);
-  }
-  100% {
-    color: var(--fp-fg);
-  }
-}
-
-/* Bedienelement blendet nach Leerlauf aus */
-.fp-chrome {
-  transition: opacity 400ms var(--fp-ease);
-}
-.fp-idle .fp-chrome {
-  opacity: 0;
+/* feines Rauschen gegen Banding auf Beamern */
+.fp-grain {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.6'/></svg>");
+}
+
+.fp-layer {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.fp-deck-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.fp-eyebrow {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fp-accent-2);
+}
+
+.fp-live-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--fp-accent-2);
+  box-shadow: 0 0 0 0 rgba(156, 192, 255, 0.6);
+  animation: fp-live 2.4s var(--fp-ease) infinite;
+}
+@keyframes fp-live {
+  0% {
+    box-shadow: 0 0 0 0 rgba(156, 192, 255, 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 14px rgba(156, 192, 255, 0);
+  }
+}
+
+/* QR: Karte mit weicher Tiefe; Module erscheinen in einer diagonalen Welle (--reveal 0..1) */
+.fp-qr {
+  position: absolute;
+  z-index: 5;
+  visibility: hidden;
+  opacity: 0;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.4),
+    0 40px 120px -20px rgba(20, 60, 160, 0.55),
+    0 0 160px rgba(91, 141, 239, 0.25);
+  padding: 0;
+  --reveal: 1;
+}
+.fp-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.fp-qr .fp-qr-modules {
+  -webkit-mask-image: linear-gradient(135deg, #000 calc(var(--reveal) * 160% - 30%), transparent calc(var(--reveal) * 160%));
+  mask-image: linear-gradient(135deg, #000 calc(var(--reveal) * 160% - 30%), transparent calc(var(--reveal) * 160%));
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+/* Aktivitätsliste: feste Höhe, Zeilen gleiten (transform), Ausblendung unten */
+.fp-activity {
+  position: relative;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent);
+  mask-image: linear-gradient(180deg, #000 72%, transparent);
+}
+.fp-activity-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 72px;
+  transition:
+    transform 700ms var(--fp-ease),
+    opacity 700ms var(--fp-ease);
+  will-change: transform;
+}
+.fp-activity-row[data-new="true"] {
+  animation: fp-row-in 700ms var(--fp-ease) both;
+}
+@keyframes fp-row-in {
+  from {
+    opacity: 0;
+    translate: -18px 0;
+  }
+}
+
+.fp-demo-badge {
+  position: absolute;
+  z-index: 60;
+  top: 40px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 26px;
+  border-radius: 999px;
+  border: 2px solid rgba(242, 184, 75, 0.75);
+  background: rgba(30, 22, 6, 0.82);
+  color: var(--fp-demo);
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.fp-demo-badge::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  background: var(--fp-demo);
+}
+
+.fp-dev-tag {
+  position: absolute;
+  z-index: 60;
+  left: 16px;
+  bottom: 12px;
+  font-size: 13px;
+  color: rgba(255, 200, 120, 0.7);
+  letter-spacing: 0.04em;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fp-draw,
-  .fp-pulse,
-  .fp-pop,
-  .fp-fade,
-  .fp-edge,
-  .fp-enter,
-  .fp-kpi-flash {
+  .fp-live-dot,
+  .fp-activity-row[data-new="true"] {
     animation: none !important;
   }
-  .fp-draw {
-    stroke-dashoffset: 0;
-  }
-  .fp-pulse {
-    display: none;
-  }
-  .fp-region,
-  .fp-data {
+  .fp-activity-row {
     transition: none;
   }
 }

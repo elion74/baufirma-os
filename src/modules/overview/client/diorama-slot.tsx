@@ -7,21 +7,16 @@ import type {
 import dynamic from "next/dynamic";
 import { useSyncExternalStore } from "react";
 import { canRenderWebGL } from "@/modules/landing/client/scene/webgl";
+import { CATEGORY_IDS } from "@/shared/categories";
 import { cn } from "@/shared/lib/utils";
 
-/* ──────────────────────────────────────────────────────────────────────────
- * ORCHESTRATOR-SWAP: Sobald `Diorama` aus "@/modules/landing/client/scene" existiert,
- * die folgende Zeile ersetzen durch (plus `import dynamic from "next/dynamic"` oben):
- *
- *   const Diorama = dynamic(() => import("@/modules/landing/client/scene").then((m) => m.Diorama), { ssr: false, loading: () => <DioramaPlaceholder /> });
- * ────────────────────────────────────────────────────────────────────────── */
 const Diorama3D = dynamic(
   () => import("@/modules/landing/client/scene").then((m) => m.Diorama),
-  { ssr: false, loading: () => <DioramaPlaceholder /> },
+  { ssr: false, loading: () => null },
 );
 const Poster = dynamic(
   () => import("@/modules/landing/client/scene").then((m) => m.DioramaPoster),
-  { ssr: false, loading: () => <DioramaPlaceholder /> },
+  { ssr: false, loading: () => null },
 );
 
 let webgl: boolean | null = null;
@@ -36,10 +31,21 @@ function useWebGL() {
 
 function Diorama(props: DioramaProps) {
   const gl = useWebGL();
-  if (gl === null) return <DioramaPlaceholder />;
+  if (gl === null) return <DioramaPlaceholder categories={props.categories} />;
+  // Ohne WebGL: das vollständige Poster nur, wenn keine Auswahl gilt – sonst die gefilterte Zeichnung
   if (!gl)
-    return <Poster className={props.className} highlights={props.highlights} />;
-  return <Diorama3D {...props} />;
+    return props.categories != null && props.categories.length < CATEGORY_IDS.length ? (
+      <DioramaPlaceholder {...props} static />
+    ) : (
+      <Poster className={props.className} highlights={props.highlights} />
+    );
+  // Platzhalter liegt darunter, bis die Szene geladen ist (die Szene hat einen deckenden Hintergrund)
+  return (
+    <>
+      <DioramaPlaceholder categories={props.categories} className="absolute inset-0 size-full" />
+      <Diorama3D {...props} />
+    </>
+  );
 }
 
 /** Slot für die 3D-Welt (ohne eigenen Rahmen – Größe/Rahmen bestimmt der Aufrufer). Die Szene füllt den Slot vollständig. */
@@ -204,12 +210,34 @@ const ORDER: ZoneId[] = [
   "brueckenbau",
 ];
 
+/** Fußabdrücke der gezeigten Zonen auf der Platte: alle 5 → Originallage; sonst gleichmäßiges Raster ohne Lücken. */
+function placeFootprints(zones: readonly ZoneId[]): Array<{ zone: ZoneId; dx: number; dy: number }> {
+  if (zones.length === ORDER.length) return zones.map((zone) => ({ zone, dx: 0, dy: 0 }));
+  const cols = zones.length <= 2 ? zones.length : 2;
+  const rows = Math.ceil(zones.length / cols);
+  const cw = 12 / cols;
+  const rh = 12 / rows;
+  return zones.map((zone, i) => {
+    const [x0, y0, x1, y1] = FOOTPRINT[zone];
+    const r = Math.floor(i / cols);
+    const inRow = Math.min(cols, zones.length - r * cols);
+    const c = i % cols;
+    const cx = (12 - inRow * cw) / 2 + cw * (c + 0.5);
+    const cy = rh * (r + 0.5);
+    return { zone, dx: cx - (x0 + x1) / 2, dy: cy - (y0 + y1) / 2 };
+  });
+}
+
 export function DioramaPlaceholder({
+  categories,
   highlights,
   selectedZone,
   onZoneSelect,
   className,
-}: DioramaProps) {
+  static: isStatic = false,
+}: DioramaProps & { static?: boolean }) {
+  const zones = categories == null ? ORDER : ORDER.filter((z) => categories.includes(z));
+  const placed = placeFootprints(zones);
   return (
     <div className={cn("flex items-center justify-center", className)}>
       <svg
@@ -250,13 +278,15 @@ export function DioramaPlaceholder({
           ])}
         />
 
-        {ORDER.map((zone) => {
+        {placed.map(({ zone, dx, dy }) => {
           const [x0, y0, x1, y1] = FOOTPRINT[zone];
+          const [tx, ty] = iso([dx, dy, 0]);
           const selected = selectedZone === zone;
           const active = (highlights?.[zone]?.count ?? 0) > 0;
           return (
             <g
               key={zone}
+              transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`}
               onClick={
                 onZoneSelect
                   ? () => onZoneSelect(selected ? null : zone)
@@ -293,13 +323,15 @@ export function DioramaPlaceholder({
           );
         })}
       </svg>
-      <p className="text-muted-foreground absolute bottom-3 left-4 flex items-center gap-2 text-xs">
-        <span
-          aria-hidden="true"
-          className="bg-muted-foreground/50 size-1.5 rounded-full motion-safe:animate-pulse"
-        />
-        3D-Ansicht wird geladen
-      </p>
+      {!isStatic && (
+        <p className="text-muted-foreground absolute bottom-3 left-4 flex items-center gap-2 text-xs">
+          <span
+            aria-hidden="true"
+            className="bg-muted-foreground/50 size-1.5 rounded-full motion-safe:animate-pulse"
+          />
+          3D-Ansicht wird geladen
+        </p>
+      )}
     </div>
   );
 }

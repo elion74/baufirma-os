@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type {
   createOpportunityInputSchema,
@@ -35,7 +35,8 @@ export async function createOpportunity(
     })
     .onConflictDoUpdate({
       target: [opportunities.companyId, opportunities.tenderId],
-      set: { notes: input.notes, updatedAt: now },
+      // Bestehende Notizen nie überschreiben: nur übernehmen, wenn neue mitgegeben wurden
+      set: { notes: sql`coalesce(excluded.notes, ${opportunities.notes})`, updatedAt: now },
     })
     .returning();
 

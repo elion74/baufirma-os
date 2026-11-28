@@ -2,17 +2,24 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { readSessionToken } from "@/modules/auth/cookies";
 import { findActiveSession } from "@/modules/auth/session-service";
+import { clientIp, isTeamRequest } from "@/modules/team/auth";
 import type { Session } from "@/shared/db/schema";
 import { formatWait, RateLimiter } from "./rate-limit";
 
 export type TRPCContext = {
   session: Session | null;
+  /** gültiges Team-Cookie (unabhängig von der Teilnehmer-Session) */
+  team: boolean;
+  /** Client-IP (erste Adresse aus X-Forwarded-For), nur für Rate-Limits */
+  ip: string;
 };
 
 export async function createTRPCContext(request: Request): Promise<TRPCContext> {
   const token = readSessionToken(request);
   return {
     session: token ? await findActiveSession(token) : null,
+    team: isTeamRequest(request),
+    ip: clientIp(request),
   };
 }
 
@@ -57,3 +64,15 @@ export function limitedProcedure(options: { max: number; windowMinutes: number }
     return next();
   });
 }
+
+/** Nur mit gültigem Team-Cookie (Beamer, Control Room). Fehlt die Konfiguration, ist alles gesperrt. */
+export const teamProcedure = t.procedure.use(({ ctx, next }) => {
+  if (!ctx.team) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Bitte zuerst im Team-Bereich anmelden.",
+    });
+  }
+
+  return next();
+});
