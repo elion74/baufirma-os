@@ -58,3 +58,40 @@ Pitch-Deck-Schnittstelle (Pitch liefert, Präsentation bindet ein):
 `<PitchDeck slide={n} onSlideChange={(n) => …} controlled />` aus `src/modules/pitch/client/deck.tsx` sowie
 `PITCH_SLIDES` (id, title, notes, durationSec) aus `src/modules/pitch/slides.ts`. Die Folie `live` endet mit dem Wechsel
 in den Modus `invite`, den die Shell übernimmt.
+
+## Backend-Architektur (Stand `hackathon/backend`)
+
+### Abweichungen und Ergänzungen zum Vertrag
+
+- `team.participants()` heißt **`team.participants.list()`**: tRPC erlaubt keinen Knoten, der zugleich Prozedur und
+  Router ist (`team.participants.exclude` existiert daneben). Ausgabe unverändert `TeamParticipant[]`.
+- `team.participants.exclude({ participantId, excluded })` antwortet mit `{ participantId, excluded }`.
+- `team.events.prepare({ title? })`: Titel optional (Standard „Live-Präsentation“). `team.events.close()` liefert die
+  Session (jetzt `closed`) oder `null`. `team.events.current()` = die einzige nicht archivierte Session (offen oder
+  geschlossen) oder `null`.
+- `matching.autoStart({ limit? })`: optional `limit` (1–20, Standard 10), Antwort = `PipelineStatus`. Idempotent:
+  läuft schon ein Job, wird kein zweiter gestartet.
+- `POST /api/session`: 429-Antwort enthält zusätzlich `maxActiveSessions`.
+- Die Join-Seite bleibt beim Hinweis „Diese Präsentation ist bereits beendet“ stehen, bis der Teilnehmer
+  „Foresight trotzdem nutzen“ wählt (Sie-Form wie die übrige App).
+- Serverseitige Ausschreibungskategorie: `src/shared/tender-categories.ts` (`categoryOfTender`). Gegenüber
+  `zones.ts` korrigiert (nur Haupt-CPV spezifisch, Sanitär/Heizung kein Tiefbau, Adressen im Titel kein
+  Straßenbau). Das Frontend sollte darauf umstellen. NUTS-Tabelle liegt jetzt in `src/shared/geo/nuts-de.ts`
+  (alter Pfad re-exportiert), Geokodierung in `src/shared/geo/index.ts` (nur Server, ~300 KB).
+
+### Ablauf und Komponenten
+
+| Baustein | Datei | Kurz |
+|---|---|---|
+| Team-Auth | `src/modules/team/auth.ts`, `src/proxy.ts`, `src/app/api/team/*` | scrypt + HMAC-Cookie, Proxy für `/present`, `/pitch` |
+| Sessions/Events | `src/modules/events/service.ts` | max. eine offene Session (partieller Unique-Index), Beitritt mit Zeilensperre → lückenlose Nummern |
+| Pipeline-Status | `src/modules/matching/pipeline.ts` (Tabelle `company_pipeline`) | Profil idle/running/done/error, Matching idle/queued/running/done/error |
+| Jobs | `src/modules/matching/jobs.ts` | Profil-Job (geteilt je Firma), Matching-Warteschlange (`MATCHING_CONCURRENCY`) |
+| Gemini | `src/shared/ai/gemini.ts`, `queue.ts`, `metrics.ts` | globale Warteschlange (`GEMINI_CONCURRENCY`, interaktiv vor Hintergrund), Timeout, 1 Retry, Kostenlimit |
+| TED | `src/modules/tenders/integrations/ted/*` | serialisierter Import, Auffrischung nach `TED_REFRESH_HOURS` |
+| Beamer/Control Room | `src/modules/team/service.ts` | feste Zahl an Abfragen, Beamer 1,5 s gecacht |
+| Aktivitäten | Tabelle `event_activity` | echte Ereignisse: joined, profiled, matched (mit Anzahl), error |
+| Neustart | `src/instrumentation.ts` | running/queued → error „Unterbrochen (Server-Neustart), bitte erneut starten.“ |
+
+Lasttest (Dev, 100 Teilnehmer per DB-Insert, 6 Treffer je Teilnehmer): `team.beamer` ~0,2 s ungecacht, 56 KB,
+`team.participants.list` ~0,06 s; 100 parallele Beitritte ohne doppelte Nummern.

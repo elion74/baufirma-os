@@ -57,7 +57,14 @@ curl -s http://127.0.0.1:${APP_PORT:-3000}/api/health
 | `SESSION_TTL_HOURS` | nein | `24` | |
 | `SESSION_COOKIE_NAME` | nein | `baufirma_session` | |
 | `TED_API_URL` | nein | `https://api.ted.europa.eu/v3/notices/search` | |
-| `TED_IMPORT_LIMIT` | nein | `20` | |
+| `TED_IMPORT_LIMIT` | nein | `100` | Ausschreibungen je TED-Import (eine Seite, ~0,9 MB). |
+| `TED_REFRESH_HOURS` | nein | `6` | `matching.autoStart` importiert nur, wenn keine offenen Ausschreibungen da sind oder der letzte erfolgreiche Import älter ist. Global serialisiert. |
+| `GEMINI_CONCURRENCY` | nein | `4` | Gleichzeitige Gemini-Aufrufe über alle Sessions. Für 100 Teilnehmer ggf. `8`. |
+| `GEMINI_TIMEOUT_MS` | nein | `25000` | Zeitlimit je Gemini-Aufruf; danach 1 Wiederholung bei 429/5xx/Timeout. |
+| `MATCHING_CONCURRENCY` | nein | `4` | Gleichzeitig laufende Matching-Jobs (Hintergrund). |
+| `PUBLIC_BASE_URL` | nein | `https://foresight.maximwerner.de` | Basis der Join-URL im QR-Code der Präsentationssession. |
+| `TEAM_PASSWORD_HASH` | **für /present, /pitch** | – (Secret) | scrypt-Hash `scrypt$N$r$p$salt$hash`, siehe Abschnitt 6a. Fehlt er, ist der Team-Bereich gesperrt. |
+| `TEAM_COOKIE_SECRET` | **für /present, /pitch** | – (Secret, ≥ 32 Zeichen) | HMAC-Schlüssel für das Team-Cookie. Wechsel meldet alle Team-Geräte ab. |
 | `DATABASE_URL` | – | wird in `docker-compose.yml` gesetzt | Nur für Betrieb ohne Docker relevant |
 
 Frontend-Variablen (`NEXT_PUBLIC_*`) werden **zur Build-Zeit** eingebrannt. Die `.env` steht in `.dockerignore`, darum gelten im Docker-Build die sicheren Standards:
@@ -106,12 +113,17 @@ Danach `nginx -t && systemctl reload nginx` bzw. `systemctl reload caddy`. Einen
 | `/join` | öffentlich | Ziel des QR-Codes: legt die Session an (`POST /api/session`). Bei vollem Limit erscheint der Limit-Screen. |
 | `/onboarding` | Session | Unternehmensanalyse |
 | `/overview`, `/opportunities`, `/opportunities/[id]`, `/acquisition`, `/acquisition/[id]`, `/settings` | Session | Ohne Session leitet der SessionGuard nach `/join` weiter. Die Daten-APIs sind serverseitig `protectedProcedure`. |
-| `/present` | öffentlich | Beamer-Ansicht; legt keine Session an. Ohne Backend-Endpunkt `presentation.stats` zeigt sie „Live-Daten sind noch nicht verfügbar“. `?demo=1` simuliert Teilnehmer rein clientseitig und ist sichtbar gekennzeichnet. |
-| `/pitch`, `/pitch/notes` | öffentlich | Pitch-Deck; Notizen nur in `?notes=1` bzw. im zweiten Fenster |
+| `/present`, `/present/*` | **Team** | Beamer und Control Room. Ohne Team-Cookie Weiterleitung auf `/team/login?next=…` (Next-Proxy `src/proxy.ts`), `X-Robots-Tag: noindex`. |
+| `/pitch`, `/pitch/*` | **Team** | Pitch-Deck und Sprechernotizen, Schutz wie `/present` |
+| `/team/login` | öffentlich, noindex | Team-Anmeldung |
+| `POST /api/team/login`, `POST /api/team/logout` | öffentlich | Team-Cookie setzen bzw. löschen (10 Versuche je IP in 15 min) |
+| `/robots.txt` | öffentlich | sperrt `/present`, `/pitch`, `/team`, `/api`, `/lab` |
 | `/lab/*` | **in Produktion 404** | Entwicklerseiten |
 | `GET /api/health` | öffentlich | Healthcheck (DB-Ping) |
-| `GET/POST/DELETE /api/session` | öffentlich | Session-Cookie: HttpOnly, SameSite=Lax, Secure |
+| `GET/POST/DELETE /api/session` | öffentlich | Session-Cookie: HttpOnly, SameSite=Lax, Secure. `POST` akzeptiert optional `{ "event": "<join-token>" }` (Zuordnung zur offenen Präsentation). 429 enthält `maxActiveSessions`. |
 | `/api/trpc/*` | Session | Company, Tender (inkl. TED-Import), Matching, Opportunity, Acquisition |
+| `/api/trpc/team.*` | Team | Control Room und Beamer (siehe `docs/HACKATHON_PLAN.md`) |
+| `/api/trpc/event.resolve` | öffentlich | ob ein Join-Token Teilnehmer annimmt (60 Abfragen/min je IP) |
 
 Sicherheitshinweise:
 
@@ -121,6 +133,39 @@ Sicherheitshinweise:
 ## 6. Authentifizierung
 
 Es gibt keine Benutzerkonten. Jeder Teilnehmer erhält beim Öffnen von `/join` eine anonyme Browser-Session. Der Token liegt im HttpOnly-Cookie, die Session in PostgreSQL. Sie gilt `SESSION_TTL_HOURS` lang. Abgelaufene Sessions zählen nicht zum Limit.
+
+## 6a. Team-Zugang (Beamer, Control Room, Pitch)
+
+1. Passwort-Hash erzeugen (Passwort ≥ 12 Zeichen, wird nur über stdin gelesen):
+
+   ```bash
+   read -rs PW; printf '%s' "$PW" | node scripts/team-password-hash.mjs; unset PW
+   ```
+
+2. In die `.env` auf dem Server eintragen. Der Hash enthält `$`, darum **in einfachen Anführungszeichen**
+   (Docker Compose interpoliert sonst):
+
+   ```
+   TEAM_PASSWORD_HASH='scrypt$32768$8$1$…$…'
+   TEAM_COOKIE_SECRET='<openssl rand -base64 48>'
+   ```
+
+   Für `next dev` mit `.env.local` die Dollarzeichen stattdessen als `\$` maskieren (Next expandiert Variablen,
+   auch in einfachen Anführungszeichen).
+3. `docker compose up -d app` und `/present` aufrufen: Weiterleitung auf `/team/login`, nach Anmeldung zurück.
+
+Das Cookie `foresight_team` gilt 12 Stunden (HttpOnly, SameSite=Strict, Secure). Ein neues Passwort oder ein
+neues Secret macht alle bestehenden Team-Cookies ungültig. Fehlt eine der Variablen, ist der Team-Bereich
+gesperrt (die Teilnehmer-App bleibt nutzbar).
+
+## 6b. Live-Präsentation: Ablauf im Betrieb
+
+- Control Room: `team.events.prepare({ title })` legt eine neue, leere Session an (alte wird archiviert). Der QR-Code
+  zeigt `PUBLIC_BASE_URL/join?event=<token>`.
+- Teilnehmer: `/join?event=…` → Session → Unternehmen → KI-Profil → `matching.autoStart` (Hintergrund).
+- `team.events.close()` nimmt keine neuen Teilnehmer mehr an; bestehende laufen weiter.
+- Nach einem Neustart der App werden laufende Profil-/Matching-Schritte als „Unterbrochen“ markiert;
+  Teilnehmer können sie neu starten.
 
 ## 7. QR-Code und Join-URL
 
