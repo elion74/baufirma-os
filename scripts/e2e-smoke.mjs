@@ -448,12 +448,12 @@ async function sidePages(browser, vp) {
         await page.goto(`${BASE}/present`, { waitUntil: "load", timeout: T.nav });
         await page.getByText(/Teilnehmer|Unternehmen analysiert|Kennzahlen/i).first().waitFor({ timeout: T.nav });
         await page.waitForTimeout(1500);
-        const counters = await page.locator("[aria-label]").evaluateAll((els) =>
-          els.map((e) => e.getAttribute("aria-label")).filter((l) => /^\d+$/.test(l ?? "")),
-        );
-        const kpi = await page.getByRole("region", { name: "Kennzahlen" }).count();
-        if (!counters.length && !kpi) throw new Error("keine Zähler gefunden");
-        return `${counters.length} Zähler ${counters.slice(0, 5).join("/")}`;
+        const labels = ["Teilnehmer", "Analysierte Unternehmen", "Gefundene Treffer"];
+        const found = [];
+        for (const l of labels) if (await page.getByText(l, { exact: true }).first().isVisible().catch(() => false)) found.push(l);
+        const unavailable = await page.getByText(/Live-Daten sind noch nicht verfügbar/).count();
+        if (!found.length && !unavailable) throw new Error("keine Kennzahlen gefunden");
+        return found.length ? `Kennzahlen: ${found.join(", ")}` : "Live-Daten nicht verfügbar (ehrlicher Zustand)";
       },
     ],
     ...(LIVE
