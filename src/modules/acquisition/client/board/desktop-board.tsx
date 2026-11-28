@@ -164,8 +164,8 @@ export function DesktopBoard({
         },
       }}
     >
-      <div className="overflow-x-auto overscroll-x-contain pb-2 lg:overflow-visible">
-        <div className="grid min-w-max grid-cols-[repeat(4,17rem)_repeat(2,13.5rem)] lg:min-w-0 lg:grid-cols-[repeat(4,minmax(0,1fr))_repeat(2,minmax(0,0.92fr))]">
+      <div className="overflow-x-auto overscroll-x-contain pb-2 xl:overflow-visible">
+        <div className="grid min-w-max grid-cols-[repeat(4,17rem)_repeat(2,13.5rem)] xl:min-w-0 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(2,minmax(0,0.92fr))]">
           {/* Legende wie im Planrand: laufende Phasen | Ergebnis */}
           <p className="label-mono text-steel col-span-4 flex items-center gap-2 pb-1.5 !text-[0.625rem]" aria-hidden="true">
             <span>Phasen 01–04</span>
@@ -244,7 +244,7 @@ function Column({
           {ids.length === 0 && (
             <div
               className={cn(
-                "text-steel grid min-h-24 place-items-center rounded-[3px] border border-dashed text-center font-mono text-[0.6875rem]",
+                "text-steel grid min-h-24 place-items-center rounded-[3px] border border-dashed px-3 text-center text-xs",
                 active ? "border-[var(--mark)] text-[var(--mark-ink)]" : "border-rule",
               )}
             >

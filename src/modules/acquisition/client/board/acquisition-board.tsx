@@ -12,9 +12,11 @@ import {
   boardStatusOf,
   RESULT_STATUSES,
   statusFull,
+  statusLabel,
   type BoardStatus,
 } from "../status";
-import { DesktopBoard } from "./desktop-board";
+import { cn } from "@/shared/lib/utils";
+import { ColumnHeader, DesktopBoard } from "./desktop-board";
 import { MobileBoard } from "./mobile-board";
 import { tenderDeadline } from "./parts";
 import { toast } from "sonner";
@@ -94,47 +96,106 @@ function BoardHeader({ items, loading }: { items: Opportunity[]; loading: boolea
         <p className="label-mono text-steel">02 · Akquise</p>
         <h1 className="font-display mt-1 text-[2rem] leading-none font-semibold md:text-[2.5rem]">Akquise-Pipeline</h1>
         <p className="text-ink-2 mt-2 max-w-prose text-sm">
-          Übernommene Chancen von der Prüfung bis zum Zuschlag.{" "}
-          <span className="hidden md:inline">Karten ziehen oder über „Status ändern“ verschieben.</span>
-          <span className="md:hidden">Phase wählen, Karten über „Status ändern“ verschieben.</span>
+          Übernommene Chancen von der Prüfung bis zum Zuschlag.
+          {items.length > 0 && (
+            <>
+              {" "}
+              <span className="hidden md:inline">Karten ziehen oder über „Status ändern“ verschieben.</span>
+              <span className="md:hidden">Phase wählen, Karten über „Status ändern“ verschieben.</span>
+            </>
+          )}
         </p>
       </div>
-      <dl className="border-rule bg-card grid grid-cols-3 rounded-[3px] border md:max-w-md lg:min-w-[22rem]" aria-busy={loading}>
-        {stats.map((s, i) => (
-          <div key={s.label} className={i > 0 ? "border-rule border-l px-3 py-2" : "px-3 py-2"}>
-            <dt className="label-mono text-steel !text-[0.625rem] whitespace-nowrap">{s.label}</dt>
-            <dd
-              className={
-                "font-display mt-0.5 text-2xl leading-none font-semibold tabular-nums " +
-                (s.alert ? "text-deadline-urgent" : "text-ink")
-              }
-            >
-              {loading ? "–" : s.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {!loading && items.length > 0 && (
+        <dl className="border-rule bg-card grid grid-cols-3 rounded-[3px] border md:max-w-md lg:min-w-[22rem]">
+          {stats.map((s, i) => (
+            <div key={s.label} className={i > 0 ? "border-rule border-l px-3 py-2" : "px-3 py-2"}>
+              <dt className="label-mono text-steel !text-[0.625rem] whitespace-nowrap">{s.label}</dt>
+              <dd
+                className={
+                  "font-display mt-0.5 text-2xl leading-none font-semibold tabular-nums " +
+                  (s.alert ? "text-deadline-urgent" : "text-ink")
+                }
+              >
+                {s.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </header>
   );
 }
 
+/** Leere Pipeline: die sechs Phasen bleiben sichtbar, Phase 01 trägt die einzige Einladung. */
 function EmptyState() {
+  const invite = (
+    <>
+      <p className="text-ink text-sm leading-snug">
+        Übernehmen Sie Chancen aus der Liste – sie erscheinen hier in Phase {STATUS_CODE.interesting}.
+      </p>
+      <Link
+        href="/opportunities"
+        className="text-ink mt-2 inline-flex items-center gap-1.5 text-sm font-medium underline decoration-[var(--mark)] decoration-2 underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-[var(--mark-ink)]"
+      >
+        Zu den Chancen <span aria-hidden="true">→</span>
+      </Link>
+    </>
+  );
   return (
-    <div className="border-rule bg-plan-grid relative grid min-h-[22rem] place-items-center overflow-hidden rounded-[3px] border border-dashed px-6 text-center">
-      <div className="bg-paper border-rule max-w-sm rounded-[3px] border px-6 py-6">
-        <p className="label-mono text-steel">Pipeline · leer</p>
-        <h2 className="font-display mt-2 text-2xl font-semibold">Noch keine Chancen übernommen</h2>
-        <p className="text-ink-2 mt-2 text-sm">
-          Übernehmen Sie passende Ausschreibungen aus der Chancen-Liste. Sie erscheinen dann hier in Phase {STATUS_CODE.interesting}.
-        </p>
-        <Link
-          href="/opportunities"
-          className="bg-ink text-paper mt-5 inline-flex h-9 items-center gap-2 rounded-[2px] px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--mark-ink)] focus-visible:ring-offset-2"
-        >
-          Zu den Chancen <span aria-hidden="true">→</span>
-        </Link>
+    <section aria-label="Pipeline ist leer">
+      <h2 className="sr-only">Noch keine Chancen übernommen</h2>
+      {/* Tablet/Desktop: Phasenraster */}
+      <div className="hidden overflow-x-auto pb-2 md:block lg:overflow-visible">
+        <div className="grid min-w-max grid-cols-[repeat(4,12rem)_repeat(2,10rem)] lg:min-w-0 lg:grid-cols-[repeat(4,minmax(0,1fr))_repeat(2,minmax(0,0.92fr))]">
+          <p className="label-mono text-steel col-span-4 flex items-center gap-2 pb-1.5 !text-[0.625rem]" aria-hidden="true">
+            <span>Phasen 01–04</span>
+            <span className="bg-rule h-px flex-1" />
+          </p>
+          <p className="label-mono text-steel col-span-2 flex items-center gap-2 pb-1.5 pl-3 !text-[0.625rem]" aria-hidden="true">
+            <span>Ergebnis</span>
+            <span className="bg-rule h-px flex-1" />
+          </p>
+          {STATUS_ORDER.map((s, i) => (
+            <div
+              key={s}
+              className={cn(
+                "border-rule flex min-h-[19rem] flex-col border-r",
+                i === 0 && "border-l",
+                RESULT_STATUSES.includes(s) && "bg-[color-mix(in_srgb,var(--concrete)_45%,transparent)]",
+                s === "won" && "ml-3 border-l",
+              )}
+            >
+              <ColumnHeader status={s} count={0} />
+              <div className="flex flex-1 flex-col p-2">
+                {i === 0 ? (
+                  <div className="rounded-[3px] border border-dashed border-[color-mix(in_srgb,var(--mark)_55%,transparent)] bg-card px-3 py-3">
+                    {invite}
+                  </div>
+                ) : (
+                  <div className="border-rule/70 h-24 rounded-[3px] border border-dashed" aria-hidden="true" />
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+      {/* Mobile: Einladung + Phasenliste */}
+      <div className="md:hidden">
+        <div className="bg-card rounded-[3px] border border-dashed border-[color-mix(in_srgb,var(--mark)_55%,transparent)] px-4 py-3">
+          {invite}
+        </div>
+        <ol className="border-rule mt-4 border-t" aria-label="Phasen der Pipeline">
+          {STATUS_ORDER.map((s) => (
+            <li key={s} className="border-rule flex items-center gap-3 border-b py-2">
+              <span className="font-display text-steel w-7 text-xl leading-none font-semibold tabular-nums">{STATUS_CODE[s]}</span>
+              <span className="text-ink-2 flex-1 text-sm">{statusLabel(s)}</span>
+              <span className="text-steel font-mono text-[0.6875rem] tabular-nums">0</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }
 

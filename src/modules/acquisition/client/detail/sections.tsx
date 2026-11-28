@@ -80,7 +80,7 @@ export function NotesSection({ opp }: { opp: Opportunity }) {
           }}
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-steel hidden font-mono text-[0.6875rem] md:inline">Strg + Enter speichert</span>
+          <span className="text-steel hidden text-xs md:inline">Strg + Enter speichert</span>
           <button type="submit" className={cn(primaryBtn, "ml-auto")} disabled={!body.trim() || add.isPending}>
             {add.isPending ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Plus className="size-3.5" aria-hidden="true" />}
             Notiz speichern
@@ -132,7 +132,7 @@ export function DeadlinesSection({ opp }: { opp: Opportunity }) {
           ))}
         </ul>
       )}
-      <p className="text-steel mt-2 font-mono text-[0.6875rem]">Eigene Fristen folgen in einer späteren Version.</p>
+      <p className="text-steel mt-2 text-xs">Eigene Fristen folgen in einer späteren Version.</p>
     </Section>
   );
 }
@@ -200,7 +200,7 @@ export function ContactsSection({ opp }: { opp: Opportunity }) {
                     {c.phone}
                   </a>
                 )}
-                {!c.email && !c.phone && <span className="text-steel">keine Kontaktdaten</span>}
+                {!c.email && !c.phone && <span className="text-steel font-sans">keine Kontaktdaten</span>}
               </div>
             </li>
           ))}
@@ -231,7 +231,7 @@ export function ContactsSection({ opp }: { opp: Opportunity }) {
               Ansprechpartner speichern
             </button>
           </div>
-          <p className="text-steel font-mono text-[0.6875rem] sm:col-span-2">Nur eigene Angaben – Kontakte werden nie automatisch erzeugt.</p>
+          <p className="text-steel text-xs sm:col-span-2">Nur eigene Angaben – Kontakte werden nie automatisch erzeugt.</p>
         </form>
       )}
     </Section>
