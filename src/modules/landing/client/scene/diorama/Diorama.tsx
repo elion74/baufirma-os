@@ -248,7 +248,7 @@ function World({
     } else {
       const z = ZONES.find((q) => q.id === zone)!;
       out.target.set(...z.target);
-      out.pos.setFromSphericalCoords(z.dist * fit, 0.92, az).add(out.target);
+      out.pos.setFromSphericalCoords(z.dist * fit * 1.12, 0.84, az).add(out.target);
     }
   };
 
@@ -565,13 +565,14 @@ function Chips({
         const hl = highlights[z.id];
         if (!hl || hl.count <= 0) return null;
         const sel = selectedZone === z.id;
+        const recede = !!selectedZone && !sel;
         return (
           <div
             key={`${z.id}-${hl.count}-${hl.top}-${sel}-${compact}`}
             ref={(el) => {
               els.current[z.id] = el;
             }}
-            style={{ position: "absolute", left: 0, top: 0, visibility: "hidden", willChange: "transform" }}
+            style={{ position: "absolute", left: 0, top: 0, visibility: "hidden", willChange: "transform", opacity: recede ? 0.55 : 1, transition: "opacity 250ms ease", zIndex: sel ? 2 : 1 }}
           >
             <button
               type="button"
@@ -711,7 +712,7 @@ export function Diorama({
           style={{
             position: "absolute",
             left: narrow ? 8 : 14,
-            top: narrow ? 8 : 14,
+            bottom: narrow ? 8 : 14,
             display: "inline-flex",
             alignItems: "center",
             gap: 6,
