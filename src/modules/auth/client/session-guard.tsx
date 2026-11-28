@@ -24,7 +24,7 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
     else if (needsOnboarding) router.replace("/onboarding");
   }, [needsJoin, needsOnboarding, router]);
 
-  if (session.isError || company.isError) {
+  if (session.isError || company.isError || company.failureCount > 0) {
     return (
       <div className="grid min-h-[60dvh] place-items-center p-6 text-center">
         <div>

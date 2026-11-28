@@ -159,6 +159,14 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
                     <Unknown>Für diese Ausschreibung liegt noch keine KI-Bewertung vor.</Unknown>
                   </p>
                 )}
+                {m.recommendationText && (
+                  <div className="border-ink-2 bg-card mt-3 border-l-2 px-4 py-3">
+                    <p className="label-mono text-steel flex items-center gap-2">
+                      Empfehlung <RecommendationTag value={m.recommendation} className="h-5 font-sans normal-case tracking-normal" />
+                    </p>
+                    <p className="text-ink mt-1.5 text-sm leading-relaxed">{m.recommendationText}</p>
+                  </div>
+                )}
                 <p className="text-steel mt-2 text-xs">
                   Automatisch erstellt – vor einer Angebotsentscheidung fachlich prüfen.
                 </p>

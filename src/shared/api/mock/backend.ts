@@ -34,6 +34,8 @@ type State = {
   company: (CompanyProfile & { createdAtMs: number }) | null;
   coverLetters: Record<string, CoverLetter>;
   opportunities: Opportunity[];
+  /** nur ?scenario=firstrun*: Import/Matching wurden in diesem Mock ausgelöst */
+  firstRun?: { imported: boolean; matched: boolean };
 };
 
 const KEY = "foresight.mock.v1";
@@ -163,10 +165,29 @@ function buildMatch(company: CompanyProfile, t: Tender, opps: Opportunity[]): Ma
   };
 }
 
+/** ?scenario=firstrun → keine Matches bis runMatching; ?scenario=firstrun-fail → runMatching scheitert */
+const isFirstRun = () => scenario()?.startsWith("firstrun") ?? false;
+const firstRunPending = (s: State) => isFirstRun() && !s.firstRun?.matched;
+
 function allMatches(s: State): Match[] {
   if (!s.company || s.company.profileStatus !== "done") return [];
   if (scenario() === "empty") return [];
-  return TENDERS.map((t) => buildMatch(s.company!, t, s.opportunities));
+  if (firstRunPending(s)) return [];
+  const matches = TENDERS.map((t) => buildMatch(s.company!, t, s.opportunities));
+  // Erstlauf-Szenario ahmt den Live-Betrieb nach: keine Aufschlüsselung, Freitext-Empfehlung.
+  if (isFirstRun()) {
+    return matches.map((m) => ({
+      ...m,
+      scoreBreakdown: null,
+      recommendationText:
+        m.recommendation === "pursue"
+          ? "Angebot vorbereiten: Leistungsprofil und Region passen gut, Kapazität vorab prüfen."
+          : m.recommendation === "review"
+            ? "Unterlagen sichten und Eignung im Team abstimmen, bevor Aufwand in die Kalkulation fließt."
+            : "Nicht weiter verfolgen – zu geringe Überschneidung mit dem Leistungsprofil.",
+    }));
+  }
+  return matches;
 }
 
 function applyFilters(items: Match[], f: MatchFilters): Match[] {
@@ -344,6 +365,16 @@ const handlers: Handlers = {
     progressCompany(s);
     const all = allMatches(s);
     const items = applyFilters(all, input ?? {});
+    if (firstRunPending(s)) {
+      return {
+        items: [],
+        total: 0,
+        lastImport: s.firstRun?.imported
+          ? { id: "imp-fr", status: "succeeded", startedAt: now(), finishedAt: now(), fetched: 214, inserted: TENDERS.length, duplicates: 9, error: null }
+          : null,
+        matching: { status: "idle", candidates: null, scored: null, updatedAt: null },
+      };
+    }
     return {
       items,
       total: all.length,
@@ -370,12 +401,33 @@ const handlers: Handlers = {
     if (!m) throw new ApiError("Ausschreibung nicht gefunden", "NOT_FOUND");
     return m;
   },
-  "opportunities.runMatching": (_i, s) => ({
-    status: "done",
-    candidates: allMatches(s).length,
-    scored: allMatches(s).length,
-    updatedAt: now(),
-  }),
+  "opportunities.runMatching": async (_i, s) => {
+    if (isFirstRun()) {
+      await sleep(4000);
+      if (scenario() === "firstrun-fail") {
+        throw new ApiError("Gemini-Schlüssel fehlt – KI-Bewertung nicht möglich.", "PRECONDITION_FAILED");
+      }
+      s.firstRun = { imported: true, ...s.firstRun, matched: true };
+    }
+    return { status: "done", candidates: allMatches(s).length, scored: allMatches(s).length, updatedAt: now() };
+  },
+  "imports.trigger": async (_i, s) => {
+    if (isFirstRun()) {
+      await sleep(1500);
+      s.firstRun = { matched: false, ...s.firstRun, imported: true };
+      return { id: uid("imp"), status: "succeeded", startedAt: now(), finishedAt: now(), fetched: 214, inserted: TENDERS.length, duplicates: 9, error: null };
+    }
+    return {
+      id: uid("imp"),
+      status: "running",
+      startedAt: now(),
+      finishedAt: null,
+      fetched: 0,
+      inserted: 0,
+      duplicates: 0,
+      error: null,
+    };
+  },
 
   "imports.latest": () => ({
     id: "imp-1",
@@ -385,16 +437,6 @@ const handlers: Handlers = {
     fetched: 214,
     inserted: TENDERS.length,
     duplicates: 9,
-    error: null,
-  }),
-  "imports.trigger": () => ({
-    id: uid("imp"),
-    status: "running",
-    startedAt: now(),
-    finishedAt: null,
-    fetched: 0,
-    inserted: 0,
-    duplicates: 0,
     error: null,
   }),
 
