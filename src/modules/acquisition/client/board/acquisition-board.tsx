@@ -16,7 +16,14 @@ import {
   type BoardStatus,
 } from "../status";
 import { cn } from "@/shared/lib/utils";
-import { ColumnHeader, DesktopBoard } from "./desktop-board";
+import dynamic from "next/dynamic";
+import { ColumnHeader } from "./column-header";
+
+// Desktop-Board (mit @dnd-kit) nur auf großen Bildschirmen und erst bei Bedarf laden.
+const DesktopBoard = dynamic(() => import("./desktop-board").then((m) => m.DesktopBoard), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[60dvh] w-full rounded-[3px]" />,
+});
 import { MobileBoard } from "./mobile-board";
 import { tenderDeadline } from "./parts";
 import { toast } from "sonner";
