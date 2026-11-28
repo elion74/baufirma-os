@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { NotesWindow } from "@/modules/pitch/client/notes-window";
+import { NotesView } from "@/modules/presentation/client/notes/notes-view";
 
-export const metadata: Metadata = { title: "Pitch – Notizen" };
+export const metadata: Metadata = { title: "Sprechernotizen" };
 
-/** Sprechernotizen in eigenem Fenster; folgt /pitch über BroadcastChannel. */
+/** Sprechernotizen in eigenem Fenster; folgt /present (Server-Zustand + BroadcastChannel) und /pitch. */
 export default function PitchNotesPage() {
-  return <NotesWindow />;
+  return <NotesView />;
 }
