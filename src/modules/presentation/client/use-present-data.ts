@@ -22,10 +22,18 @@ export type Connection =
 const POLL_MS = 4000;
 const UNAVAILABLE_POLL_MS = 30_000;
 
+const POLL_DEMO_MS = 1000;
+
+let demoDirector: ((base: PublicStats) => PublicStats) | null = null;
+
 async function fetchStats(demo: boolean): Promise<PublicStats> {
   if (demo) {
-    const { mockCall } = await import("@/shared/api/mock/backend");
-    return mockCall("presentation.stats", undefined);
+    const [{ mockCall }, { createDemoDirector }] = await Promise.all([
+      import("@/shared/api/mock/backend"),
+      import("./demo-director"),
+    ]);
+    demoDirector ??= createDemoDirector();
+    return demoDirector(await mockCall("presentation.stats", undefined));
   }
   return callProcedure("presentation.stats", undefined);
 }
@@ -53,7 +61,11 @@ export function usePresentData(demo: boolean) {
     queryKey: ["presentation.stats", "present", source],
     queryFn: () => fetchStats(demo),
     refetchInterval: (q) =>
-      isUnsupported(q.state.error) ? UNAVAILABLE_POLL_MS : POLL_MS,
+      isUnsupported(q.state.error)
+        ? UNAVAILABLE_POLL_MS
+        : demo
+          ? POLL_DEMO_MS
+          : POLL_MS,
     refetchIntervalInBackground: true,
     staleTime: 0,
     // Wiederverbindung mit Backoff: 1,5 s → 3 s → 6 s → 12 s; danach übernimmt der Poll-Takt.
@@ -81,28 +93,45 @@ export function usePresentData(demo: boolean) {
 }
 
 /* ── Highlight-Ablauf ───────────────────────────────────────
- * Der erste Abruf gilt als Bestand. Jedes danach neu auftauchende Unternehmen
- * wird nacheinander vorgestellt: 5 s Ankunft („→ 3 passende Projekte“),
- * danach 4 s der stärkste Treffer. Ohne Kanten bleibt es bei „Analyse läuft …“. */
+ * Der erste Abruf gilt als Bestand. Jedes danach neu auftauchende Unternehmen wird
+ * einzeln vorgestellt (3,5 s: Punkt erscheint, Bögen werden gezogen, Bildunterschrift),
+ * danach wird es wieder ruhig. Kommen viele gleichzeitig, warten höchstens drei einzeln;
+ * alle weiteren werden zu einer Sammelmeldung („+2 weitere Unternehmen“) gebündelt.
+ * Ohne Kanten zeigt der Ablauf „Analyse läuft …“, bis Treffer da sind (max. 9 s). */
 
-export const ARRIVAL_MS = 5000;
-export const TENDER_MS = 4000;
-const ANALYSIS_TIMEOUT_MS = 45_000;
+export const SPOT_MS = 3500;
+const ANALYSIS_MAX_MS = 9000;
+const MAX_SINGLE = 3;
 
-export type Highlight = {
-  anonId: string;
-  phase: "analysing" | "arrival" | "tender";
-  /** zählt hoch, wenn die Phase neu beginnt – Schlüssel für Animationen */
-  seq: number;
+export type Highlight =
+  | {
+      kind: "company";
+      anonId: string;
+      phase: "analysing" | "arrival";
+      /** zählt hoch, wenn die Phase neu beginnt – Schlüssel für Animationen */
+      seq: number;
+    }
+  | { kind: "summary"; ids: string[]; seq: number };
+
+type Entry = { kind: "one"; id: string } | { kind: "many"; ids: string[] };
+
+export type HighlightState = {
+  current: Highlight | null;
+  /** noch nicht vorgestellte Unternehmen – bleiben bis zu ihrem Auftritt unsichtbar */
+  pending: string[];
 };
+
+type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+const EMPTY: HighlightState = { current: null, pending: [] };
 
 class HighlightStore {
   private seen = new Set<string>();
   private primed = false;
-  private queue: string[] = [];
-  private current: Highlight | null = null;
+  private queue: Entry[] = [];
+  private snapshot: HighlightState = EMPTY;
   private seq = 0;
-  private analysingSince = 0;
+  private since = 0;
   private stats: PublicStats | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<() => void>();
@@ -113,74 +142,73 @@ class HighlightStore {
       this.listeners.delete(l);
     };
   };
-  getSnapshot = () => this.current;
+  getSnapshot = () => this.snapshot;
 
-  private edgesOf(id: string) {
-    return this.stats?.edges.filter((e) => e.companyAnonId === id).length ?? 0;
+  private get current() {
+    return this.snapshot.current;
+  }
+
+  private hasEdges(id: string) {
+    return this.stats?.edges.some((e) => e.companyAnonId === id) ?? false;
   }
 
   ingest(stats: PublicStats) {
     this.stats = stats;
-    for (const c of stats.companyNodes) {
+    let changed = false;
+    for (const c of [...stats.companyNodes].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    )) {
       if (this.seen.has(c.anonId)) continue;
       this.seen.add(c.anonId);
-      if (this.primed) this.queue.push(c.anonId);
+      if (!this.primed) continue;
+      changed = true;
+      const singles = this.queue.filter((e) => e.kind === "one").length;
+      const last = this.queue.at(-1);
+      if (singles < MAX_SINGLE && last?.kind !== "many")
+        this.queue.push({ kind: "one", id: c.anonId });
+      else if (last?.kind === "many") last.ids.push(c.anonId);
+      else this.queue.push({ kind: "many", ids: [c.anonId] });
     }
     this.primed = true;
-    // Nah an Echtzeit bleiben: höchstens zwei warten.
-    if (this.queue.length > 2) this.queue = this.queue.slice(-2);
-    // Analyse fertig geworden → Ankunft mit Trefferzahl zeigen
-    if (
-      this.current?.phase === "analysing" &&
-      this.edgesOf(this.current.anonId) > 0
-    ) {
-      this.set({ anonId: this.current.anonId, phase: "arrival" });
-    } else if (!this.current) {
-      this.next();
+
+    const cur = this.current;
+    if (cur?.kind === "company" && cur.phase === "analysing") {
+      if (this.hasEdges(cur.anonId)) return this.show({ ...cur, phase: "arrival" });
+      if (this.queue.length && Date.now() - this.since > SPOT_MS) return this.next();
     }
+    if (!cur) return this.next();
+    if (changed) this.publish(cur);
   }
 
-  private set(h: Omit<Highlight, "seq"> | null) {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    this.current = h ? { ...h, seq: ++this.seq } : null;
-    if (h?.phase === "arrival")
-      this.timer = setTimeout(() => this.afterArrival(), ARRIVAL_MS);
-    if (h?.phase === "tender")
-      this.timer = setTimeout(() => this.next(), TENDER_MS);
-    if (h?.phase === "analysing") {
-      this.analysingSince = Date.now();
-      this.timer = setTimeout(() => this.next(), ANALYSIS_TIMEOUT_MS);
-    }
+  private pendingIds() {
+    return this.queue.flatMap((e) => (e.kind === "one" ? [e.id] : e.ids));
+  }
+
+  private publish(current: Highlight | null) {
+    this.snapshot = { current, pending: this.pendingIds() };
     this.listeners.forEach((l) => l());
   }
 
-  private afterArrival() {
-    const id = this.current?.anonId;
-    if (!id) return this.next();
-    const strong = this.stats?.edges.some((e) => e.companyAnonId === id);
-    if (strong) this.set({ anonId: id, phase: "tender" });
-    else this.next();
+  private show(h: DistOmit<Highlight, "seq"> | null) {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    const current = h ? ({ ...h, seq: ++this.seq } as Highlight) : null;
+    this.since = Date.now();
+    if (current?.kind === "company" && current.phase === "analysing")
+      this.timer = setTimeout(() => this.next(), ANALYSIS_MAX_MS);
+    else if (current) this.timer = setTimeout(() => this.next(), SPOT_MS);
+    this.publish(current);
   }
 
   private next() {
-    const id = this.queue.shift();
-    if (!id) return this.set(null);
-    this.set({
-      anonId: id,
-      phase: this.edgesOf(id) > 0 ? "arrival" : "analysing",
+    const e = this.queue.shift();
+    if (!e) return this.show(null);
+    if (e.kind === "many") return this.show({ kind: "summary", ids: e.ids });
+    this.show({
+      kind: "company",
+      anonId: e.id,
+      phase: this.hasEdges(e.id) ? "arrival" : "analysing",
     });
-  }
-
-  /** Ein wartendes neueres Unternehmen beendet eine lange Analyse-Anzeige. */
-  tick() {
-    if (
-      this.current?.phase === "analysing" &&
-      this.queue.length &&
-      Date.now() - this.analysingSince > ARRIVAL_MS
-    ) {
-      this.next();
-    }
   }
 
   dispose() {
@@ -190,19 +218,16 @@ class HighlightStore {
 
 export function useHighlight(stats: PublicStats | undefined) {
   const [store] = useState(() => new HighlightStore());
-  const current = useSyncExternalStore(
+  const state = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
-    () => null,
+    () => EMPTY,
   );
   useEffect(() => {
-    if (stats) {
-      store.ingest(stats);
-      store.tick();
-    }
+    if (stats) store.ingest(stats);
   }, [stats, store]);
   useEffect(() => () => store.dispose(), [store]);
-  return current;
+  return state;
 }
 
 /* ── Abgeleitete Angaben ────────────────────────────────── */
@@ -215,15 +240,6 @@ export function companyLabel(c: {
     c.serviceClass ?? "Bauunternehmen",
     c.bundesland ?? "Region unbekannt",
   ].join(" · ");
-}
-
-/** Stärkster Treffer eines Unternehmens: strong-Kante zuerst, sonst die erste. */
-export function strongestTender(stats: PublicStats, anonId: string) {
-  const edges = stats.edges.filter((e) => e.companyAnonId === anonId);
-  const top = edges.find((e) => e.strong) ?? edges[0];
-  return top
-    ? (stats.tenderNodes.find((t) => t.id === top.tenderId) ?? null)
-    : null;
 }
 
 export function matchCount(stats: PublicStats, anonId: string) {
