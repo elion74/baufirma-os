@@ -4,7 +4,7 @@ import type { ZoneId } from "../diorama";
  * Lageplan des Modells (1 Einheit ≈ 1 m, x = Ost, z = Süd/vorn, y = oben).
  * Platte 150 × 96, Geländeoberkante y = 0.
  */
-export const PLATE = { w: 150, d: 96, x0: -75, x1: 75, z0: -48, z1: 48, base: -6.4 };
+export const PLATE = { w: 150, d: 96, x0: -75, x1: 75, z0: -48, z1: 48, base: -5.4 };
 
 /** Flusslauf (Nord → Süd), Mittellinie x(z). */
 export const riverX = (z: number) => -46 + Math.sin(z * 0.045 + 0.4) * 5 + z * 0.12;

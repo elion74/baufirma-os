@@ -93,8 +93,10 @@ function terrain(b: GeoBuilder, res: number) {
   side(() => PLATE.x1, (u) => PLATE.z1 - u * PLATE.d);
   side(() => PLATE.x0, (u) => PLATE.z0 + u * PLATE.d);
   // Sockel (weiß, leicht überstehend, mit Schattenfuge)
-  b.box(0, PLATE.base - 0.35, 0, PLATE.w - 0.6, 0.35, PLATE.d - 0.6, D.anthracite);
-  b.box(0, PLATE.base - 3.2, 0, PLATE.w + 2.4, 2.85, PLATE.d + 2.4, D.white);
+  // schmale Schattenfuge + dünne, helle Sockelplatte mit Fase
+  b.box(0, PLATE.base - 0.22, 0, PLATE.w - 0.5, 0.22, PLATE.d - 0.5, "#8E8C87");
+  b.box(0, PLATE.base - 1.6, 0, PLATE.w + 1.6, 1.1, PLATE.d + 1.6, D.white);
+  b.box(0, PLATE.base - 0.5, 0, PLATE.w + 1.2, 0.28, PLATE.d + 1.2, "#F6F4EF");
 }
 
 /* ────────────────────────── Kontext ────────────────────────── */

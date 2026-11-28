@@ -38,7 +38,7 @@ export function NextSteps({ matches }: { matches: Match[] }) {
   const top3 = matches.slice(0, 3);
   if (matches.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3.5 px-2.5 py-3.5">
+    <div className="flex flex-col gap-3 px-2.5 py-3">
       <section aria-labelledby="ov-next">
         <h3
           id="ov-next"
@@ -60,12 +60,15 @@ export function NextSteps({ matches }: { matches: Match[] }) {
           <Link
             href={`/opportunities/${next.id}`}
             title={next.tender.title}
-            className="hover:bg-muted/60 -mx-2.5 block rounded-md px-2.5 py-1 transition-colors"
+            className="hover:bg-muted/60 -mx-2.5 flex items-baseline gap-3 rounded-md px-2.5 py-1 transition-colors"
           >
-            <span className="line-clamp-1 text-sm font-medium">
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">
               {next.tender.title}
             </span>
-            <DeadlineStatus deadline={next.tender.deadline} className="mt-1" />
+            <DeadlineStatus
+              deadline={next.tender.deadline}
+              className="shrink-0 text-xs"
+            />
           </Link>
         </section>
       )}
@@ -83,7 +86,7 @@ export function NextSteps({ matches }: { matches: Match[] }) {
               <Link
                 href={`/opportunities/${m.id}`}
                 title={m.tender.title}
-                className="hover:bg-muted/60 flex items-center gap-3 rounded-md px-2.5 py-1 transition-colors"
+                className="hover:bg-muted/60 flex items-center gap-3 rounded-md px-2.5 py-0.5 transition-colors"
               >
                 <Score score={m.score} />
                 <span className="line-clamp-1 min-w-0 flex-1 text-sm leading-snug">
