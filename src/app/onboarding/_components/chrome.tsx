@@ -1,100 +1,110 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { SurveyMark } from "@/modules/company/client/components/survey-mark";
 import { cn } from "@/shared/lib/utils";
 
-export const STEPS = [
-  { n: 1, code: "01", label: "Unternehmen" },
-  { n: 2, code: "02", label: "Standort & Radius" },
-  { n: 3, code: "03", label: "Leistungen" },
-  { n: 4, code: "04", label: "Analyse" },
-] as const;
+export const STEP_LABELS = ["Ihr Unternehmen", "Analyse", "Profil bestätigen"] as const;
 
-export function TopBar({ step, editHref }: { step: number; editHref?: string }) {
+/** Seitenrahmen: schlanke Kopfzeile, eine zentrierte Spalte. */
+export function Shell({
+  step,
+  backHref,
+  children,
+}: {
+  /** 1–3; `null` blendet die Schrittanzeige aus (Bearbeiten, Laden) */
+  step: 1 | 2 | 3 | null;
+  backHref?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <header className="border-rule bg-paper sticky top-0 z-30 border-b">
-      <div className="mx-auto flex h-14 max-w-[1320px] items-center justify-between gap-4 px-5 lg:px-10">
-        <Link href="/" className="flex items-center gap-2.5">
-          <SurveyMark className="text-mark-ink size-[18px]" />
-          <span className="font-display text-xl font-semibold tracking-tight">Foresight</span>
-        </Link>
-        <div className="flex items-center gap-5">
-          {editHref && (
-            <Link href={editHref} className="text-ink-2 hidden text-sm underline-offset-4 hover:underline sm:inline">
-              Zurück zu den Chancen
+    <div className="bg-background text-foreground flex min-h-dvh flex-col">
+      <header className="bg-background/95 sticky top-0 z-30 border-b">
+        <div className="mx-auto flex h-14 max-w-[40rem] items-center justify-between gap-4 px-6">
+          <Link href="/" className="text-[0.9375rem] font-semibold tracking-[-0.01em]">
+            Foresight
+          </Link>
+          {backHref ? (
+            <Link
+              href={backHref}
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm transition-colors"
+            >
+              <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
+              Zur Übersicht
             </Link>
-          )}
-          <span className="label-mono text-steel tabular">
-            <span className="text-ink mr-2 sm:hidden">{STEPS[step - 1]?.label}</span>
-            <span className="max-sm:hidden">Blatt </span><span className="text-ink">{String(step).padStart(2, "0")}</span> / 04
-          </span>
+          ) : step ? (
+            <StepIndicator step={step} />
+          ) : null}
         </div>
-      </div>
-      <Stepper step={step} />
-    </header>
-  );
-}
-
-function Stepper({ step }: { step: number }) {
-  return (
-    <nav aria-label="Fortschritt" className="mx-auto max-w-[1320px] px-5 lg:px-10">
-      <ol className="grid grid-cols-4 gap-1.5 pb-3 sm:gap-3">
-        {STEPS.map((s) => {
-          const state = s.n < step ? "done" : s.n === step ? "current" : "todo";
-          return (
-            <li key={s.n} aria-current={state === "current" ? "step" : undefined} className="min-w-0">
-              <span
-                className={cn(
-                  "block h-[3px] rounded-[1px]",
-                  state === "done" && "bg-ink",
-                  state === "current" && "bg-mark",
-                  state === "todo" && "bg-rule",
-                )}
-              />
-              <span
-                className={cn(
-                  "mt-1.5 flex items-baseline gap-1.5 truncate font-mono text-[0.6875rem] tracking-[0.06em] uppercase",
-                  state === "todo" ? "text-steel" : "text-ink",
-                  "max-sm:[&>.l]:hidden",
-                )}
-              >
-                <span className={state === "current" ? "text-mark-ink" : undefined}>{s.code}</span>
-                <span className="l truncate">{s.label}</span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
-/** Aktionsleiste: auf Mobil sticky am unteren Rand, auf Desktop im Fluss. */
-export function ActionBar({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        "border-rule bg-paper/95 sticky bottom-0 z-20 -mx-5 mt-6 border-t sm:mt-10 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm",
-        "lg:static lg:mx-0 lg:mt-12 lg:border-t lg:bg-transparent lg:px-0 lg:pt-6 lg:pb-0 lg:backdrop-blur-none",
-        className,
-      )}
-    >
-      <div className="flex items-center gap-3">{children}</div>
+      </header>
+      <main className="mx-auto flex w-full max-w-[40rem] flex-1 flex-col px-6 pt-8 sm:pt-14">{children}</main>
     </div>
   );
 }
 
-export function PrimaryButton({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"button">) {
+function StepIndicator({ step }: { step: 1 | 2 | 3 }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-muted-foreground text-[0.8125rem] tabular-nums">
+        Schritt {step} von 3
+      </span>
+      <ol className="flex gap-1" aria-hidden>
+        {[1, 2, 3].map((n) => (
+          <li
+            key={n}
+            className={cn(
+              "h-1 w-5 rounded-full transition-colors duration-200",
+              n <= step ? "bg-brand" : "bg-border",
+            )}
+          />
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function PageTitle({ title, text }: { title: string; text?: React.ReactNode }) {
+  return (
+    <div>
+      <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2rem]">{title}</h1>
+      {text && <p className="text-muted-foreground mt-2 text-[0.9375rem] leading-[1.55]">{text}</p>}
+    </div>
+  );
+}
+
+/**
+ * Aktionsleiste. Mobil: nur die Hauptaktion klebt am unteren Rand, die Nebenaktion steht
+ * davor im Fluss. Ab sm: beide nebeneinander unter dem Inhalt.
+ */
+export function ActionBar({ primary, secondary }: { primary: React.ReactNode; secondary?: React.ReactNode }) {
+  return (
+    <>
+      {secondary ? (
+        <div className="mt-6 flex justify-center sm:hidden">{secondary}</div>
+      ) : (
+        <div aria-hidden className="h-6 shrink-0 sm:hidden" />
+      )}
+      <div
+        className={cn(
+          "bg-background sticky bottom-0 z-20 -mx-6 mt-auto border-t px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+          "sm:static sm:mx-0 sm:mt-10 sm:border-t-0 sm:px-0 sm:pt-0 sm:pb-16",
+        )}
+      >
+        <div className="flex items-center gap-2">
+          {primary}
+          {secondary && <div className="max-sm:hidden">{secondary}</div>}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function PrimaryButton({ children, className, ...props }: React.ComponentProps<"button">) {
   return (
     <button
       {...props}
       className={cn(
-        "bg-ink text-paper hover:bg-ink-2 inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-[3px] px-5 whitespace-nowrap text-base font-medium transition-colors disabled:opacity-60 lg:flex-none lg:min-w-[12rem]",
+        "bg-brand hover:bg-brand-600 inline-flex h-12 w-full items-center justify-center gap-2 rounded-md px-5 text-[0.9375rem] font-medium whitespace-nowrap text-white transition-colors duration-150 disabled:opacity-60 sm:h-11 sm:w-auto",
         className,
       )}
     >
@@ -108,7 +118,7 @@ export function SecondaryButton({ children, className, ...props }: React.Compone
     <button
       {...props}
       className={cn(
-        "border-rule text-ink hover:border-ink inline-flex h-12 items-center justify-center gap-2 rounded-[3px] border px-4 text-base transition-colors disabled:opacity-50",
+        "text-muted-foreground hover:text-foreground hover:bg-muted inline-flex h-11 items-center justify-center gap-2 rounded-md px-3 text-[0.9375rem] transition-colors duration-150 disabled:opacity-50",
         className,
       )}
     >
@@ -117,52 +127,65 @@ export function SecondaryButton({ children, className, ...props }: React.Compone
   );
 }
 
-export function StepIntro({ code, title, text }: { code: string; title: string; text: React.ReactNode }) {
-  return (
-    <div>
-      <p className="label-mono text-mark-ink">Schritt {code}</p>
-      <h1 className="font-display mt-1.5 text-[2rem] leading-[0.95] font-semibold tracking-tight sm:mt-2 sm:text-[2.5rem] lg:text-[3rem]">
-        {title}
-      </h1>
-      <p className="text-ink-2 mt-2 max-w-[34rem] text-[0.9375rem] leading-relaxed sm:mt-3">{text}</p>
-    </div>
-  );
-}
-
 export function Field({
   label,
   hint,
   error,
   htmlFor,
-  children,
   optional,
+  children,
 }: {
   label: string;
   hint?: string;
   error?: string;
   htmlFor?: string;
-  children: React.ReactNode;
   optional?: boolean;
+  children: React.ReactNode;
 }) {
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-3 sm:mb-2">
-        <label htmlFor={htmlFor} className="label-mono text-ink">
+      <div className="mb-1.5 flex items-baseline gap-2">
+        <label htmlFor={htmlFor} className="text-foreground text-[0.8125rem] font-medium">
           {label}
         </label>
-        {optional && <span className="label-mono text-steel">optional</span>}
+        {optional && <span className="text-muted-foreground text-[0.8125rem]">optional</span>}
       </div>
       {children}
       {error ? (
-        <p id={htmlFor ? `${htmlFor}-error` : undefined} role="alert" className="text-deadline-urgent mt-2 text-sm">
+        <p id={htmlFor ? `${htmlFor}-error` : undefined} role="alert" className="text-danger mt-1.5 text-[0.8125rem]">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-steel mt-1.5 text-[0.8125rem] sm:mt-2 sm:text-sm">{hint}</p>
+        <p className="text-muted-foreground mt-1.5 text-[0.8125rem]">{hint}</p>
       ) : null}
     </div>
   );
 }
 
 export const inputClass =
-  "border-rule focus:border-ink placeholder:text-steel h-11 w-full rounded-[3px] sm:h-12 border bg-[#fbfaf7] px-3.5 text-base outline-none transition-colors aria-invalid:border-deadline-urgent";
+  "bg-card placeholder:text-muted-foreground focus:border-ring h-11 w-full rounded-md border px-3 text-base outline-none transition-colors duration-150 aria-invalid:border-danger sm:text-[0.9375rem]";
+
+/** Kleiner Kreis-Spinner; bei reduzierter Bewegung statisch. */
+export function Spinner({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "border-border border-t-brand inline-block size-4 shrink-0 rounded-full border-2 motion-safe:animate-spin",
+        className,
+      )}
+    />
+  );
+}
+
+/** Fokussiert ein Feld (oder die erste Schaltfläche einer Gruppe) und scrollt es mittig ins Bild. */
+export function focusField(id: string) {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const target = el.matches("input, button, textarea") ? el : el.querySelector<HTMLElement>("input, button");
+    (target ?? el).focus({ preventScroll: true });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  });
+}

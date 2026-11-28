@@ -17,7 +17,11 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
   const state = session.data?.status;
   const needsJoin = state === "none" || state === "limit_reached";
   const needsOnboarding =
-    state === "active" && company.isSuccess && (!company.data || !company.data.confirmed || (company.data.profileStatus !== "done" && company.data.profileStatus !== "failed"));
+    state === "active" &&
+    company.isSuccess &&
+    (!company.data ||
+      !company.data.confirmed ||
+      (company.data.profileStatus !== "done" && company.data.profileStatus !== "failed"));
 
   useEffect(() => {
     if (needsJoin) router.replace("/join");
@@ -26,11 +30,15 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
 
   if (session.isError || company.isError || company.failureCount > 0) {
     return (
-      <div className="grid min-h-[60dvh] place-items-center p-6 text-center">
-        <div>
-          <p className="label-mono text-steel">Verbindung</p>
-          <p className="mt-2 text-lg">Der Server ist gerade nicht erreichbar.</p>
-          <button className="mt-4 underline underline-offset-4" onClick={() => (session.isError ? session.refetch() : company.refetch())}>
+      <div className="grid min-h-[60dvh] place-items-center p-6" role="alert">
+        <div className="max-w-xs text-center">
+          <p className="text-[0.9375rem] font-medium">Keine Verbindung zum Server</p>
+          <p className="text-muted-foreground mt-1 text-[0.8125rem]">Bitte versuchen Sie es in einem Moment noch einmal.</p>
+          <button
+            type="button"
+            className="bg-card hover:bg-muted mt-4 inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium transition-colors duration-150"
+            onClick={() => (session.isError ? session.refetch() : company.refetch())}
+          >
             Erneut versuchen
           </button>
         </div>
@@ -40,7 +48,11 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
   if (!session.data || needsJoin || needsOnboarding || company.isPending) {
     return (
       <div className="grid min-h-[60dvh] place-items-center" aria-busy="true" aria-live="polite">
-        <span className="label-mono text-steel animate-pulse">Session wird geprüft …</span>
+        <span className="sr-only">Wird geladen …</span>
+        <span
+          aria-hidden
+          className="border-border border-t-brand size-5 rounded-full border-2 motion-safe:animate-spin"
+        />
       </div>
     );
   }
