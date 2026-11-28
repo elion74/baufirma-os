@@ -1,24 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { OpportunityMapProps } from "../map/types";
 import { cn } from "@/shared/lib/utils";
 
-/*
- * ─── TODO(orchestrator, beim Merge von WP3 aktivieren) ───────────────────────
- * Die Karte (WP3) liegt nach dem Merge unter src/modules/opportunities/client/map/index.tsx.
- * Dann diese Zeilen einkommentieren und den Platzhalter in <MapSlot> durch <OpportunityMap {...props} /> ersetzen:
- *
- *   import dynamic from "next/dynamic";
- *   const OpportunityMap = dynamic(() => import("@/modules/opportunities/client/map"), {
- *     ssr: false,
- *     loading: () => <MapPlaceholder label="Karte wird geladen" />,
- *   });
- *
- *   export function MapSlot(props: OpportunityMapProps) {
- *     return <OpportunityMap {...props} />;
- *   }
- * ─────────────────────────────────────────────────────────────────────────────
- */
 
 /** Ruhiger Platzhalter im Planraster-Stil (auch als Ladezustand der Karte verwendbar). */
 export function MapPlaceholder({ label, sub, className }: { label: string; sub?: string; className?: string }) {
@@ -49,12 +34,11 @@ export function MapPlaceholder({ label, sub, className }: { label: string; sub?:
   );
 }
 
+const OpportunityMap = dynamic(() => import("@/modules/opportunities/client/map"), {
+  ssr: false,
+  loading: () => <MapPlaceholder label="Karte wird geladen" />,
+});
+
 export function MapSlot(props: OpportunityMapProps) {
-  return (
-    <MapPlaceholder
-      className={props.className}
-      label="Karte wird geladen"
-      sub={`${props.matches.length} Ausschreibungen · Standort ${props.company.location.label}`}
-    />
-  );
+  return <OpportunityMap {...props} />;
 }

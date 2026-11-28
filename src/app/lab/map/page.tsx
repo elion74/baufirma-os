@@ -4,7 +4,7 @@
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { TENDERS } from "@/shared/api/mock/fixtures";
-import type { CompanyProfile, GeoPoint, Match } from "@/shared/contracts";
+import type { CompanyProfile, GeoPoint, Match } from "@/shared/view-models";
 
 const OpportunityMap = dynamic(() => import("@/modules/opportunities/client/map"), { ssr: false });
 

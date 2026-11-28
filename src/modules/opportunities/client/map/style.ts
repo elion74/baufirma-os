@@ -1,4 +1,5 @@
 /** Basemap-Umfärbung (OpenFreeMap Positron → Palette „Absteckung") und eigene Layer. */
+import type * as GeoJSON from "geojson";
 import type { ExpressionSpecification, Map as MLMap } from "maplibre-gl";
 import { TIER_COLOR } from "./geo";
 

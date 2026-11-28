@@ -1,5 +1,6 @@
 /** Geometrie-Helfer für die Karte – rein, ohne MapLibre-Abhängigkeit. */
-import type { GeoPoint, Match } from "@/shared/contracts";
+import type * as GeoJSON from "geojson";
+import type { GeoPoint, Match } from "@/shared/view-models";
 import { scoreTier, type ScoreTier } from "@/shared/lib/format";
 
 type Pos = [number, number];

@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef } from "react";
-import type { Match } from "@/shared/contracts";
+import type { Match } from "@/shared/view-models";
 import { deadlineTier, formatDate, formatDeadline, formatDistance, scoreTier, UNKNOWN } from "@/shared/lib/format";
 
 const RING_COLOR = { top: "#E0137A", good: "#16181A", fair: "#6B747C", low: "#B9B4AA", none: "#B9B4AA" } as const;
