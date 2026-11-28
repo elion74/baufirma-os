@@ -28,7 +28,8 @@ export function Segmented<T extends string | number | null>({
   );
 
   function onKey(e: React.KeyboardEvent) {
-    const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const dir =
+      e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!dir) return;
     e.preventDefault();
     const next = (idx + dir + options.length) % options.length;
@@ -42,7 +43,7 @@ export function Segmented<T extends string | number | null>({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKey}
-      className={cn("border-rule bg-paper inline-flex rounded-[3px] border p-px", className)}
+      className={cn("bg-muted inline-flex rounded-md p-0.5", className)}
     >
       {options.map((o, i) => {
         const active = i === idx;
@@ -55,9 +56,11 @@ export function Segmented<T extends string | number | null>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cn(
-              "tabular rounded-[2px] px-2.5 whitespace-nowrap transition-colors duration-150",
-              size === "lg" ? "h-9 flex-1 text-sm" : "h-7 text-[0.8125rem]",
-              active ? "bg-ink text-paper" : "text-ink-2 hover:bg-concrete hover:text-ink",
+              "rounded-[5px] px-3 whitespace-nowrap tabular-nums transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+              size === "lg" ? "h-9 flex-1 text-sm" : "h-8 text-[0.8125rem]",
+              active
+                ? "bg-card text-foreground font-medium shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {o.label}

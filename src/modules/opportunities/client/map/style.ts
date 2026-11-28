@@ -1,4 +1,4 @@
-/** Basemap-Umfärbung (OpenFreeMap Positron → Palette „Absteckung") und eigene Layer. */
+/** Basemap-Umfärbung (OpenFreeMap Positron → neutrales, entsättigtes Grau) und eigene Layer. */
 import type * as GeoJSON from "geojson";
 import type { ExpressionSpecification, Map as MLMap } from "maplibre-gl";
 import { TIER_COLOR } from "./geo";
@@ -6,23 +6,23 @@ import { TIER_COLOR } from "./geo";
 export const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 
 const C = {
-  land: "#F1EFE9",
-  landAlt: "#EBE8E1",
-  wood: "#E6E4DC",
-  park: "#E8E6DE",
-  water: "#CBD2D6",
-  waterLine: "#C2CACF",
-  building: "#E3DFD7",
-  buildingLine: "#D8D3C9",
-  roadMinor: "#FBFAF7",
+  land: "#F3F3F2",
+  landAlt: "#EFEFED",
+  wood: "#ECECEA",
+  park: "#EDEDEB",
+  water: "#DFE1E3",
+  waterLine: "#D6D9DB",
+  building: "#E7E7E4",
+  buildingLine: "#DEDEDB",
+  roadMinor: "#FAFAF9",
   roadMajor: "#FFFFFF",
-  casing: "#DEDAD1",
-  rail: "#D6D2C9",
-  boundary: "#BDB8AE",
-  labelStrong: "#3A3F44",
-  label: "#6B747C",
-  labelSoft: "#8E959B",
-  halo: "#F5F3EE",
+  casing: "#E4E4E1",
+  rail: "#DCDCD9",
+  boundary: "#C8C8C4",
+  labelStrong: "#4A4A47",
+  label: "#7A7A75",
+  labelSoft: "#9A9A95",
+  halo: "#F5F5F4",
 } as const;
 
 /** Layer-Ids des Positron-Stils, die ausgeblendet werden (POI-/Schilder-Rauschen) */
@@ -92,7 +92,7 @@ export function restyleBasemap(map: MLMap) {
       map.setLayoutProperty(id, "text-field", ["coalesce", ["get", "name:de"], ["get", "name"]]);
       const strong = id === "label_city" || id === "label_city_capital" || id === "label_town";
       const water = id.startsWith("water");
-      set("text-color", strong ? C.labelStrong : water ? "#7F8B92" : id === "label_village" ? C.label : C.labelSoft);
+      set("text-color", strong ? C.labelStrong : water ? "#8C9194" : id === "label_village" ? C.label : C.labelSoft);
       set("text-halo-color", C.halo);
       set("text-halo-width", 1.4);
       set("text-halo-blur", 0);
@@ -111,10 +111,10 @@ const tierColor: ExpressionSpecification = [
   "good",
   TIER_COLOR.good,
   "fair",
-  "#FFFFFF",
+  TIER_COLOR.fair,
   "low",
-  "#EFECE6",
-  "#F5F3EE",
+  TIER_COLOR.low,
+  "#FFFFFF",
 ];
 const tierStroke: ExpressionSpecification = [
   "match",
@@ -124,10 +124,10 @@ const tierStroke: ExpressionSpecification = [
   "good",
   "#FFFFFF",
   "fair",
-  TIER_COLOR.fair,
+  "#FFFFFF",
   "low",
-  TIER_COLOR.low,
-  "#B9B4AA",
+  "#FFFFFF",
+  TIER_COLOR.none,
 ];
 const tierText: ExpressionSpecification = [
   "match",
@@ -135,10 +135,12 @@ const tierText: ExpressionSpecification = [
   "top",
   "#FFFFFF",
   "good",
-  "#F5F3EE",
+  "#FFFFFF",
   "fair",
-  "#16181A",
-  "#6B747C",
+  "#2B2C2F",
+  "low",
+  "#3F3F3C",
+  "#787873",
 ];
 
 /** Höhenausdruck der Wachstumsanimation: h · easeOutCubic(clamp((T − delay)/D)) */
@@ -151,45 +153,6 @@ export function growExpr(t: number, plus?: ExpressionSpecification): ExpressionS
 
 export const LAYERS_2D = ["fs-clusters", "fs-cluster-count", "fs-pt-halo", "fs-pt", "fs-pt-label"];
 export const LAYERS_3D = ["fs-buildings", "fs-col-halo", "fs-col-base", "fs-columns", "fs-columns-cap"];
-
-function addSurveyImages(map: MLMap) {
-  const pr = 2;
-  const size = 48;
-  const c = document.createElement("canvas");
-  c.width = c.height = size * pr;
-  const g = c.getContext("2d");
-  if (g) {
-    g.scale(pr, pr);
-    const m = size / 2;
-    g.fillStyle = "#F5F3EE";
-    g.strokeStyle = "#16181A";
-    g.lineWidth = 1.6;
-    g.beginPath();
-    g.arc(m, m, 11, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    g.lineWidth = 1.4;
-    g.beginPath();
-    for (const [x1, y1, x2, y2] of [
-      [m, 3, m, m - 7],
-      [m, m + 7, m, size - 3],
-      [3, m, m - 7, m],
-      [m + 7, m, size - 3, m],
-    ]) {
-      g.moveTo(x1, y1);
-      g.lineTo(x2, y2);
-    }
-    g.stroke();
-    g.fillStyle = "#E0137A";
-    g.beginPath();
-    g.arc(m, m, 3.8, 0, Math.PI * 2);
-    g.fill();
-    if (!map.hasImage("fs-survey")) map.addImage("fs-survey", g.getImageData(0, 0, c.width, c.height), { pixelRatio: pr });
-  }
-  const px = new Uint8Array(8 * 8 * 4);
-  for (let i = 0; i < px.length; i += 4) px.set([22, 24, 26, 255], i);
-  if (!map.hasImage("fs-pill")) map.addImage("fs-pill", { width: 8, height: 8, data: px }, { pixelRatio: 2 });
-}
 
 export function addOverlayLayers(map: MLMap) {
   const empty: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -207,14 +170,14 @@ export function addOverlayLayers(map: MLMap) {
 
   const firstSymbol = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
 
-  // Suchradius: Außenbereich leicht abgedeckt, innen hell, gestrichelte Messlinie
+  // Suchradius: Außen leicht abgedeckt, innen ein Hauch Akzent, dünne gestrichelte Linie
   map.addLayer(
     {
       id: "fs-mask",
       type: "fill",
       source: "fs-radius",
       filter: ["==", ["get", "kind"], "mask"],
-      paint: { "fill-color": "#DCD8CF", "fill-opacity": 0.32 },
+      paint: { "fill-color": "#E4E4E1", "fill-opacity": 0.28 },
     },
     firstSymbol,
   );
@@ -224,7 +187,7 @@ export function addOverlayLayers(map: MLMap) {
       type: "fill",
       source: "fs-radius",
       filter: ["==", ["get", "kind"], "area"],
-      paint: { "fill-color": "#FFFFFF", "fill-opacity": 0.18 },
+      paint: { "fill-color": "#1F5FBF", "fill-opacity": 0.035 },
     },
     firstSymbol,
   );
@@ -234,7 +197,7 @@ export function addOverlayLayers(map: MLMap) {
       type: "line",
       source: "fs-radius",
       filter: ["==", ["get", "kind"], "ring"],
-      paint: { "line-color": "#6B747C", "line-width": 1.2, "line-dasharray": [3, 2.5], "line-opacity": 0.85 },
+      paint: { "line-color": "#1F5FBF", "line-width": 1.1, "line-dasharray": [3, 3], "line-opacity": 0.7 },
     },
     firstSymbol,
   );
@@ -244,31 +207,30 @@ export function addOverlayLayers(map: MLMap) {
     source: "fs-radius",
     filter: ["==", ["get", "kind"], "label"],
     layout: {
-      "text-field": ["upcase", ["get", "text"]],
-      "text-font": FONT_BOLD,
-      "text-size": 10,
-      "text-letter-spacing": 0.16,
+      "text-field": ["get", "text"],
+      "text-font": FONT_REG,
+      "text-size": 11,
       "text-max-width": 30,
       "text-anchor": "top",
       "text-offset": [0, 0.7],
       "text-allow-overlap": true,
       "text-pitch-alignment": "viewport",
     },
-    paint: { "text-color": "#3A3F44", "text-halo-color": "#F5F3EE", "text-halo-width": 2 },
+    paint: { "text-color": "#1F5FBF", "text-halo-color": "#F5F5F4", "text-halo-width": 2 },
   });
 
-  // Firmenstandort: Vermesserpunkt (Kreis + Fadenkreuz, magenta Zentrum)
-  addSurveyImages(map);
+  // Firmenstandort: schlichter Akzentpunkt mit weißem Ring
   map.addLayer({
     id: "fs-hq",
-    type: "symbol",
+    type: "circle",
     source: "fs-radius",
     filter: ["==", ["get", "kind"], "hq"],
-    layout: {
-      "icon-image": "fs-survey",
-      "icon-allow-overlap": true,
-      "icon-ignore-placement": true,
-      "icon-pitch-alignment": "viewport",
+    paint: {
+      "circle-radius": 6,
+      "circle-color": "#1F5FBF",
+      "circle-stroke-color": "#FFFFFF",
+      "circle-stroke-width": 2.5,
+      "circle-pitch-alignment": "viewport",
     },
   });
   map.addLayer({
@@ -277,22 +239,15 @@ export function addOverlayLayers(map: MLMap) {
     source: "fs-radius",
     filter: ["==", ["get", "kind"], "hq"],
     layout: {
-      "text-field": ["upcase", ["get", "text"]],
+      "text-field": ["get", "text"],
       "text-font": FONT_BOLD,
-      "text-size": 10,
-      "text-letter-spacing": 0.12,
+      "text-size": 12,
       "text-anchor": "left",
-      "text-offset": [2.3, 0],
-      "icon-image": "fs-pill",
-      "icon-text-fit": "both",
-      "icon-text-fit-padding": [3, 6, 2, 6],
-      "icon-anchor": "left",
-      "icon-offset": [0, 0],
+      "text-offset": [1.1, 0],
       "text-allow-overlap": true,
-      "icon-allow-overlap": true,
       "text-pitch-alignment": "viewport",
     },
-    paint: { "text-color": "#F5F3EE" },
+    paint: { "text-color": "#171717", "text-halo-color": "#FFFFFF", "text-halo-width": 2 },
   });
 
   // OSM-Gebäude in 3D, sehr dezent, erst ab Zoom 14
@@ -305,7 +260,7 @@ export function addOverlayLayers(map: MLMap) {
       minzoom: 14,
       layout: { visibility: "none" },
       paint: {
-        "fill-extrusion-color": "#ECE9E2",
+        "fill-extrusion-color": "#ECECEA",
         "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, ["coalesce", ["get", "render_height"], 6]],
         "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
         "fill-extrusion-opacity": 0.75,
@@ -322,8 +277,8 @@ export function addOverlayLayers(map: MLMap) {
     layout: { visibility: "none" },
     paint: {
       "circle-radius": 20,
-      "circle-color": "rgba(224,19,122,0.10)",
-      "circle-stroke-color": "#E0137A",
+      "circle-color": "rgba(31,95,191,0.10)",
+      "circle-stroke-color": "#1F5FBF",
       "circle-stroke-width": 1.5,
       "circle-pitch-alignment": "map",
     },
@@ -335,7 +290,7 @@ export function addOverlayLayers(map: MLMap) {
     layout: { visibility: "none" },
     paint: {
       "circle-radius": 2.2,
-      "circle-color": "#16181A",
+      "circle-color": "#2B2C2F",
       "circle-pitch-alignment": "map",
     },
   });
@@ -375,9 +330,9 @@ export function addOverlayLayers(map: MLMap) {
     layout: { visibility: "none" },
     paint: {
       "circle-radius": ["step", ["get", "point_count"], 15, 4, 18, 8, 21],
-      "circle-color": "#F5F3EE",
+      "circle-color": "#FFFFFF",
       "circle-stroke-width": ["case", [">=", ["get", "maxScore"], 80], 2.5, 1.5],
-      "circle-stroke-color": ["case", [">=", ["get", "maxScore"], 80], TIER_COLOR.top, "#16181A"],
+      "circle-stroke-color": ["case", [">=", ["get", "maxScore"], 80], TIER_COLOR.top, "#2B2C2F"],
     },
   });
   map.addLayer({
@@ -392,7 +347,7 @@ export function addOverlayLayers(map: MLMap) {
       "text-size": 12,
       "text-allow-overlap": true,
     },
-    paint: { "text-color": "#16181A" },
+    paint: { "text-color": "#171717" },
   });
   map.addLayer({
     id: "fs-pt-halo",
@@ -402,8 +357,8 @@ export function addOverlayLayers(map: MLMap) {
     layout: { visibility: "none" },
     paint: {
       "circle-radius": 22,
-      "circle-color": "rgba(224,19,122,0.10)",
-      "circle-stroke-color": "#E0137A",
+      "circle-color": "rgba(31,95,191,0.10)",
+      "circle-stroke-color": "#1F5FBF",
       "circle-stroke-width": 1.5,
     },
   });
@@ -417,7 +372,7 @@ export function addOverlayLayers(map: MLMap) {
       "circle-radius": ["interpolate", ["linear"], ["get", "score"], -1, 8, 0, 9, 100, 14],
       "circle-color": tierColor,
       "circle-stroke-color": tierStroke,
-      "circle-stroke-width": ["match", ["get", "tier"], "fair", 1.6, "low", 1.2, "none", 1, 1.5],
+      "circle-stroke-width": ["match", ["get", "tier"], "none", 1.2, 1.5],
     },
   });
   map.addLayer({

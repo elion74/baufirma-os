@@ -1,6 +1,6 @@
 /** Gemeinsame Bausteine für Chancen (Liste, Detail, Karte, Kanban). */
-export { ScoreRing } from "./score-ring";
-export { DeadlinePill } from "./deadline-pill";
+export { MatchScore, MatchScoreInline, ScoreRing, scoreTone, SCORE_LABEL, SCORE_TEXT } from "./match-score";
+export { DeadlinePill, DeadlineStatus } from "./deadline-pill";
 export { Unknown } from "./unknown";
 export { RecommendationTag } from "./recommendation-tag";
 export { CpvChip } from "./cpv-chip";

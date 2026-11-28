@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MatchSort, Recommendation } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
+import { btnGhost, btnPrimary, btnSecondary, fieldBase } from "../ui/controls";
 import { Segmented } from "./segmented";
 import {
   activeFilterCount,
@@ -21,8 +22,10 @@ type Props = {
   reset: () => void;
   radiusKm: number | null;
   resultCount: number | null;
-  /** Mobile: zusätzliche Schaltfläche in Zeile 2 (z. B. Liste/Karte) */
+  /** Mobile: zusätzliche Schaltfläche neben „Filter“ (z. B. Liste/Karte) */
   mobileExtra?: React.ReactNode;
+  /** Entfernbarer Bereichs-Filter (aus der Übersicht) */
+  zoneChip?: React.ReactNode;
 };
 
 /** Suchfeld mit Entprellung – schreibt nach 250 ms in die URL. */
@@ -53,13 +56,8 @@ function SearchField({
   }, [local, onCommit]);
 
   return (
-    <label
-      className={cn(
-        "border-rule bg-card focus-within:border-ink-2 relative flex h-8 items-center rounded-[3px] border transition-colors",
-        className,
-      )}
-    >
-      <Search className="text-steel ml-2.5 size-3.5 shrink-0" aria-hidden="true" />
+    <label className={cn(fieldBase, className)}>
+      <Search className="text-muted-foreground ml-3 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <span className="sr-only">Suche in Titel, Auftraggeber und Ort</span>
       <input
         type="search"
@@ -72,8 +70,8 @@ function SearchField({
             onCommit(local);
           }
         }}
-        placeholder="Titel, Auftraggeber, Ort …"
-        className="placeholder:text-steel/80 h-full min-w-0 flex-1 bg-transparent px-2 text-[0.8125rem] outline-none [&::-webkit-search-cancel-button]:hidden"
+        placeholder="Suchen nach Titel, Auftraggeber, Ort"
+        className="placeholder:text-muted-foreground h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       {local && (
         <button
@@ -83,7 +81,7 @@ function SearchField({
             committed.current = "";
             onCommit("");
           }}
-          className="text-steel hover:text-ink mr-1 grid size-6 place-items-center rounded-[2px]"
+          className="text-muted-foreground hover:text-foreground hover:bg-muted mr-1 grid size-7 place-items-center rounded-md"
           aria-label="Suche leeren"
         >
           <X className="size-3.5" />
@@ -93,32 +91,30 @@ function SearchField({
   );
 }
 
-/** Natives Select im Mono-Etikett-Stil – robust auf Touch-Geräten. */
+/** Natives Select – robust auf Touch-Geräten. */
 function LabeledSelect<T extends string>({
   label,
   value,
   options,
   onChange,
   className,
+  active,
 }: {
   label: string;
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (v: T) => void;
   className?: string;
+  active?: boolean;
 }) {
   return (
-    <label
-      className={cn(
-        "border-rule bg-card hover:border-steel/60 focus-within:border-ink-2 relative flex h-8 items-center rounded-[3px] border transition-colors",
-        className,
-      )}
-    >
-      <span className="label-mono text-steel pointer-events-none pl-2.5">{label}</span>
+    <label className={cn(fieldBase, "hover:bg-muted/60", active && "border-foreground/25", className)}>
+      <span className="text-muted-foreground pointer-events-none pl-3 text-[0.8125rem] whitespace-nowrap">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
-        className="h-full min-w-0 flex-1 cursor-pointer appearance-none bg-transparent pr-7 pl-2 text-[0.8125rem] font-medium outline-none"
+        aria-label={label}
+        className="text-foreground h-full min-w-0 flex-1 cursor-pointer appearance-none bg-transparent pr-8 pl-1.5 text-[0.8125rem] font-medium outline-none"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -126,7 +122,11 @@ function LabeledSelect<T extends string>({
           </option>
         ))}
       </select>
-      <ChevronDown className="text-steel pointer-events-none absolute right-2 size-3.5" aria-hidden="true" />
+      <ChevronDown
+        className="text-muted-foreground pointer-events-none absolute right-2.5 size-3.5"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
     </label>
   );
 }
@@ -135,88 +135,82 @@ function distanceOptions(radiusKm: number | null) {
   const set = new Set<number>(DISTANCE_OPTIONS.filter((d): d is NonNullable<typeof d> => d !== null));
   if (radiusKm) set.add(radiusKm);
   return [
-    { value: "", label: "beliebig" },
+    { value: "", label: "Beliebig" },
     ...[...set]
       .sort((a, b) => a - b)
       .map((d) => ({
         value: String(d),
-        label: d === radiusKm ? `≤ ${d} km (Radius)` : `≤ ${d} km`,
+        label: d === radiusKm ? `bis ${d} km (Radius)` : `bis ${d} km`,
       })),
   ];
 }
+
+const scoreSelectOptions = MIN_SCORE_OPTIONS.map((o) => ({
+  value: o.value === null ? "" : String(o.value),
+  label: o.value === null ? "Alle" : `ab ${o.value}`,
+}));
 
 const recSelectOptions = RECOMMENDATION_OPTIONS.map((o) => ({
   value: o.value ?? "",
   label: o.label,
 }));
 
-export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileExtra }: Props) {
+export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileExtra, zoneChip }: Props) {
   const active = activeFilterCount(state);
   const distOpts = distanceOptions(radiusKm);
 
   return (
     <>
-      {/* Desktop: inline */}
-      <div className="hidden flex-wrap items-center gap-2 lg:flex" role="search" aria-label="Chancen filtern">
-        <SearchField value={state.query} onCommit={(q) => update({ query: q })} className="w-56 xl:w-72" />
-        <div className="flex items-center gap-2">
-          <span className="label-mono text-steel">Score</span>
-          <Segmented
-            label="Mindest-Score"
-            options={MIN_SCORE_OPTIONS}
-            value={state.minScore as (typeof MIN_SCORE_OPTIONS)[number]["value"]}
-            onChange={(v) => update({ minScore: v })}
-          />
-        </div>
+      {/* Desktop: eine Leiste */}
+      <div className="hidden items-center gap-2 lg:flex" role="search" aria-label="Ausschreibungen filtern">
+        <SearchField value={state.query} onCommit={(q) => update({ query: q })} className="w-64 xl:w-80" />
         <LabeledSelect
-          label="Empf."
+          label="Relevanz"
+          value={state.minScore === null ? "" : String(state.minScore)}
+          options={scoreSelectOptions}
+          onChange={(v) => update({ minScore: v ? Number(v) : null })}
+          active={state.minScore !== null}
+        />
+        <LabeledSelect
+          label="Empfehlung"
           value={state.recommendation ?? ""}
           options={recSelectOptions}
           onChange={(v) => update({ recommendation: (v || null) as Recommendation | null })}
-          className="w-[10.25rem]"
+          active={state.recommendation !== null}
         />
         <LabeledSelect
-          label="Entf."
+          label="Entfernung"
           value={state.maxDistanceKm ? String(state.maxDistanceKm) : ""}
           options={distOpts}
           onChange={(v) => update({ maxDistanceKm: v ? Number(v) : null })}
-          className="w-[10.75rem]"
+          active={state.maxDistanceKm !== null}
         />
+        {zoneChip}
         {active > 0 && (
-          <button
-            type="button"
-            onClick={reset}
-            className="text-ink-2 hover:text-ink ml-1 inline-flex h-8 items-center gap-1 px-1 text-[0.8125rem] underline decoration-rule underline-offset-4 hover:decoration-ink"
-          >
+          <button type="button" onClick={reset} className={btnGhost}>
             Zurücksetzen
           </button>
         )}
         <LabeledSelect
-          label="Sort."
+          label="Sortierung"
           value={state.sort}
           options={SORT_OPTIONS}
           onChange={(v) => update({ sort: v as MatchSort })}
-          className="ml-auto w-[9.75rem]"
+          className="ml-auto"
         />
       </div>
 
       {/* Mobile/Tablet: Suche + Sheet */}
       <div className="flex flex-col gap-2 lg:hidden">
-        <SearchField value={state.query} onCommit={(q) => update({ query: q })} className="h-9 w-full" />
-        <div className="flex items-center gap-2">
+        <SearchField value={state.query} onCommit={(q) => update({ query: q })} className="h-10 w-full" />
+        <div className="flex flex-wrap items-center gap-2">
           <Sheet>
             <SheetTrigger asChild>
-              <button
-                type="button"
-                className={cn(
-                  "border-rule bg-card relative inline-flex h-8 items-center gap-1.5 rounded-[3px] border px-2.5 text-[0.8125rem] font-medium",
-                  active > 0 && "border-ink",
-                )}
-              >
-                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              <button type="button" className={cn(btnSecondary, "h-9", active > 0 && "border-foreground/30")}>
+                <SlidersHorizontal className="size-4" strokeWidth={1.75} aria-hidden="true" />
                 Filter
                 {active > 0 && (
-                  <span className="bg-mark-ink tabular grid h-4 min-w-4 place-items-center rounded-[2px] px-1 font-mono text-[0.625rem] text-white">
+                  <span className="bg-brand grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[0.6875rem] font-semibold text-white tabular-nums">
                     {active}
                   </span>
                 )}
@@ -225,35 +219,40 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileE
             <SheetContent
               side="bottom"
               showCloseButton={false}
-              className="bg-paper max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[4px] border-t border-rule p-0 pb-[env(safe-area-inset-bottom)] shadow-none"
+              className="bg-card border-border max-h-[85dvh] gap-0 overflow-y-auto rounded-t-xl border-t p-0 pb-[env(safe-area-inset-bottom)] shadow-none"
             >
-              <div className="border-rule flex items-center justify-between border-b px-4 py-3">
+              <div className="flex items-start justify-between px-5 pt-5 pb-3">
                 <div>
-                  <SheetTitle className="font-display text-xl font-semibold">Filter & Sortierung</SheetTitle>
-                  <SheetDescription className="text-steel font-mono text-xs">
+                  <SheetTitle className="text-foreground text-xl font-semibold tracking-tight">
+                    Filter und Sortierung
+                  </SheetTitle>
+                  <SheetDescription className="text-muted-foreground text-[0.8125rem]">
                     {resultCount === null ? "…" : `${resultCount} Treffer`}
                   </SheetDescription>
                 </div>
                 {active > 0 && (
-                  <button type="button" onClick={reset} className="text-ink-2 text-sm underline underline-offset-4">
+                  <button type="button" onClick={reset} className={btnGhost}>
                     Zurücksetzen
                   </button>
                 )}
               </div>
-              <div className="flex flex-col gap-5 px-4 py-4">
+              <div className="flex flex-col gap-6 px-5 py-3">
                 <fieldset>
-                  <legend className="label-mono text-steel mb-2">Mindest-Score</legend>
+                  <legend className="text-foreground mb-2 text-xs font-medium">Relevanz (Mindest-Score)</legend>
                   <Segmented
                     size="lg"
                     className="flex w-full"
                     label="Mindest-Score"
-                    options={MIN_SCORE_OPTIONS}
+                    options={MIN_SCORE_OPTIONS.map((o) => ({
+                      value: o.value,
+                      label: o.value === null ? "Alle" : `ab ${o.value}`,
+                    }))}
                     value={state.minScore as (typeof MIN_SCORE_OPTIONS)[number]["value"]}
                     onChange={(v) => update({ minScore: v })}
                   />
                 </fieldset>
                 <fieldset>
-                  <legend className="label-mono text-steel mb-2">Empfehlung</legend>
+                  <legend className="text-foreground mb-2 text-xs font-medium">Empfehlung</legend>
                   <Segmented
                     size="lg"
                     className="flex w-full"
@@ -269,9 +268,9 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileE
                   />
                 </fieldset>
                 <fieldset>
-                  <legend className="label-mono text-steel mb-2">Max. Entfernung</legend>
+                  <legend className="text-foreground mb-2 text-xs font-medium">Entfernung</legend>
                   <LabeledSelect
-                    label="km"
+                    label="Max."
                     value={state.maxDistanceKm ? String(state.maxDistanceKm) : ""}
                     options={distOpts}
                     onChange={(v) => update({ maxDistanceKm: v ? Number(v) : null })}
@@ -279,7 +278,7 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileE
                   />
                 </fieldset>
                 <fieldset>
-                  <legend className="label-mono text-steel mb-2">Sortierung</legend>
+                  <legend className="text-foreground mb-2 text-xs font-medium">Sortierung</legend>
                   <Segmented
                     size="lg"
                     className="flex w-full"
@@ -290,9 +289,9 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileE
                   />
                 </fieldset>
               </div>
-              <div className="border-rule bg-paper sticky bottom-0 border-t px-4 py-3">
+              <div className="bg-card sticky bottom-0 px-5 pt-3 pb-5">
                 <SheetClose asChild>
-                  <button type="button" className="bg-ink text-paper h-11 w-full rounded-[3px] text-sm font-medium">
+                  <button type="button" className={cn(btnPrimary, "h-11 w-full")}>
                     {resultCount === null ? "Anwenden" : `${resultCount} Treffer anzeigen`}
                   </button>
                 </SheetClose>
@@ -300,10 +299,11 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount, mobileE
             </SheetContent>
           </Sheet>
           {mobileExtra}
-          <span className="text-steel ml-auto truncate font-mono text-[0.6875rem]">
+          {zoneChip}
+          <span className="text-muted-foreground ml-auto truncate text-[0.8125rem]">
             {resultCount === null
               ? ""
-              : `${resultCount} Treffer · ${SORT_OPTIONS.find((o) => o.value === state.sort)?.label}`}
+              : `${resultCount} Treffer · nach ${SORT_OPTIONS.find((o) => o.value === state.sort)?.label}`}
           </span>
         </div>
       </div>

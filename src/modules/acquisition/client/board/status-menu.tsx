@@ -10,12 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
-import {
-  BOARD_STATUS_CODE as STATUS_CODE,
-  BOARD_STATUSES as STATUS_ORDER,
-  statusLabel,
-  type BoardStatus as OpportunityStatus,
-} from "../status";
+import { BOARD_STATUSES as STATUS_ORDER, statusLabel, type BoardStatus as OpportunityStatus } from "../status";
 
 /** „Status ändern“ – primärer Weg auf Mobile, barrierefreie Alternative zu Drag & Drop. */
 export function StatusMenu({
@@ -37,32 +32,28 @@ export function StatusMenu({
         onKeyDown={(e) => e.stopPropagation()}
         aria-label={`Status ändern: ${title}`}
         className={cn(
-          "text-ink-2 hover:bg-concrete hover:text-ink aria-expanded:bg-concrete inline-flex items-center rounded-[2px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--mark-ink)]",
-          variant === "icon" ? "size-6 justify-center" : "border-rule h-8 gap-1.5 border px-2.5 text-xs font-medium",
+          "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground focus-visible:ring-ring/60 inline-flex items-center rounded-md transition-colors outline-none focus-visible:ring-2",
+          variant === "icon"
+            ? "size-7 justify-center"
+            : "border-border text-foreground h-8 gap-1.5 border px-2.5 text-[0.8125rem] font-medium",
         )}
       >
         {variant === "icon" ? (
           <MoreHorizontal className="size-4" aria-hidden="true" />
         ) : (
           <>
-            <ArrowRightLeft className="size-3.5" aria-hidden="true" />
+            <ArrowRightLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
             Status ändern
           </>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 rounded-[3px] p-1 shadow-none ring-1 ring-[var(--rule)]">
-        <DropdownMenuLabel className="label-mono text-steel px-2 py-1.5">Verschieben nach</DropdownMenuLabel>
-        <DropdownMenuSeparator className="bg-rule" />
+      <DropdownMenuContent align="end" className="w-56 p-1">
+        <DropdownMenuLabel className="text-muted-foreground px-2 py-1.5 text-xs font-medium">Verschieben nach</DropdownMenuLabel>
+        <DropdownMenuSeparator />
         {STATUS_ORDER.map((s) => (
-          <DropdownMenuItem
-            key={s}
-            disabled={s === current}
-            onSelect={() => onSelect(s)}
-            className="gap-2.5 rounded-[2px] px-2 py-2 text-sm"
-          >
-            <span className="font-display text-steel w-5 text-base leading-none font-semibold">{STATUS_CODE[s]}</span>
+          <DropdownMenuItem key={s} disabled={s === current} onSelect={() => onSelect(s)} className="gap-2.5 px-2 py-2 text-sm">
             <span className="flex-1">{statusLabel(s)}</span>
-            {s === current && <Check className="text-steel size-3.5" aria-label="aktuell" />}
+            {s === current && <Check className="text-muted-foreground size-3.5" aria-label="aktuell" />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

@@ -4,15 +4,10 @@ import { useMemo, useState } from "react";
 import type { Opportunity } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 import { groupByStatus } from "../hooks";
-import {
-  BOARD_STATUS_CODE as STATUS_CODE,
-  BOARD_STATUSES as STATUS_ORDER,
-  statusLabel,
-  type BoardStatus as OpportunityStatus,
-} from "../status";
+import { BOARD_STATUSES as STATUS_ORDER, statusLabel, type BoardStatus as OpportunityStatus } from "../status";
 import { OpportunityCard } from "./opportunity-card";
 
-/** < 768 px: eine Phase zur Zeit, Wechsel über Segment-Tabs, Verschieben über „Status ändern“. */
+/** < 768 px: eine Phase zur Zeit, Wechsel über Tabs, Verschieben über „Status ändern“. */
 export function MobileBoard({
   items,
   onMove,
@@ -35,46 +30,51 @@ export function MobileBoard({
 
   return (
     <div>
-      <div
-        role="tablist"
-        aria-label="Bauphasen"
-        className="border-rule bg-paper sticky top-12 z-20 -mx-4 flex snap-x overflow-x-auto border-y px-4 [scrollbar-width:none]"
-      >
-        {STATUS_ORDER.map((s, i) => {
-          const sel = s === tab;
-          return (
-            <button
-              key={s}
-              id={`akq-tab-${s}`}
-              role="tab"
-              type="button"
-              aria-selected={sel}
-              aria-controls="akq-panel"
-              tabIndex={sel ? 0 : -1}
-              onClick={() => setTab(s)}
-              onKeyDown={(e) => onKey(e, i)}
-              className={cn(
-                "relative flex shrink-0 snap-start items-baseline gap-1.5 px-3 pt-3 pb-2.5 outline-none focus-visible:bg-concrete",
-                sel ? "text-ink" : "text-steel",
-              )}
-            >
-              <span className="font-display text-xl leading-none font-semibold tabular-nums">{STATUS_CODE[s]}</span>
-              <span className="text-[0.8125rem] whitespace-nowrap">{statusLabel(s)}</span>
-              <span className={cn("font-mono text-[0.6875rem] tabular-nums", sel ? "text-ink-2" : "text-steel")}>
-                {cols[s].length}
-              </span>
-              {sel && <span aria-hidden="true" className="absolute inset-x-2 bottom-0 h-[3px] bg-[var(--mark)]" />}
-            </button>
-          );
-        })}
+      <div className="bg-background/95 sticky top-12 z-20 -mx-4 px-4 py-2 backdrop-blur-sm">
+        <div
+          role="tablist"
+          aria-label="Phasen"
+          className="bg-muted flex snap-x gap-0.5 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none]"
+        >
+          {STATUS_ORDER.map((s, i) => {
+            const sel = s === tab;
+            return (
+              <button
+                key={s}
+                id={`akq-tab-${s}`}
+                role="tab"
+                type="button"
+                aria-selected={sel}
+                aria-controls="akq-panel"
+                tabIndex={sel ? 0 : -1}
+                onClick={() => setTab(s)}
+                onKeyDown={(e) => onKey(e, i)}
+                className={cn(
+                  "focus-visible:ring-ring/60 flex h-9 shrink-0 snap-start items-center gap-1.5 rounded-md px-3 text-[0.8125rem] whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2",
+                  sel ? "bg-card text-foreground font-medium shadow-sm" : "text-muted-foreground",
+                )}
+              >
+                {statusLabel(s)}
+                <span className={cn("tabular-nums", sel ? "text-muted-foreground" : "text-muted-foreground/80")}>
+                  {cols[s].length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div id="akq-panel" role="tabpanel" aria-labelledby={`akq-tab-${tab}`} className="flex flex-col gap-2 pt-3">
+      <div
+        id="akq-panel"
+        role="tabpanel"
+        aria-labelledby={`akq-tab-${tab}`}
+        className="bg-muted -mx-1 mt-1 flex flex-col gap-2 rounded-lg p-2"
+      >
         {list.map((o) => (
           <OpportunityCard key={o.id} opp={o} onMove={onMove} menuVariant="button" className="cursor-default" />
         ))}
         {list.length === 0 && (
-          <div className="border-rule text-steel grid min-h-32 place-items-center rounded-[3px] border border-dashed px-6 text-center text-sm">
-            Keine Chancen in Phase {STATUS_CODE[tab]} {statusLabel(tab)}
+          <div className="text-muted-foreground grid min-h-32 place-items-center px-6 text-center text-sm">
+            Keine Ausschreibungen in „{statusLabel(tab)}“
           </div>
         )}
       </div>

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { MessageSquareText } from "lucide-react";
 import type { Opportunity } from "@/shared/view-models";
-import { boardStatusOf, type BoardStatus } from "../status";
-import { deadlineTier } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
-import { DEADLINE_EDGE, DeadlineText, ScoreMark, tenderDeadline } from "./parts";
+import { floatingShadow } from "@/shared/ui/surface";
+import { DeadlinePill, MatchScoreInline } from "@/modules/opportunities/client/ui";
+import { boardStatusOf, type BoardStatus } from "../status";
+import { tenderDeadline } from "./parts";
 import { StatusMenu } from "./status-menu";
 
 export type CardProps = {
@@ -31,7 +32,6 @@ export function OpportunityCard({
 }: CardProps & { ref?: React.Ref<HTMLDivElement> }) {
   const t = opp.match.tender;
   const dl = tenderDeadline(opp);
-  const tier = deadlineTier(dl);
   const notes = opp.notes.length;
 
   return (
@@ -39,56 +39,49 @@ export function OpportunityCard({
       ref={ref}
       {...rest}
       className={cn(
-        "group/card bg-card border-rule relative rounded-[3px] border border-l-0 outline-none select-none",
-        "focus-visible:ring-2 focus-visible:ring-[var(--mark-ink)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--paper)]",
-        overlay && "[&_a]:no-underline cursor-grabbing shadow-[0_10px_24px_-12px_rgb(22_24_26/0.35),0_2px_4px_-2px_rgb(22_24_26/0.15)] rotate-[0.6deg]",
-        ghost && "opacity-40 [&>*]:invisible bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(211_207_198/0.5)_6px_7px)]",
-        !overlay && !ghost && "hover:border-[#bdb8ad] cursor-grab touch-manipulation",
+        "group/card bg-card relative rounded-lg outline-none select-none",
+        "ring-border/0 ring-1 transition-[box-shadow,opacity] duration-150 ease-[cubic-bezier(0.2,0,0,1)]",
+        "focus-visible:ring-ring focus-visible:ring-2",
+        overlay && cn("ring-border cursor-grabbing [&_a]:no-underline", floatingShadow),
+        ghost && "bg-border/50 ring-0 [&>*]:invisible",
+        !overlay && !ghost && "hover:ring-border cursor-grab touch-manipulation",
         className,
       )}
     >
-      {/* Frist-Kante */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-[-1px] left-0 w-[3px] rounded-l-[3px]"
-        style={{
-          background:
-            tier === "unknown"
-              ? "repeating-linear-gradient(to bottom, var(--steel) 0 3px, transparent 3px 6px)"
-              : DEADLINE_EDGE[tier],
-        }}
-      />
-      <div className="py-2.5 pr-2.5 pl-3.5">
-        <div className="flex items-start gap-2">
-          <p className="text-steel min-w-0 flex-1 truncate pt-0.5 font-mono text-[0.625rem] tracking-wide uppercase">
-            {t.externalId ? `TED ${t.externalId}` : "TED-Nr. unbekannt"}
-            {menuVariant === "button" && t.locationLabel ? ` · ${t.locationLabel}` : ""}
-          </p>
-          <ScoreMark score={opp.match.score} size={30} className="-mt-0.5 -mr-0.5" />
-        </div>
+      <div className={cn("pt-3 pb-2 pl-3.5", menuVariant === "icon" ? "pr-8" : "pr-3.5")}>
         <Link
           href={`/acquisition/${opp.id}`}
           draggable={false}
-          className="text-ink -mt-2.5 block pr-8 text-[0.875rem] leading-snug font-medium underline-offset-[3px] outline-none hover:underline focus-visible:underline focus-visible:decoration-[var(--mark-ink)] focus-visible:decoration-2"
+          className="text-foreground decoration-border block text-[0.875rem] leading-snug font-medium underline-offset-[3px] outline-none hover:underline focus-visible:underline"
         >
           <span className="line-clamp-3">{t.title}</span>
         </Link>
-        <p className="text-ink-2 mt-1 truncate text-xs">{t.buyer ?? "Auftraggeber unbekannt"}</p>
+        <p className="text-muted-foreground mt-1 truncate text-[0.8125rem]">{t.buyer ?? "Auftraggeber nicht angegeben"}</p>
       </div>
-      <div className="border-rule/80 flex min-h-8 items-center gap-2 border-t border-dashed py-1 pr-1.5 pl-3.5">
-        <DeadlineText iso={dl} compact={menuVariant === "icon"} className="min-w-0 flex-1 truncate" />
+      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 pr-1.5 pb-2.5 pl-3.5">
+        <MatchScoreInline score={opp.match.score} />
+        <DeadlinePill deadline={dl} showDate={false} className="text-xs" />
         {notes > 0 && (
-          <span className="text-steel inline-flex items-center gap-1 font-mono text-[0.6875rem] tabular-nums" title={`${notes} Notizen`}>
-            <MessageSquareText className="size-3" aria-hidden="true" />
+          <span
+            className="text-muted-foreground inline-flex items-center gap-1 text-xs tabular-nums"
+            title={`${notes} Notizen`}
+          >
+            <MessageSquareText className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
             {notes}
             <span className="sr-only">Notizen</span>
           </span>
         )}
-        {!overlay && (
-          <StatusMenu current={boardStatusOf(opp)} onSelect={(s) => onMove(opp, s)} variant={menuVariant} title={t.title} />
+        {!overlay && menuVariant === "button" && (
+          <span className="ml-auto">
+            <StatusMenu current={boardStatusOf(opp)} onSelect={(s) => onMove(opp, s)} variant="button" title={t.title} />
+          </span>
         )}
       </div>
+      {!overlay && menuVariant === "icon" && (
+        <span className="absolute top-2 right-1.5">
+          <StatusMenu current={boardStatusOf(opp)} onSelect={(s) => onMove(opp, s)} variant="icon" title={t.title} />
+        </span>
+      )}
     </div>
   );
 }
-

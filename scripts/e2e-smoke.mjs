@@ -183,52 +183,59 @@ async function mainFlow(browser, vp) {
 
   await step("onboarding-preset", async () => {
     await page.getByRole("heading", { name: "Ihr Unternehmen" }).waitFor({ timeout: T.nav });
-    const preset = page.locator("button[aria-pressed]").first();
+    const preset = page.getByRole("radiogroup", { name: "Unternehmen" }).getByRole("radio").first();
     await preset.click();
-    await page.waitForFunction(() => document.querySelector("button[aria-pressed='true']"));
-    const name = await page.locator("#f-name").inputValue();
-    if (!name) throw new Error("Preset hat Firmenname nicht gefüllt");
-    return name;
-  });
-
-  await step("onboarding-standort", async () => {
-    await page.getByRole("button", { name: /^Weiter/ }).click();
-    await page.getByRole("heading", { name: "Standort & Radius" }).waitFor();
-    if (!(await page.locator("#f-loc").inputValue())) throw new Error("Firmensitz leer");
-  });
-
-  await step("onboarding-leistungen", async () => {
-    await page.getByRole("button", { name: /^Weiter/ }).click();
-    await page.getByRole("heading", { name: "Leistungen", exact: true }).waitFor();
-    await page.getByRole("button", { name: /Profil analysieren/ }).waitFor();
+    await page.waitForFunction(() => document.querySelector("[role=radio][aria-checked='true']"));
+    return ((await preset.textContent()) ?? "").trim().slice(0, 60);
   });
 
   await step("analyse-start", async () => {
-    await page.getByRole("button", { name: /Profil analysieren/ }).click();
-    await page.getByRole("region", { name: "Analyse-Fortschritt" }).or(page.getByText("Erkanntes Profil")).first().waitFor({ timeout: T.nav });
+    await page.getByRole("button", { name: /^Analysieren/ }).click();
+    await page
+      .getByRole("heading", { name: /Ihr Profil wird erstellt|Auswertung nicht möglich|Profil bestätigen/ })
+      .first()
+      .waitFor({ timeout: T.nav });
   });
+
+  const confirmProfile = async () => {
+    const cta = page.getByRole("button", { name: "Passende Ausschreibungen entdecken" });
+    await cta.waitFor({ timeout: T.ai });
+    await cta.click();
+    await page.waitForURL(/\/overview(\?|$)/, { timeout: T.nav });
+  };
 
   if (!LIVE) {
     await step("analyse-done", async () => {
-      await page.getByRole("button", { name: "Profil bestätigen" }).waitFor({ timeout: T.ai });
-      await page.getByText("Erkanntes Profil").first().waitFor();
+      await page.getByRole("button", { name: "Passende Ausschreibungen entdecken" }).waitFor({ timeout: T.ai });
     });
-    await step("profil-bestaetigen", async () => {
-      await page.getByRole("button", { name: "Profil bestätigen" }).click();
-      await page.waitForURL(/\/opportunities(\?|$)/, { timeout: T.nav });
-    });
+    await step("profil-bestaetigen", confirmProfile);
   } else {
     await step("analyse-fehler-sichtbar", async () => {
-      await waitAnyText(page, [/GEMINI_API_KEY/i, /KI-Profil nicht verfügbar/i, /Analyse konnte nicht abgeschlossen/i], T.ai);
-      await page.getByRole("button", { name: "Mit meinen Eingaben fortfahren" }).waitFor();
-      const msg = await page.getByText(/GEMINI_API_KEY|KI-Profil/i).first().textContent().catch(() => "");
-      return (msg ?? "").trim().slice(0, 80);
+      await waitAnyText(page, [/Auswertung nicht möglich/i, /GEMINI_API_KEY/i, /Profil bestätigen/i], T.ai);
+      const cont = page.getByRole("button", { name: "Mit Ihren Angaben fortfahren" });
+      if (await cont.count()) return "Auswertung nicht möglich – Fortfahren angeboten";
+      return "Auswertung abgeschlossen";
     });
     await step("mit-eingaben-fortfahren", async () => {
-      await page.getByRole("button", { name: "Mit meinen Eingaben fortfahren" }).click();
-      await page.waitForURL(/\/opportunities(\?|$)/, { timeout: T.nav });
+      const cont = page.getByRole("button", { name: "Mit Ihren Angaben fortfahren" });
+      if (await cont.count()) await cont.click();
+      await confirmProfile();
     });
   }
+
+  await step("overview-kpis", async () => {
+    await page.getByRole("heading", { level: 1 }).first().waitFor({ timeout: T.nav });
+    await page
+      .getByText("Passende Ausschreibungen", { exact: true })
+      .or(page.getByText(/Bewertung läuft|keine|Noch keine/i))
+      .first()
+      .waitFor({ timeout: T.nav });
+  });
+
+  await step("nav-ausschreibungen", async () => {
+    await page.getByRole("link", { name: "Ausschreibungen", exact: true }).first().click();
+    await page.waitForURL(/\/opportunities(\?|$)/, { timeout: T.nav });
+  });
 
   const rows = page.getByRole("list", { name: "Ausschreibungen" }).getByRole("link");
 
@@ -345,14 +352,14 @@ async function mainFlow(browser, vp) {
   let cardTitle = null;
   await step("akquise-01", async () => {
     await page.goto(`${BASE}/acquisition`, { waitUntil: "load", timeout: T.nav });
-    await page.getByRole("heading", { name: "Akquise-Pipeline" }).waitFor();
+    await page.getByRole("heading", { name: "Akquise", exact: true }).waitFor();
     if (vp.isMobile) {
-      await page.getByRole("tab", { name: /01/ }).click();
+      await page.getByRole("tab", { name: /^Interessant/ }).click();
       const card = page.getByRole("tabpanel").getByRole("link").first();
       await card.waitFor();
       cardTitle = (await card.textContent())?.trim().slice(0, 40) ?? null;
     } else {
-      const col = page.getByRole("listitem", { name: /^01 / });
+      const col = page.getByRole("listitem", { name: /^Interessant,/ });
       await col.getByRole("link").first().waitFor();
       cardTitle = (await col.getByRole("link").first().textContent())?.trim().slice(0, 40) ?? null;
     }
@@ -362,14 +369,14 @@ async function mainFlow(browser, vp) {
   await step("akquise-nach-02", async () => {
     if (vp.isMobile) {
       await page.getByRole("tabpanel").getByRole("button", { name: /^Status ändern/ }).first().click();
-      await page.getByRole("menuitem", { name: /02/ }).click();
-      await page.getByRole("tab", { name: /02/ }).click();
+      await page.getByRole("menuitem", { name: /^In Prüfung/ }).click();
+      await page.getByRole("tab", { name: /^In Prüfung/ }).click();
       await page.getByRole("tabpanel").getByRole("link").first().waitFor({ timeout: T.ui });
       return "über Status-Menü";
     }
     // Desktop: Tastatur-Drag (dnd-kit KeyboardSensor)
-    const col1 = page.getByRole("listitem", { name: /^01 / });
-    const col2 = page.getByRole("listitem", { name: /^02 / });
+    const col1 = page.getByRole("listitem", { name: /^Interessant,/ });
+    const col2 = page.getByRole("listitem", { name: /^In Prüfung,/ });
     const before2 = await col2.getByRole("link").count();
     const handle = col1.locator("[aria-roledescription]").first();
     await handle.focus();
@@ -384,7 +391,7 @@ async function mainFlow(browser, vp) {
     try {
       await page.waitForFunction(
         ([n]) => {
-          const c = [...document.querySelectorAll("[role=listitem]")].find((e) => e.getAttribute("aria-label")?.startsWith("02 "));
+          const c = [...document.querySelectorAll("[role=listitem]")].find((e) => e.getAttribute("aria-label")?.startsWith("In Prüfung,"));
           return c && c.querySelectorAll("a").length > n;
         },
         [before2],
@@ -396,7 +403,7 @@ async function mainFlow(browser, vp) {
       await page.screenshot({ path: path.join(SHOTS, (LIVE ? "live-" : "") + vp.name, "xx-keyboard-drag-failed.png") });
       await page.keyboard.press("Escape").catch(() => {});
       await col1.getByRole("button", { name: /^Status ändern/ }).first().click();
-      await page.getByRole("menuitem", { name: /02/ }).click();
+      await page.getByRole("menuitem", { name: /^In Prüfung/ }).click();
       await col2.getByRole("link").nth(before2).waitFor({ timeout: T.ui });
       return "WARN: Tastatur-Drag fehlgeschlagen, Status-Menü-Fallback ok";
     }
@@ -405,7 +412,7 @@ async function mainFlow(browser, vp) {
   await step("chance-detail", async () => {
     const link = vp.isMobile
       ? page.getByRole("tabpanel").getByRole("link").first()
-      : page.getByRole("listitem", { name: /^02 / }).getByRole("link").first();
+      : page.getByRole("listitem", { name: /^In Prüfung,/ }).getByRole("link").first();
     await link.click();
     await page.waitForURL(/\/acquisition\/[^/?]+/, { timeout: T.nav });
     await page.getByRole("heading", { level: 1 }).first().waitFor();
@@ -456,7 +463,7 @@ async function sidePages(browser, vp) {
             "join-limit",
             async (page) => {
               await page.goto(`${BASE}/join?scenario=limit`, { waitUntil: "load", timeout: T.nav });
-              await page.getByText("Alle Plätze der Live-Demo sind belegt.").waitFor({ timeout: T.nav });
+              await page.getByText(/Live-Demo ist gerade voll|Alle Plätze der Live-Demo sind belegt/).waitFor({ timeout: T.nav });
               await page.getByRole("link", { name: "Live-Ansicht öffnen" }).waitFor();
               if (/onboarding/.test(page.url())) throw new Error("trotz Limit weitergeleitet");
             },

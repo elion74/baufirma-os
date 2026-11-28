@@ -1,20 +1,20 @@
-import { daysUntil, deadlineTier, formatDate, formatDeadline } from "@/shared/lib/format";
+import { deadlineTier, formatDate, formatDeadline } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
-const TIER_CLASS = {
-  urgent: "border-deadline-urgent/45 bg-deadline-urgent/[0.07] text-deadline-urgent",
-  soon: "border-deadline-soon/70 bg-deadline-soon/[0.14] text-ink",
-  ok: "border-rule bg-transparent text-deadline-ok",
-  expired: "border-rule bg-concrete/60 text-steel",
-  unknown: "border-dashed border-rule bg-transparent text-steel",
+const DOT = {
+  urgent: "bg-danger",
+  soon: "bg-warning",
+  ok: "bg-muted-foreground/50",
+  expired: "bg-muted-foreground/40",
+  unknown: "ring-1 ring-inset ring-muted-foreground/50",
 } as const;
 
-const MARK_CLASS = {
-  urgent: "bg-deadline-urgent",
-  soon: "bg-deadline-soon",
-  ok: "bg-deadline-ok",
-  expired: "bg-steel/50",
-  unknown: "border border-steel/60",
+const TEXT = {
+  urgent: "text-foreground",
+  soon: "text-foreground",
+  ok: "text-muted-foreground",
+  expired: "text-muted-foreground",
+  unknown: "text-muted-foreground",
 } as const;
 
 const dm = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit" });
@@ -23,7 +23,7 @@ function shortNumeric(iso: string) {
   return Number.isNaN(d.getTime()) ? "" : dm.format(d);
 }
 
-/** Frist als Pill: „noch 12 Tage · 10.12.2026“. `null` → „Frist unbekannt“. */
+/** Frist als Punkt + Text: „noch 12 Tage · 10.12.“. `null` → „Frist unbekannt“. */
 export function DeadlinePill({
   deadline,
   showDate = true,
@@ -34,24 +34,28 @@ export function DeadlinePill({
   className?: string;
 }) {
   const tier = deadlineTier(deadline);
-  const d = daysUntil(deadline);
   const title = deadline ? `Angebotsfrist: ${formatDate(deadline)}` : "Frist in der Bekanntmachung nicht angegeben";
   return (
     <span
       title={title}
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[2px] border px-1.5 font-mono text-[0.71875rem] leading-none whitespace-nowrap",
-        TIER_CLASS[tier],
+        "inline-flex shrink-0 items-center gap-1.5 text-[0.8125rem] whitespace-nowrap",
+        TEXT[tier],
         className,
       )}
     >
-      <span className={cn("size-1.5 shrink-0", MARK_CLASS[tier])} aria-hidden="true" />
+      <span className={cn("size-1.5 shrink-0 rounded-full", DOT[tier])} aria-hidden="true" />
       <span className={cn(tier === "expired" && "line-through")}>
         {tier === "unknown" ? "Frist unbekannt" : tier === "expired" ? "abgelaufen" : formatDeadline(deadline)}
       </span>
-      {showDate && deadline && d !== null && (
-        <span className={cn("opacity-65", tier === "expired" && "line-through")}>· {shortNumeric(deadline)}</span>
+      {showDate && deadline && tier !== "unknown" && (
+        <span className={cn("text-muted-foreground tabular-nums", tier === "expired" && "line-through")}>
+          · {shortNumeric(deadline)}
+        </span>
       )}
     </span>
   );
 }
+
+/** v2-Name. */
+export const DeadlineStatus = DeadlinePill;

@@ -93,7 +93,6 @@ export default function OpportunityMap({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
-  const coordRef = useRef<HTMLSpanElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const focusCardRef = useRef(false);
   const fittedRef = useRef(false);
@@ -200,7 +199,7 @@ export default function OpportunityMap({
       restyleBasemap(map);
       addOverlayLayers(map);
       try {
-        map.setSky({ "sky-color": "#F1EFE9", "horizon-color": "#ECE9E2", "fog-color": "#F1EFE9", "fog-ground-blend": 0.85, "horizon-fog-blend": 0.6, "sky-horizon-blend": 0.6, "atmosphere-blend": 0 });
+        map.setSky({ "sky-color": "#F3F3F2", "horizon-color": "#EFEFED", "fog-color": "#F3F3F2", "fog-ground-blend": 0.85, "horizon-fog-blend": 0.6, "sky-horizon-blend": 0.6, "atmosphere-blend": 0 });
         map.setLight({ anchor: "viewport", color: "#ffffff", intensity: 0.32, position: [1.4, 200, 35] });
       } catch {
         /* optional */
@@ -249,17 +248,6 @@ export default function OpportunityMap({
     map.on("zoom", onCam);
     map.on("rotate", onCam);
 
-    // Koordinatenanzeige (direkt ins DOM, kein Re-Render)
-    const onMove = () => {
-      const el = coordRef.current;
-      if (!el) return;
-      const c = map.getCenter();
-      const f = (v: number) => v.toFixed(3).replace(".", ",");
-      el.textContent = `${f(c.lat)}° N · ${f(c.lng)}° O · Z ${map.getZoom().toFixed(1).replace(".", ",")}`;
-    };
-    map.on("move", onMove);
-    map.once("idle", onMove);
-
     return () => {
       disposed = true;
       window.clearTimeout(timer);
@@ -276,7 +264,7 @@ export default function OpportunityMap({
     };
   }, [refreshColumns]);
 
-  // ── Firma: Vermesserpunkt + Suchradius (als Layer, damit Ausschreibungen darüber liegen) ──
+  // ── Firma: Standortpunkt + Suchradius (als Layer, damit Ausschreibungen darüber liegen) ──
   const cPoint = company.location.point;
   const cLat = cPoint?.lat;
   const cLng = cPoint?.lng;
@@ -388,10 +376,10 @@ export default function OpportunityMap({
 
   if (status === "error") {
     return (
-      <div className={`fs-map-fallback relative grid h-full min-h-64 w-full place-items-center bg-concrete bg-plan-grid ${className ?? ""}`}>
-        <div role="status" className="max-w-xs rounded-[3px] border border-rule bg-[#FBFAF7] px-4 py-3 text-center">
-          <p className="label-mono text-steel">Lageplan</p>
-          <p className="mt-1 text-sm font-medium text-ink">Karte nicht verfügbar – Liste verwenden</p>
+      <div className={`fs-map-fallback bg-muted relative grid h-full min-h-64 w-full place-items-center ${className ?? ""}`}>
+        <div role="status" className="border-border bg-card max-w-xs rounded-lg border px-5 py-4 text-center">
+          <p className="text-foreground text-sm font-medium">Karte nicht verfügbar</p>
+          <p className="text-muted-foreground mt-1 text-[0.8125rem]">Bitte die Liste verwenden.</p>
         </div>
       </div>
     );
@@ -399,7 +387,7 @@ export default function OpportunityMap({
 
   return (
     <div
-      className={`fs-map @container relative h-full min-h-64 w-full overflow-hidden bg-[#F1EFE9] ${className ?? ""}`}
+      className={`fs-map @container relative h-full min-h-64 w-full overflow-hidden bg-[#F3F3F2] ${className ?? ""}`}
       onKeyDown={(e) => {
         if (e.key === "Escape" && selectedId !== null) onSelect(null);
       }}
@@ -407,31 +395,27 @@ export default function OpportunityMap({
       <div ref={containerRef} className="h-full w-full" aria-label="Karte der Ausschreibungen" role="region" />
 
       {status === "loading" && (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-plan-grid">
-          <span className="label-mono animate-pulse text-steel">Lageplan wird geladen …</span>
+        <div className="bg-muted pointer-events-none absolute inset-0 grid place-items-center">
+          <span className="text-muted-foreground animate-pulse text-sm">Karte wird geladen …</span>
         </div>
       )}
 
-      {/* Kopf: Schriftfeld-artig */}
+      {/* Kopf */}
       <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-7rem)] flex-col items-start gap-1.5">
         <div className="fs-chip pointer-events-auto">
-          <span className="text-ink">Lageplan</span>
-          <span className="text-rule">|</span>
-          <span className="tabular text-ink">{pts.length}</span>
-          <span>Standorte</span>
-          <span ref={coordRef} className="tabular hidden text-steel @2xl:inline" />
+          <span className="text-foreground font-medium tabular-nums">{pts.length}</span>
+          <span>{pts.length === 1 ? "Ausschreibung auf der Karte" : "Ausschreibungen auf der Karte"}</span>
         </div>
         {missing > 0 && (
           <div className="fs-chip pointer-events-auto" role="note">
-            <span className="inline-block size-1.5 rounded-full bg-steel" aria-hidden />
-            {missing === 1 ? "1 Ausschreibung ohne Standort" : `${missing} Ausschreibungen ohne Standort`}
+            {missing === 1 ? "1 ohne Standort" : `${missing} ohne Standort`}
           </div>
         )}
       </div>
 
       {/* 2D | 3D */}
       <div
-        className="absolute top-3 right-3 flex overflow-hidden rounded-[3px] border border-rule bg-[#FBFAF7] font-mono text-[0.7rem]"
+        className="bg-card border-border absolute top-3 right-3 flex rounded-md border p-0.5 text-xs"
         role="group"
         aria-label="Kartenansicht"
       >
@@ -441,8 +425,8 @@ export default function OpportunityMap({
             type="button"
             aria-pressed={view === v}
             onClick={() => setUserView(v)}
-            className={`h-7 px-2.5 tracking-[0.08em] transition-colors ${
-              view === v ? "bg-ink text-paper" : "text-steel hover:bg-concrete hover:text-ink"
+            className={`h-7 rounded-[5px] px-2.5 font-medium transition-colors ${
+              view === v ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {v.toUpperCase()}
@@ -455,16 +439,15 @@ export default function OpportunityMap({
         className={`fs-legend pointer-events-none absolute right-3 bottom-7 left-3 flex-wrap gap-y-1 @xl:right-auto @xl:bottom-3 ${selected ? "hidden @xl:flex" : "flex"}`}
         aria-label="Legende Match-Score"
       >
-        <span className="text-steel">Score</span>
-        <LegendItem color={TIER_COLOR.top} label="≥80 Top" />
+        <span>Score</span>
+        <LegendItem color={TIER_COLOR.top} label="ab 80" />
         <LegendItem color={TIER_COLOR.good} label="60–79" />
-        <LegendItem color={TIER_COLOR.fair} label="40–59" outline={view === "2d"} />
-        <LegendItem color={TIER_COLOR.low} label="<40" />
-        <LegendItem color={TIER_COLOR.none} label="ohne Score" />
+        <LegendItem color={TIER_COLOR.fair} label="unter 60" />
+        <LegendItem color="#FFFFFF" label="ohne Score" outline />
       </div>
 
       {selected && (
-        <div className="pointer-events-none absolute inset-x-2 bottom-8 z-10 @xl:inset-x-auto @xl:top-12 @xl:right-3 @xl:bottom-auto @xl:w-80">
+        <div className="pointer-events-none absolute inset-x-2 bottom-8 z-10 @xl:inset-x-auto @xl:top-14 @xl:right-3 @xl:bottom-auto @xl:w-80">
           <InfoCard ref={cardRef} match={selected} onClose={closeCard} onOpen={onOpen} />
         </div>
       )}
@@ -474,15 +457,13 @@ export default function OpportunityMap({
 
 function LegendItem({ color, label, outline }: { color: string; label: string; outline?: boolean }) {
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex items-center gap-1.5">
       <span
-        className="inline-block size-2.5 rounded-[1px]"
-        style={outline ? { boxShadow: `inset 0 0 0 1.5px ${color}`, background: "#fff" } : { background: color }}
+        className="inline-block size-2.5 rounded-full"
+        style={outline ? { boxShadow: `inset 0 0 0 1.5px ${TIER_COLOR.none}`, background: color } : { background: color }}
         aria-hidden
       />
-      <span className="tabular text-ink-2">{label}</span>
+      <span className="text-foreground/80 tabular-nums">{label}</span>
     </span>
   );
 }
-
-

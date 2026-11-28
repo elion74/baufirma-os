@@ -1,4 +1,4 @@
-/* WP3 · Karten-Overlays. Alles unter .fs-map gescoped. */
+/* Karten-Overlays (v2). Alles unter .fs-map gescoped. */
 .fs-map .maplibregl-canvas { outline: none; }
 .fs-map .maplibregl-canvas:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 
@@ -7,40 +7,39 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  height: 1.75rem;
-  padding: 0 0.6rem;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  background: color-mix(in srgb, #fbfaf7 94%, transparent);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--steel);
+  height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
   white-space: nowrap;
 }
-.fs-map .fs-legend { gap: 0.6rem; }
+.fs-map .fs-legend { gap: 0.75rem; }
 
-/* MapLibre-Controls an das Formenvokabular anpassen */
+/* MapLibre-Controls an v2 anpassen */
 .fs-map .maplibregl-ctrl-group {
-  border: 1px solid var(--rule);
-  border-radius: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
   box-shadow: none;
-  background: #fbfaf7;
+  background: var(--card);
+  overflow: hidden;
 }
-.fs-map .maplibregl-ctrl-group button { width: 28px; height: 28px; }
-.fs-map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--rule); }
+.fs-map .maplibregl-ctrl-group button { width: 30px; height: 30px; }
+.fs-map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--border); }
 .fs-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin: 0 12px 8px 0; }
 .fs-map .maplibregl-ctrl-attrib {
-  background: color-mix(in srgb, #fbfaf7 85%, transparent);
+  background: color-mix(in srgb, var(--card) 85%, transparent);
   font-family: var(--font-sans);
-  font-size: 0.62rem;
-  color: var(--steel);
+  font-size: 0.625rem;
+  color: var(--muted-foreground);
 }
-.fs-map .maplibregl-ctrl-attrib a { color: var(--ink-2); }
-.fs-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0; border-top-left-radius: 3px; }
+.fs-map .maplibregl-ctrl-attrib a { color: var(--muted-foreground); }
+.fs-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0; border-top-left-radius: 6px; }
 
 @container (max-width: 639px) {
-  .fs-map .maplibregl-ctrl-attrib { font-size: 0.56rem; }
+  .fs-map .maplibregl-ctrl-attrib { font-size: 0.5625rem; }
   .fs-map .maplibregl-ctrl-group { display: none; }
 }

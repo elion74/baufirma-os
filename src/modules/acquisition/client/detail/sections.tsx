@@ -29,23 +29,22 @@ function Section({
 }) {
   const id = `sec-${code}`;
   return (
-    <section aria-labelledby={id} className="border-rule bg-card rounded-[3px] border">
-      <header className="border-rule flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5">
-        <span className="label-mono text-steel">{code}</span>
-        <h2 id={id} className="text-[0.9375rem] font-semibold">
+    <section aria-labelledby={id} className="border-border bg-card rounded-lg border">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pt-4 pb-1">
+        <h2 id={id} className="text-foreground text-base font-semibold">
           {title}
         </h2>
-        {meta && <span className="text-steel font-mono text-xs tabular-nums">{meta}</span>}
+        {meta !== undefined && <span className="text-muted-foreground text-[0.8125rem] tabular-nums">{meta}</span>}
         <span className="ml-auto whitespace-nowrap">{aside}</span>
       </header>
-      <div className="px-4 py-3">{children}</div>
+      <div className="px-5 pt-2 pb-5">{children}</div>
     </section>
   );
 }
 
-const inputCls = "rounded-[2px] bg-paper h-9 md:h-8";
+const inputCls = "rounded-md bg-card h-9";
 const primaryBtn =
-  "bg-ink text-paper inline-flex h-9 items-center gap-1.5 rounded-[2px] px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--mark-ink)] focus-visible:ring-offset-2 disabled:opacity-50 md:h-8";
+  "bg-primary text-primary-foreground hover:bg-primary/85 inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 disabled:opacity-50";
 
 const dateTime = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -75,13 +74,13 @@ export function NotesSection({ opp }: { opp: Opportunity }) {
           rows={3}
           maxLength={4000}
           required
-          className="bg-paper min-h-20 rounded-[2px] text-sm"
+          className="bg-card min-h-20 rounded-md text-sm"
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e);
           }}
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-steel hidden text-xs md:inline">Strg + Enter speichert</span>
+          <span className="text-muted-foreground hidden text-xs md:inline">Strg + Enter speichert</span>
           <button type="submit" className={cn(primaryBtn, "ml-auto")} disabled={!body.trim() || add.isPending}>
             {add.isPending ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Plus className="size-3.5" aria-hidden="true" />}
             Notiz speichern
@@ -89,21 +88,16 @@ export function NotesSection({ opp }: { opp: Opportunity }) {
         </div>
       </form>
       {opp.notes.length > 0 ? (
-        <ol className="border-rule mt-3 flex flex-col border-t">
+        <ol className="divide-border mt-4 flex flex-col divide-y">
           {opp.notes.map((n, i) => (
-            <li key={`${n.id}-${i}`} className="border-rule grid grid-cols-[auto_1fr] gap-x-3 border-b border-dashed py-2.5 last:border-b-0">
-              <span className="text-steel pt-0.5 font-mono text-[0.6875rem] tabular-nums">
-                {String(opp.notes.length - i).padStart(2, "0")}
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm whitespace-pre-wrap">{n.body}</p>
-                <p className="text-steel mt-1 font-mono text-[0.6875rem] tabular-nums">{dateTime.format(new Date(n.createdAt))}</p>
-              </div>
+            <li key={`${n.id}-${i}`} className="py-3 first:pt-0 last:pb-0">
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">{n.body}</p>
+              <p className="text-muted-foreground mt-1 text-xs tabular-nums">{dateTime.format(new Date(n.createdAt))}</p>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-steel mt-3 text-sm">Noch keine Notizen.</p>
+        <p className="text-muted-foreground mt-3 text-sm">Noch keine Notizen.</p>
       )}
     </Section>
   );
@@ -119,21 +113,21 @@ export function DeadlinesSection({ opp }: { opp: Opportunity }) {
   }
   list.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
   return (
-    <Section code="B" title="Fristen" meta={list.length || undefined} aside={<span className="label-mono text-steel !text-[0.625rem]">Quelle · TED</span>}>
+    <Section code="B" title="Fristen" meta={list.length || undefined} aside={<span className="text-muted-foreground text-xs">Quelle: TED</span>}>
       {list.length === 0 ? (
-        <p className="text-steel text-sm">Frist unbekannt – in der Bekanntmachung ist keine Angebotsfrist angegeben.</p>
+        <p className="text-muted-foreground text-sm">Frist unbekannt – in der Bekanntmachung ist keine Angebotsfrist angegeben.</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className="divide-border flex flex-col divide-y">
           {list.map((d) => (
-            <li key={d.id} className="border-rule flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-dashed py-2 last:border-b-0">
+            <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
               <span className="min-w-0 flex-1 text-sm">{d.label}</span>
-              <span className="font-mono text-xs tabular-nums">{formatDate(d.dueAt)}</span>
-              <DeadlinePill iso={d.dueAt} />
+              <span className="text-sm tabular-nums">{formatDate(d.dueAt)}</span>
+              <DeadlinePill deadline={d.dueAt} showDate={false} />
             </li>
           ))}
         </ul>
       )}
-      <p className="text-steel mt-2 text-xs">Eigene Fristen folgen in einer späteren Version.</p>
+      <p className="text-muted-foreground mt-3 text-xs">Eigene Fristen folgen in einer späteren Version.</p>
     </Section>
   );
 }
@@ -174,7 +168,7 @@ export function ContactsSection({ opp }: { opp: Opportunity }) {
       meta={opp.contacts.length || undefined}
       aside={
         !open && (
-          <button type="button" onClick={() => setOpen(true)} className="text-ink-2 hover:text-ink inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline">
+          <button type="button" onClick={() => setOpen(true)} className="text-muted-foreground hover:text-foreground hover:bg-muted inline-flex h-7 items-center gap-1 rounded-md px-2 text-[0.8125rem] transition-colors">
             <Plus className="size-3.5" aria-hidden="true" /> Hinzufügen
           </button>
         )
@@ -183,32 +177,32 @@ export function ContactsSection({ opp }: { opp: Opportunity }) {
       {opp.contacts.length > 0 && (
         <ul className="flex flex-col">
           {opp.contacts.map((c) => (
-            <li key={c.id} className="border-rule border-b border-dashed py-2.5 first:pt-0 last:border-b-0">
+            <li key={c.id} className="border-border border-b py-3 first:pt-0 last:border-b-0">
               <p className="text-sm font-medium">
                 {c.name}
-                {c.role && <span className="text-steel font-normal"> · {c.role}</span>}
+                {c.role && <span className="text-muted-foreground font-normal"> · {c.role}</span>}
               </p>
-              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs">
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem]">
                 {c.email && (
-                  <a href={`mailto:${c.email}`} className="text-ink-2 inline-flex items-center gap-1 underline-offset-4 hover:underline">
+                  <a href={`mailto:${c.email}`} className="text-muted-foreground hover:text-brand inline-flex items-center gap-1.5 transition-colors">
                     <Mail className="size-3" aria-hidden="true" />
                     {c.email}
                   </a>
                 )}
                 {c.phone && (
-                  <a href={`tel:${c.phone.replace(/\s/g, "")}`} className="text-ink-2 inline-flex items-center gap-1 underline-offset-4 hover:underline">
+                  <a href={`tel:${c.phone.replace(/\s/g, "")}`} className="text-muted-foreground hover:text-brand inline-flex items-center gap-1.5 transition-colors">
                     <Phone className="size-3" aria-hidden="true" />
                     {c.phone}
                   </a>
                 )}
-                {!c.email && !c.phone && <span className="text-steel font-sans">keine Kontaktdaten</span>}
+                {!c.email && !c.phone && <span className="text-muted-foreground">Keine Kontaktdaten</span>}
               </div>
             </li>
           ))}
         </ul>
       )}
       {open && (
-        <form onSubmit={submit} noValidate className={cn("grid gap-3 sm:grid-cols-2", opp.contacts.length > 0 && "border-rule mt-3 border-t pt-3")}>
+        <form onSubmit={submit} noValidate className={cn("grid gap-3 sm:grid-cols-2", opp.contacts.length > 0 && "border-border mt-3 border-t pt-4")}>
           <FieldRow id="ct-name" label="Name" required error={touched && nameMissing ? "Bitte einen Namen angeben." : undefined}>
             <Input id="ct-name" className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="off" aria-invalid={touched && nameMissing} />
           </FieldRow>
@@ -223,7 +217,7 @@ export function ContactsSection({ opp }: { opp: Opportunity }) {
           </FieldRow>
           <div className="flex items-center justify-end gap-3 sm:col-span-2">
             {opp.contacts.length > 0 && (
-              <button type="button" onClick={() => setOpen(false)} className="text-ink-2 text-sm underline-offset-4 hover:underline">
+              <button type="button" onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground text-sm">
                 Abbrechen
               </button>
             )}
@@ -232,7 +226,7 @@ export function ContactsSection({ opp }: { opp: Opportunity }) {
               Ansprechpartner speichern
             </button>
           </div>
-          <p className="text-steel text-xs sm:col-span-2">Nur eigene Angaben – Kontakte werden nie automatisch erzeugt.</p>
+          <p className="text-muted-foreground text-xs sm:col-span-2">Nur eigene Angaben – Kontakte werden nie automatisch erzeugt.</p>
         </form>
       )}
     </Section>
@@ -242,13 +236,13 @@ export function ContactsSection({ opp }: { opp: Opportunity }) {
 function FieldRow({ id, label, required, error, children }: { id: string; label: string; required?: boolean; error?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={id} className="text-ink-2 text-xs font-medium">
+      <Label htmlFor={id} className="text-foreground text-xs font-medium">
         {label}
-        {required && <span className="text-steel font-normal"> (Pflicht)</span>}
+        {required && <span className="text-muted-foreground font-normal"> (Pflicht)</span>}
       </Label>
       {children}
       {error && (
-        <p className="text-deadline-urgent text-xs" role="alert">
+        <p className="text-danger text-xs" role="alert">
           {error}
         </p>
       )}
@@ -270,11 +264,11 @@ export function ChecklistSection({ opp }: { opp: Opportunity }) {
       code="C"
       title="Checkliste Angebot"
       meta={items ? `${done}/${total}` : undefined}
-      aside={<span className="label-mono text-mark-ink !text-[0.625rem]">Analyse · KI-Checkliste</span>}
+      aside={<span className="text-muted-foreground text-xs">KI-gestützt</span>}
     >
       {!items ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-ink-2 text-sm">
+          <p className="text-muted-foreground text-sm leading-relaxed">
             Erstellt aus der Bekanntmachung eine Liste der Schritte bis zur Angebotsabgabe. Bitte immer mit den Vergabeunterlagen abgleichen.
           </p>
           <button type="button" className={primaryBtn} onClick={() => gen.mutate({ id: opp.id })} disabled={gen.isPending}>
@@ -284,7 +278,7 @@ export function ChecklistSection({ opp }: { opp: Opportunity }) {
           {gen.isPending && (
             <div className="flex w-full flex-col gap-2" aria-hidden="true">
               {[80, 64, 72].map((w) => (
-                <span key={w} className="bg-concrete h-3 animate-pulse rounded-[2px]" style={{ width: `${w}%` }} />
+                <span key={w} className="bg-muted h-3 animate-pulse rounded" style={{ width: `${w}%` }} />
               ))}
             </div>
           )}
@@ -292,10 +286,10 @@ export function ChecklistSection({ opp }: { opp: Opportunity }) {
       ) : (
         <>
           <div className="flex items-center gap-3" aria-hidden="true">
-            <div className="bg-concrete relative h-1.5 flex-1 overflow-hidden rounded-[1px]">
-              <span className="bg-ink absolute inset-y-0 left-0 transition-[width] duration-200" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+            <div className="bg-muted relative h-1 flex-1 overflow-hidden rounded-full">
+              <span className="bg-brand absolute inset-y-0 left-0 rounded-full transition-[width] duration-200" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
             </div>
-            <span className="font-display text-lg leading-none font-semibold tabular-nums">
+            <span className="text-muted-foreground text-[0.8125rem] tabular-nums">
               {done}/{total}
             </span>
           </div>
@@ -303,16 +297,15 @@ export function ChecklistSection({ opp }: { opp: Opportunity }) {
             {done} von {total} erledigt
           </p>
           <ul className="mt-3 flex flex-col">
-            {items.map((c, i) => (
-              <li key={c.id} className="border-rule border-b border-dashed last:border-b-0">
+            {items.map((c) => (
+              <li key={c.id} className="border-border border-b last:border-b-0">
                 <label className="flex cursor-pointer items-start gap-3 py-2.5">
                   <Checkbox
                     checked={c.done}
                     onCheckedChange={(v) => toggle({ id: opp.id, itemId: c.id, done: v === true })}
-                    className="mt-0.5 rounded-[2px]"
+                    className="mt-0.5 rounded-[4px]"
                   />
-                  <span className="text-steel w-5 shrink-0 font-mono text-[0.6875rem] leading-5 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                  <span className={cn("text-sm leading-5", c.done && "text-steel line-through decoration-[var(--steel)]")}>{c.label}</span>
+                  <span className={cn("text-sm leading-5", c.done && "text-muted-foreground line-through")}>{c.label}</span>
                 </label>
               </li>
             ))}

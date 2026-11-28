@@ -44,15 +44,15 @@ function squareRing(center: GeoPoint, sideM: number, rotDeg = 0): Ring {
 }
 
 export const TIER_COLOR: Record<ScoreTier, string> = {
-  top: "#E0137A",
-  good: "#16181A",
-  fair: "#6B747C",
-  low: "#B9B4AA",
-  none: "#CFCAC0",
+  top: "#1F5FBF",
+  good: "#2B2C2F",
+  fair: "#A8A8A3",
+  low: "#C4C4C0",
+  none: "#D4D4D1",
 };
 
 /** Mischt eine Farbe Richtung Papier (für abgeblendete Säulen) */
-function mix(hex: string, toward = "#F5F3EE", t = 0.62): string {
+function mix(hex: string, toward = "#F3F3F2", t = 0.62): string {
   const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const a = p(hex);
   const b = p(toward);
@@ -117,7 +117,7 @@ export function columnFeatures(
           // höhere Scores wachsen zuerst
           delay: Math.round((1 - s) * 420),
           color: anySel && !sel ? mix(base) : base,
-          capColor: tier === "top" ? "#16181A" : "#E0137A",
+          capColor: tier === "top" ? "#2B2C2F" : "#1F5FBF",
         },
       };
     }),
