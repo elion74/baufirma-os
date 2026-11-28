@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: baufirma
+      POSTGRES_USER: baufirma
+      POSTGRES_PASSWORD: baufirma
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U baufirma -d baufirma"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://baufirma:baufirma@db:5432/baufirma
+      MAX_ACTIVE_SESSIONS: ${MAX_ACTIVE_SESSIONS:-10}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-24}
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-baufirma_session}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      TED_API_URL: ${TED_API_URL:-https://api.ted.europa.eu/v3/notices/search}
+      TED_IMPORT_LIMIT: ${TED_IMPORT_LIMIT:-20}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    build:
+      context: .
+      target: migrator
+    environment:
+      DATABASE_URL: postgresql://baufirma:baufirma@db:5432/baufirma
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  postgres_data:
