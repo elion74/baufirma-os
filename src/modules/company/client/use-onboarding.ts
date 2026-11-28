@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { apiKey, useApiMutation, useApiQuery } from "@/shared/api/hooks";
-import { CompanyInput, type CompanyProfile } from "@/shared/contracts";
+import { CompanyInput, type CompanyProfile } from "@/shared/view-models";
 import { RADIUS_DEFAULT, type CompanyPreset } from "./presets";
 
 /* ───────────────────────── Formular ───────────────────────── */

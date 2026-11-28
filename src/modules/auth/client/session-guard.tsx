@@ -17,7 +17,7 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
   const state = session.data?.status;
   const needsJoin = state === "none" || state === "limit_reached";
   const needsOnboarding =
-    state === "active" && company.isSuccess && (!company.data || company.data.profileStatus !== "done" || !company.data.confirmed);
+    state === "active" && company.isSuccess && (!company.data || !company.data.confirmed || (company.data.profileStatus !== "done" && company.data.profileStatus !== "failed"));
 
   useEffect(() => {
     if (needsJoin) router.replace("/join");

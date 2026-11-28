@@ -8,7 +8,7 @@ import { SurveyMark } from "@/modules/company/client/components/survey-mark";
 import { TagInput } from "@/modules/company/client/components/tag-input";
 import { SERVICE_SUGGESTIONS } from "@/modules/company/client/presets";
 import { useAnalysisStages, type Stage } from "@/modules/company/client/use-onboarding";
-import type { CompanyProfile } from "@/shared/contracts";
+import type { CompanyProfile } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
 import { ActionBar, PrimaryButton, SecondaryButton } from "./chrome";
 import { PlanSheet } from "./plan-sheet";
