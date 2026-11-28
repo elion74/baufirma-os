@@ -23,43 +23,10 @@ export function StepCompany({ choice, onChoice, draft, errors, patch, choiceErro
     <div className="space-y-8">
       <PageTitle
         title="Ihr Unternehmen"
-        text="Wählen Sie ein Beispiel oder tragen Sie Ihre Firma ein. Daraus erstellen wir ein Leistungsprofil für die Suche."
+        text="Tragen Sie Ihre Firma ein. Daraus erstellen wir ein Leistungsprofil für die Suche."
       />
 
-      <div>
-        <div
-          id="company-choice"
-          role="radiogroup"
-          aria-label="Unternehmen"
-          aria-describedby={choiceError ? "choice-error" : undefined}
-          className={cn("bg-card divide-y overflow-hidden rounded-lg border", choiceError && "border-danger")}
-        >
-          {COMPANY_PRESETS.map((p) => (
-            <Option
-              key={p.key}
-              checked={choice === p.key}
-              onSelect={() => onChoice(p.key)}
-              title={p.short}
-              meta={`${p.location} · ${p.services.slice(0, 3).join(", ")}`}
-            />
-          ))}
-          <Option
-            checked={own}
-            onSelect={() => onChoice("own")}
-            title="Eigenes Unternehmen"
-            meta="Name, Ort und Tätigkeitsbereiche eingeben"
-          />
-        </div>
-        {choiceError ? (
-          <p id="choice-error" role="alert" className="text-danger mt-1.5 text-[0.8125rem]">
-            Bitte wählen Sie ein Beispiel oder tragen Sie Ihr Unternehmen ein.
-          </p>
-        ) : (
-          <p className="text-muted-foreground mt-1.5 text-[0.8125rem]">Die Beispiele sind fiktive Firmen aus Ostbayern.</p>
-        )}
-      </div>
-
-      {own && <OwnCompany draft={draft} errors={errors} patch={patch} />}
+      <OwnCompany draft={draft} errors={errors} patch={patch} />
     </div>
   );
 }

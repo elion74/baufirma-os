@@ -31,7 +31,7 @@ export function OnboardingFlow() {
   const { create, update } = useCompanyMutations();
   const { draft, errors, patch, check } = useCompanyDraft();
 
-  const [choice, setChoice] = useState<Choice>(null);
+  const [choice, setChoice] = useState<Choice>("own");
   const [choiceError, setChoiceError] = useState(false);
   /** Nutzer will neu erfassen, obwohl schon ein Profil existiert */
   const [forceForm, setForceForm] = useState(false);
