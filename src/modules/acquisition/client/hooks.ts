@@ -1,8 +1,9 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { ChecklistItem, Opportunity } from "@/shared/view-models";
+import type { ChecklistItem, Opportunity, OpportunityStatus } from "@/shared/view-models";
 import { apiKey, useApiMutation, useApiQuery } from "@/shared/api/hooks";
 
 import { BOARD_STATUSES, boardStatusOf, toContract, type BoardStatus } from "./status";
@@ -64,12 +65,92 @@ export function endPosition(list: readonly Opportunity[] | undefined, status: Bo
 const LIST_KEY = apiKey("acquisition.list");
 const getKey = (id: string) => apiKey("acquisition.get", { id });
 
+/* ───────── Ausstehende Verschiebungen (überleben Reload) ─────────
+ * Jede Verschiebung wird vor dem Senden in localStorage vorgemerkt und erst nach erfolgreichem
+ * Speichern entfernt. Gelesene Daten werden mit den vorgemerkten Werten überlagert – ein Refetch
+ * oder Reload vor dem Speichern zeigt also nie die alte Reihenfolge. Übrig gebliebene Einträge
+ * (Reload/Tab geschlossen während des Speicherns) werden beim nächsten Laden nachgesendet.
+ */
+type PendingMove = { id: string; status: OpportunityStatus; position: number; seq: number };
+const PENDING_KEY = "foresight.acquisition.pendingMoves.v1";
+
+function readPending(): Record<string, PendingMove> {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(localStorage.getItem(PENDING_KEY) ?? "{}") as Record<string, PendingMove>;
+  } catch {
+    return {};
+  }
+}
+function writePending(p: Record<string, PendingMove>) {
+  try {
+    if (Object.keys(p).length) localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+    else localStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* Private Mode – dann nur im Speicher */
+  }
+}
+/** Eintrag entfernen, sofern er nicht inzwischen von einer neueren Verschiebung ersetzt wurde. */
+function clearPending(entries: readonly PendingMove[]) {
+  const p = readPending();
+  for (const e of entries) if (p[e.id]?.seq === e.seq) delete p[e.id];
+  writePending(p);
+}
+
+const overlay = <T extends Pick<Opportunity, "id" | "status" | "position">>(o: T, p: Record<string, PendingMove>): T =>
+  p[o.id] ? { ...o, status: p[o.id].status, position: p[o.id].position } : o;
+const selectList = (list: Opportunity[]) => {
+  const p = readPending();
+  return Object.keys(p).length ? list.map((o) => overlay(o, p)) : list;
+};
+const selectOne = (o: Opportunity) => overlay(o, readPending());
+
+/** Alle Schreibvorgänge laufen nacheinander; neu geladen wird erst, wenn die Schlange leer ist. */
+let seq = 0;
+let queue: Promise<void> = Promise.resolve();
+let inFlight = 0;
+let staleFlushed = false;
+
+function enqueue(qc: QueryClient, ids: readonly string[], job: () => Promise<void>) {
+  inFlight++;
+  queue = queue
+    .then(job)
+    .catch(() => undefined)
+    .finally(() => {
+      inFlight--;
+      if (inFlight === 0) {
+        void qc.invalidateQueries({ queryKey: LIST_KEY });
+        for (const id of ids) void qc.invalidateQueries({ queryKey: getKey(id) });
+      }
+    });
+}
+
 export function useOpportunities() {
-  return useApiQuery("acquisition.list", undefined);
+  const qc = useQueryClient();
+  const m = useApiMutation("acquisition.move");
+  // Beim ersten Laden: vorgemerkte, noch nicht gespeicherte Verschiebungen nachsenden
+  useEffect(() => {
+    if (staleFlushed) return;
+    staleFlushed = true;
+    const stale = Object.values(readPending()).sort((a, b) => a.seq - b.seq);
+    if (!stale.length) return;
+    seq = Math.max(seq, ...stale.map((e) => e.seq));
+    enqueue(
+      qc,
+      stale.map((e) => e.id),
+      async () => {
+        for (const e of stale) {
+          await m.mutateAsync({ id: e.id, status: e.status, position: e.position }).catch(() => undefined);
+          clearPending([e]);
+        }
+      },
+    );
+  }, [qc, m]);
+  return useApiQuery("acquisition.list", undefined, { select: selectList });
 }
 
 export function useOpportunity(id: string) {
-  return useApiQuery("acquisition.get", { id });
+  return useApiQuery("acquisition.get", { id }, { select: selectOne });
 }
 
 /* ───────────────────────── Mutationen ───────────────────────── */
@@ -104,27 +185,36 @@ function useOptimistic() {
 
 /**
  * Karten verschieben (Board-Phase + Position). Mehrere Karten (Neu-Nummerierung einer Spalte) werden
- * gemeinsam optimistisch gesetzt, nacheinander gespeichert und erst am Ende neu geladen – so überschreibt
- * kein Zwischen-Refetch die optimistische Reihenfolge. Fehler → Rollback aller Karten + Toast.
+ * gemeinsam optimistisch gesetzt, dauerhaft vorgemerkt und über eine globale Schlange nacheinander
+ * gespeichert; neu geladen wird erst, wenn alle Schreibvorgänge durch sind. Fehler → Rollback + Toast.
  */
 export function useMoveOpportunity() {
   const opt = useOptimistic();
+  const qc = useQueryClient();
   const m = useApiMutation("acquisition.move");
   const moveMany = (status: BoardStatus, moves: { id: string; position: number }[]) => {
     if (!moves.length) return;
     const c = toContract(status);
-    const snaps = moves.map((mv) => opt.apply(mv.id, { status: c.status, position: mv.position }));
-    void (async () => {
-      try {
-        for (const mv of moves) await m.mutateAsync({ id: mv.id, status: c.status, position: mv.position });
-      } catch {
-        // Rückwärts zurücksetzen: am Ende steht die Liste von vor dem Drop
-        for (const s of [...snaps].reverse()) opt.rollback(s);
-        toast.error("Status konnte nicht gespeichert werden", { description: "Die Karte wurde zurückgesetzt." });
-      } finally {
-        await Promise.all(moves.map((mv) => opt.settle(mv.id)));
-      }
-    })();
+    const entries = moves.map((mv) => ({ id: mv.id, status: c.status, position: mv.position, seq: ++seq }));
+    writePending({ ...readPending(), ...Object.fromEntries(entries.map((e) => [e.id, e])) });
+    const snaps = entries.map((e) => opt.apply(e.id, { status: e.status, position: e.position }));
+    enqueue(
+      qc,
+      entries.map((e) => e.id),
+      async () => {
+        try {
+          for (const e of entries) {
+            await m.mutateAsync({ id: e.id, status: e.status, position: e.position });
+            clearPending([e]);
+          }
+        } catch {
+          clearPending(entries);
+          // Rückwärts zurücksetzen: am Ende steht die Liste von vor dem Drop
+          for (const s of [...snaps].reverse()) opt.rollback(s);
+          toast.error("Status konnte nicht gespeichert werden", { description: "Die Karte wurde zurückgesetzt." });
+        }
+      },
+    );
   };
   const move = (input: { id: string; status: BoardStatus; position: number }) =>
     moveMany(input.status, [{ id: input.id, position: input.position }]);
