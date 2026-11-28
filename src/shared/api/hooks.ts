@@ -7,7 +7,7 @@ import {
   type UseMutationOptions,
   type UseQueryOptions,
 } from "@tanstack/react-query";
-import type { MutationPath, ProcInput, ProcOutput, QueryPath } from "@/shared/contracts";
+import type { MutationPath, ProcInput, ProcOutput, QueryPath } from "@/shared/view-models";
 import { ApiError, callProcedure } from "./transport";
 
 /** Stabiler Query-Key: [pfad, input]. Invalidierung per Pfad-Präfix: queryKey(["acquisition.list"]) */

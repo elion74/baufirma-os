@@ -3,7 +3,7 @@
  * Die Karte wird von WP2 per `dynamic(() => import("@/modules/opportunities/client/map"), { ssr: false })`
  * eingebunden. Die Karte erhält NUR Props – sie lädt keine Daten selbst.
  */
-import type { CompanyProfile, Match } from "@/shared/contracts";
+import type { CompanyProfile, Match } from "@/shared/view-models";
 
 export type OpportunityMapProps = {
   matches: Match[];

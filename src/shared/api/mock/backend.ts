@@ -23,7 +23,7 @@ import {
   type PublicStats,
   type Recommendation,
   type Tender,
-} from "@/shared/contracts";
+} from "@/shared/view-models";
 import { COMPANY_PRESETS, MOCK_PLACES, TENDERS } from "./fixtures";
 import { ApiError } from "../transport";
 

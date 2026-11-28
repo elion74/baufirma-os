@@ -1,6 +1,6 @@
 /**
- * Foresight – gemeinsamer API-Vertrag (ENTWURF v0.1, Frontend-Vorschlag).
- * Abstimmung mit Elion (Backend) ausstehend. Nicht still ändern – siehe
+ * Foresight – Frontend-View-Models (UI-seitiger Vertrag). Der echte Backend-Vertrag liegt in src/shared/contracts (Owner: Elion).
+ * Live-Daten werden in src/shared/api/live/adapter.ts aus dem Backend-Vertrag gemappt. Siehe
  * docs/frontend/INTEGRATION_REQUIREMENTS.md.
  *
  * Konvention: `null` = unbekannt. Niemals Werte erfinden.

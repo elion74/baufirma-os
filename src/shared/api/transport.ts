@@ -12,7 +12,7 @@
  * Pro-Prozedur-Fallback: NEXT_PUBLIC_MOCK_PATHS="presentation.stats,acquisition.*"
  */
 import { createTRPCUntypedClient, httpBatchLink, TRPCClientError } from "@trpc/client";
-import { procedures, type ProcedurePath, type ProcInput, type ProcOutput } from "@/shared/contracts";
+import { procedures, type ProcedurePath, type ProcInput, type ProcOutput } from "@/shared/view-models";
 
 const BUILD_USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
 /** ?mock=1 nur erlaubt, wenn explizit freigeschaltet (Notfall-Deploy / Dev). */

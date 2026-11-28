@@ -4,7 +4,7 @@
  * keine erfundenen Auftragswerte (estimatedValue nur dort, wo als "TED-Angabe" simuliert).
  * Werden durch Elions TED-Seed ersetzt (R6).
  */
-import type { Tender } from "@/shared/contracts";
+import type { Tender } from "@/shared/view-models";
 
 const d = (daysFromNow: number) => {
   const t = new Date();
