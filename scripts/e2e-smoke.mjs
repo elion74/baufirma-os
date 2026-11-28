@@ -446,9 +446,9 @@ async function sidePages(browser, vp) {
       "present",
       async (page) => {
         await page.goto(`${BASE}/present`, { waitUntil: "load", timeout: T.nav });
-        await page.getByText(/Teilnehmer|Unternehmen analysiert|Kennzahlen/i).first().waitFor({ timeout: T.nav });
+        await page.getByText(/Teilnehmer|Unternehmen|Treffer|Kennzahlen|Live-Daten/i).first().waitFor({ timeout: T.nav });
         await page.waitForTimeout(1500);
-        const labels = ["Teilnehmer", "Analysierte Unternehmen", "Gefundene Treffer"];
+        const labels = ["Teilnehmer", "Analysierte Unternehmen", "Gefundene Treffer", "Unternehmen", "Treffer", "Ausschreibungen"];
         const found = [];
         for (const l of labels) if (await page.getByText(l, { exact: true }).first().isVisible().catch(() => false)) found.push(l);
         const unavailable = await page.getByText(/Live-Daten sind noch nicht verfügbar/).count();
