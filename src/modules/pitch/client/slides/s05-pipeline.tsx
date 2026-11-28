@@ -9,18 +9,18 @@ import { Kicker, Lines } from "./common";
  * 05 – Die echte Verarbeitung:
  * Ausschreibungen: TED Search API → Import (normalizeTedNotice, Upsert über publicationNumber) → PostgreSQL
  * Unternehmen: Eingaben → Gemini-Profil (generateCompanyProfile)
- * → Vorfilter (rankTenderCandidates: Wortüberlappung + CPV-45-Bonus, bis 100 offene → Top 10)
+ * → Vorfilter (rankTenderCandidates: Kategorie, Wortstämme, Entfernung, CPV 45, Frist; bis 200 offene → Top 10)
  * → Gemini-Bewertung (evaluateTender, Gewichte im Prompt) → Score/Begründung/Risiken → Akquise.
  */
 type Node = { id: string; x: number; y: number; t: string; s: string; key?: boolean };
 const NODES: Node[] = [
   { id: "ted", x: 200, y: 380, t: "TED Search API", s: "Bekanntmachungen" },
-  { id: "imp", x: 540, y: 380, t: "Import", s: "normalisiert, ohne Duplikate" },
+  { id: "imp", x: 540, y: 380, t: "Import", s: "100 neueste, ohne Duplikate" },
   { id: "db", x: 880, y: 380, t: "PostgreSQL", s: "Drizzle ORM" },
   { id: "co", x: 200, y: 720, t: "Unternehmen", s: "fünf Angaben" },
   { id: "ai", x: 540, y: 720, t: "KI-Profil", s: "Gemini" },
   { id: "pre", x: 1170, y: 550, t: "Vorfilter", s: "Regeln, ohne KI", key: true },
-  { id: "eval", x: 1470, y: 550, t: "KI-Bewertung", s: "Gemini, gewichtet", key: true },
+  { id: "eval", x: 1470, y: 550, t: "KI-Bewertung", s: "Gemini, einzeln, gewichtet", key: true },
   { id: "out", x: 1760, y: 550, t: "Geschäftschance", s: "Score → Akquise" },
 ];
 const P = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<string, Node>;
@@ -90,7 +90,7 @@ export function PipelineSlide({ active, step }: SlideProps) {
       .to(".p5-dia", { y: -190, scale: 0.8, duration: 1.0, ease: "power3.inOut" }, "s0")
       .to(".p5-n:not([data-id='pre'])", { opacity: 0.32, duration: 0.6 }, "s0+=0.2")
       .from(".p5-f", { autoAlpha: 0, y: 30, duration: 0.8, ease: EASE.out }, "s0+=0.6")
-      .from(".p5-cell", { autoAlpha: 0, duration: 0.25, stagger: { each: 0.006, from: "start" } }, "s0+=0.7")
+      .from(".p5-cell", { autoAlpha: 0, duration: 0.25, stagger: { each: 0.003, from: "start" } }, "s0+=0.7")
       .to(".p5-cell[data-top='true']", { backgroundColor: "#5b8def", duration: 0.4, stagger: 0.04 }, "s0+=1.5")
       .to(".p5-cell[data-top='false']", { opacity: 0.22, duration: 0.6 }, "s0+=1.6")
       .from(".p5-frow", { autoAlpha: 0, x: -12, duration: 0.5, ease: EASE.out, stagger: 0.12 }, "s0+=1.0")
@@ -181,25 +181,25 @@ export function PipelineSlide({ active, step }: SlideProps) {
       {/* Schritt 2: Vorfilter */}
       <div className="p5-f" style={{ position: "absolute", left: 120, top: 640, width: 1680, display: "flex", gap: 110, alignItems: "flex-start" }}>
         <div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(20, 18px)", gap: 8 }}>
-            {Array.from({ length: 100 }, (_, i) => (
-              <span key={i} className="p5-cell" data-top={[3, 11, 18, 27, 34, 46, 52, 61, 75, 88].includes(i)} style={{ width: 18, height: 18, borderRadius: 4, background: "rgba(238,237,233,0.5)" }} />
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(25, 14px)", gap: 7 }}>
+            {Array.from({ length: 200 }, (_, i) => (
+              <span key={i} className="p5-cell" data-top={[7, 23, 41, 58, 76, 97, 118, 134, 161, 187].includes(i)} style={{ width: 14, height: 14, borderRadius: 3, background: "rgba(238,237,233,0.5)" }} />
             ))}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 24, marginTop: 34 }}>
             <span className="p-num" style={{ fontSize: 92, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1 }}>
-              100 <span className="p-faint">→</span> <span className="p-accent">10</span>
+              200 <span className="p-faint">→</span> <span className="p-accent">10</span>
             </span>
           </div>
           <div className="p-dim" style={{ fontSize: 22, marginTop: 10 }}>
-            bis zu 100 offene Ausschreibungen, die besten 10 gehen an Gemini
+            bis zu 200 offene Ausschreibungen, die besten 10 gehen an Gemini
           </div>
         </div>
         <div style={{ display: "grid", gap: 26, paddingTop: 4, width: 720 }}>
           {[
-            ["Leistungen × Titel und Beschreibung", "Wortüberlappung, ohne KI"],
-            ["Bonus für Bauleistungen", "CPV-Codes ab 45"],
-            ["Nur Kandidaten gehen an die KI", "schneller und günstiger"],
+            ["Kategorie und Leistungen", "Baukategorie, Wortstämme in Titel und Text"],
+            ["Entfernung", "bis 50, 150 oder 300 km, über NUTS-Region"],
+            ["Bauleistung und Frist", "Bonus für CPV 45, Abzug bei Frist unter 3 Tagen"],
           ].map(([a, b]) => (
             <div key={a} className="p5-frow" style={{ borderTop: "1px solid var(--p-line)", paddingTop: 18 }}>
               <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: "-0.02em" }}>{a}</div>
@@ -253,6 +253,9 @@ export function PipelineSlide({ active, step }: SlideProps) {
           <span className="p5-zod p-dim" style={{ fontSize: 22, marginLeft: 14 }}>
             mit Zod geprüft, gespeichert
           </span>
+        </div>
+        <div className="p5-zod p-dim" style={{ position: "absolute", left: BAR_X, top: 330, fontSize: 22 }}>
+          Score ab 60: passend · ab 80: sehr passend
         </div>
       </div>
     </div>

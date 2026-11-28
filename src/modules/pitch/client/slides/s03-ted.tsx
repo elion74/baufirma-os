@@ -29,7 +29,7 @@ const QUERY: [string, string][] = [
   ["place-of-performance = DEU", "Erfüllungsort Deutschland"],
   ["classification-cpv = 45*", "Bauarbeiten"],
   ["publication-date ≥ heute − 1 Jahr", "letzte 12 Monate"],
-  ["deadline-receipt-tender-date-lot ≥ heute", "Angebotsfrist offen"],
+  ["deadline-receipt-tender-date-lot ≥ heute", "Angebotsfrist offen, neueste zuerst"],
 ];
 
 /** 03 – Was TED ist, belegte Zahlen, und welche Abfrage Foresight wirklich stellt. */
