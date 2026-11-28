@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   closestCorners,
   pointerWithin,
@@ -17,6 +17,7 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -38,21 +39,23 @@ export { ColumnHeader };
 
 type IdCols = Record<OpportunityStatus, string[]>;
 
-/** Zeiger zuerst (präzise bei Maus/Touch), sonst nächstgelegene Ecken (Tastatur). */
+/**
+ * Treffer am Zeiger (Maus/Touch) bzw. – bei Tastatur – am Mittelpunkt der gezogenen Karte.
+ * Karte vor Spalte; leere Spalten sind so auch per Tastatur erreichbar.
+ */
 const collision: CollisionDetection = (args) => {
-  if (args.pointerCoordinates) {
-    const hits = pointerWithin(args);
-    if (hits.length) {
-      // Karte bevorzugen, sonst Spalte
-      const card = hits.find((h) => !isStatus(h.id));
-      if (card) return [card];
-      const col = hits[0];
-      const inCol = closestCorners({
-        ...args,
-        droppableContainers: args.droppableContainers.filter((c) => c.data.current?.status === col.id),
-      });
-      return inCol.length ? [inCol[0]] : [col];
-    }
+  const r = args.collisionRect;
+  const point = args.pointerCoordinates ?? { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 24) };
+  const hits = pointerWithin({ ...args, pointerCoordinates: point });
+  if (hits.length) {
+    const card = hits.find((h) => !isStatus(h.id));
+    if (card) return [card];
+    const col = hits[0];
+    const inCol = closestCorners({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((c) => c.data.current?.status === col.id),
+    });
+    return inCol.length ? [inCol[0]] : [col];
   }
   return closestCorners(args);
 };
@@ -81,10 +84,35 @@ export function DesktopBoard({
   const idCols = drag?.cols ?? toIdCols(cols);
   const overStatus = drag ? findContainer(drag.cols, drag.id) : null;
 
+  // Aktuelle Spaltenbelegung während des Ziehens – für den Tastatur-Koordinatengeber
+  const colsRef = useRef<IdCols | null>(null);
+  useEffect(() => {
+    colsRef.current = drag?.cols ?? null;
+  }, [drag]);
+
+  /**
+   * ←/→ springt in die Nachbarspalte (auch wenn sie leer ist), ↑/↓ bewegt innerhalb der Spalte.
+   * `sortableKeyboardCoordinates` kennt nur sortierbare Karten und erreicht leere Spalten nicht.
+   */
+  const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+    const dir = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
+    if (!dir) return sortableKeyboardCoordinates(event, args);
+    const { active, collisionRect, droppableRects } = args.context;
+    const current = colsRef.current && active ? findContainer(colsRef.current, active.id) : null;
+    if (!current || !collisionRect) return undefined;
+    const target = STATUS_ORDER[STATUS_ORDER.indexOf(current) + dir];
+    if (!target) return undefined;
+    const rect = droppableRects.get(target);
+    if (!rect) return undefined;
+    event.preventDefault();
+    // Karte an den Kopf der Zielspalte setzen (8 px Innenabstand wie die Spalte)
+    return { x: rect.left + 8, y: rect.top + 8 };
+  };
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
 
   const titleOf = (id: UniqueIdentifier) => byId.get(String(id))?.match.tender.title ?? "Karte";
@@ -92,8 +120,11 @@ export function DesktopBoard({
     if (!drag || overId === undefined) return "";
     const s = findContainer(drag.cols, overId);
     if (!s) return "";
-    const idx = drag.cols[s].indexOf(String(id));
-    const n = drag.cols[s].length;
+    const list = drag.cols[s];
+    // Innerhalb der Spalte zeigt die Karte unter dem Ziel die künftige Position an
+    const overIdx = isStatus(overId) ? -1 : list.indexOf(String(overId));
+    const idx = overIdx >= 0 ? overIdx : list.indexOf(String(id));
+    const n = list.length;
     return `Spalte ${statusFull(s)}, Position ${idx < 0 ? n + 1 : idx + 1} von ${Math.max(n, 1)}.`;
   };
 

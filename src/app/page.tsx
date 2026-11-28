@@ -1,22 +1,12 @@
 import type { Metadata } from "next";
-import { Landing } from "@/modules/landing/client/story/landing";
-import { SiteFooter, SiteHeader } from "@/modules/landing/client/story/marks";
+import { Home } from "@/modules/landing/client/home/home";
 
 export const metadata: Metadata = {
-  title: { absolute: "Foresight – Jede Baustelle beginnt als Linie" },
-  description:
-    "Foresight liest öffentliche Bauausschreibungen aus TED, bewertet sie für Ihr Unternehmen und führt passende Chancen in Ihre Akquise.",
+  title: { absolute: "Foresight – Entdecken Sie Ihre nächste Baustelle" },
+  description: "Foresight findet öffentliche Ausschreibungen, die zu Ihrem Unternehmen passen.",
 };
 
 /** Landing – legt KEINE Session an und ruft keine session.*-Prozeduren auf. */
-export default function Home() {
-  return (
-    <div className="dark bg-night text-chalk min-h-svh">
-      <SiteHeader />
-      <main>
-        <Landing />
-      </main>
-      <SiteFooter />
-    </div>
-  );
+export default function Page() {
+  return <Home />;
 }

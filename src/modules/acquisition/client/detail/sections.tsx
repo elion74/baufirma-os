@@ -58,7 +58,8 @@ export function NotesSection({ opp }: { opp: Opportunity }) {
     e.preventDefault();
     const text = body.trim();
     if (!text) return;
-    add.mutate({ id: opp.id, body: text }, { onSuccess: () => setBody("") });
+    setBody(""); // optimistisch leeren, bei Fehler wiederherstellen
+    add.mutate({ id: opp.id, body: text }, { onError: () => setBody((cur) => cur || text) });
   };
   return (
     <Section code="A" title="Notizen" meta={opp.notes.length || undefined}>
