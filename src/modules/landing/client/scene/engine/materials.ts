@@ -67,7 +67,7 @@ float wkAngle(float part) {
 }
 vec3 wkRot(vec3 p, float part, float a) {
   float py = part > 2.5 ? 1.42 : 0.86;
-  if (part < 0.5) return p;
+  if (part < 0.5 || part > 4.5) return p;
   p.y -= py;
   float c = cos(a); float sn = sin(a);
   p = vec3(p.x, p.y * c - p.z * sn, p.y * sn + p.z * c);
@@ -106,6 +106,7 @@ export function patchMaterial<T extends THREE.Material>(mat: T, U: SceneUniforms
         vs,
         "#include <begin_vertex>",
         `transformed = wkRot(transformed, aPart, wkAngle(aPart));
+         if (aPart > 4.5 && aAnim.y < 2.5) transformed = vec3(0.0);
          if (aAnim.y < 0.5 || aAnim.y > 2.5) transformed.y += abs(cos(aAnim.x)) * 0.05 * aAnim.z;
          if (aAnim.y > 0.5 && aAnim.y < 1.5 && aPart < 0.5) transformed.y -= 0.0;`,
       );

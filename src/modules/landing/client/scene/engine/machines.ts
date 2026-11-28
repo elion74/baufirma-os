@@ -295,6 +295,9 @@ export function createMachines(mat: THREE.Material, edgeMat: THREE.Material, dep
     tr.path.curve.getPointAt(u, _p);
     tr.path.curve.getTangentAt(u, _t);
     tr.group.position.copy(_p);
+    // an den Routenenden aus der Platte wachsen / darin versinken statt aufzupoppen
+    const edge = Math.min(1, tr.s / 14, (tr.path.length - tr.s) / 14);
+    tr.group.scale.setScalar(Math.max(0.001, edge * edge * (3 - 2 * edge)));
     tr.group.rotation.y = Math.atan2(_t.x, _t.z);
   }
 

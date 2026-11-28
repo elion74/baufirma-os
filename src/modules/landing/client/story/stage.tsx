@@ -10,6 +10,7 @@ export type SceneProps = {
   quality?: "high" | "low";
   paused?: boolean;
   className?: string;
+  frameShift?: number;
 };
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -49,7 +50,7 @@ export function Stage({ progress, className }: { progress: { current: number }; 
 
   return (
     <div ref={ref} className={cn("absolute inset-0", className)}>
-      <SceneImpl progress={progress} quality={quality} paused={!visible} className="absolute inset-0" />
+      <SceneImpl progress={progress} quality={quality} paused={!visible} frameShift={0.16} className="absolute inset-0" />
     </div>
   );
 }
