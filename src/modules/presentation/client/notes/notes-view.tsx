@@ -30,8 +30,8 @@ export function NotesView() {
     const ch = new BroadcastChannel(LEGACY_CHANNEL);
     ch.onmessage = (e: MessageEvent<DeckMessage>) => {
       const m = e.data;
-      if (m?.type !== "pos" || m.from === "present-shell") return;
-      setDeckSlide({ slide: slideOfDeckPos(m.pos), at: Date.now() });
+      if (m?.type !== "slide" || m.from === "present-shell") return;
+      setDeckSlide({ slide: slideOfDeckPos({ slide: m.slide }), at: Date.now() });
     };
     ch.postMessage({ type: "hello", from: "present-notes" } satisfies DeckMessage);
     return () => ch.close();
