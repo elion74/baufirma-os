@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Unternehmensprofil" };
 
 export default function OnboardingPage() {
   return (
-    <Suspense fallback={<div className="bg-paper min-h-dvh" />}>
+    <Suspense fallback={<div className="bg-background min-h-dvh" />}>
       <OnboardingFlow />
     </Suspense>
   );
