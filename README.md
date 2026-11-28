@@ -198,3 +198,8 @@ Wichtige Backend-Endpunkte:
 
 `docker compose up --build` führt ausstehende Migrationen vor dem App-Start automatisch aus.
 
+
+## Deployment
+
+Produktion (Docker Compose, Reverse Proxy, Umgebungsvariablen, Routen, QR-Code): siehe [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Präsentation: [`docs/PITCH_GUIDE.md`](docs/PITCH_GUIDE.md) · Übergabe/Status: [`docs/HANDOFF.md`](docs/HANDOFF.md).

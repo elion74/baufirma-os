@@ -1,0 +1,172 @@
+# Deployment – Foresight auf dem Linux-VPS
+
+Diese Anleitung ist so geschrieben, dass Claude (oder ein Mensch) die Anwendung auf einem frischen Linux-VPS selbstständig installieren und starten kann.
+
+| | |
+|---|---|
+| Repository | `https://github.com/elion74/baufirma-os` (Branch `main`) |
+| Ziel-Domain | `https://foresight.maximwerner.de` |
+| Zielordner | `/opt/hackathon/foresight` |
+| Stack | Docker Compose: `db` (PostgreSQL 17), `migrate` (Drizzle-Migrationen, einmalig), `app` (Next.js standalone, Port 3000) |
+
+> **Wichtig:** Auf dem VPS laufen bereits andere Anwendungen. Ändere keine bestehenden Container, Ports, Proxy-Configs oder Zertifikate anderer Dienste. Lege nur neue, eigene Dateien an.
+
+## 1. Voraussetzungen
+
+- Docker Engine ≥ 24 und Docker Compose v2 (`docker compose version`)
+- Git
+- Ein Reverse Proxy mit HTTPS (Caddy, nginx oder Traefik), der bereits für andere Dienste läuft oder neu eingerichtet wird
+- **HTTPS ist Pflicht.** Das Session-Cookie ist in Produktion `Secure`. Ohne TLS funktionieren Login (Session) und QR-Einstieg nicht.
+- DNS: Der A-Record von `foresight.maximwerner.de` zeigt auf `217.160.75.41`.
+- Freie lokale Ports für App und DB, zum Beispiel `3000` und `5432`. Vorher prüfen mit `ss -ltnp`. Ist ein Port belegt, `APP_PORT` bzw. `POSTGRES_PORT` anpassen.
+
+## 2. Installation
+
+```bash
+sudo mkdir -p /opt/hackathon && sudo chown "$USER" /opt/hackathon
+cd /opt/hackathon
+git clone https://github.com/elion74/baufirma-os.git foresight
+cd foresight
+git checkout main && git pull
+cp .env.example .env
+```
+
+Anschließend die `.env` anpassen (siehe Abschnitt 3) und starten:
+
+```bash
+docker compose up -d --build --wait
+docker compose ps                    # db: healthy, migrate: exited (0), app: running
+curl -s http://127.0.0.1:${APP_PORT:-3000}/api/health
+# → {"status":"ok","database":"reachable"}
+```
+
+`--build` baut das Image. Dafür braucht der Build Internetzugang, unter anderem für `npm ci` und die Google-Fonts über `next/font`. Der `migrate`-Container führt alle Drizzle-Migrationen aus `drizzle/` aus, bevor `app` startet.
+
+## 3. Umgebungsvariablen (`.env` im Projektordner, wird von Compose gelesen)
+
+| Variable | Pflicht | Beispiel / Standard | Zweck |
+|---|---|---|---|
+| `POSTGRES_PASSWORD` | **ja (ändern!)** | langes Zufallspasswort | DB-Passwort; wird in `DATABASE_URL` für `app` und `migrate` eingesetzt. Standard `baufirma` nur für lokal. |
+| `POSTGRES_PORT` | nein | `5432` | Host-Port der DB, **nur an 127.0.0.1 gebunden** |
+| `APP_PORT` | nein | `3000` | Host-Port der App |
+| `APP_BIND` | nein | `127.0.0.1` | Bind-Adresse der App. Hinter dem Reverse Proxy bleibt sie auf localhost. |
+| `GEMINI_API_KEY` | für KI | – (Secret) | Ohne Key: Unternehmensanalyse wird „übersprungen“, Matching meldet den fehlenden Schlüssel, und es gibt keine Treffer. |
+| `GEMINI_MODEL` | nein | `gemini-3.5-flash-lite` | |
+| `MAX_ACTIVE_SESSIONS` | nein | `10` | Teilnehmerlimit. Für die Live-Präsentation höher setzen, z. B. `100`. Danach gibt es HTTP 429 und den Limit-Screen. |
+| `SESSION_TTL_HOURS` | nein | `24` | |
+| `SESSION_COOKIE_NAME` | nein | `baufirma_session` | |
+| `TED_API_URL` | nein | `https://api.ted.europa.eu/v3/notices/search` | |
+| `TED_IMPORT_LIMIT` | nein | `20` | |
+| `DATABASE_URL` | – | wird in `docker-compose.yml` gesetzt | Nur für Betrieb ohne Docker relevant |
+
+Frontend-Variablen (`NEXT_PUBLIC_*`) werden **zur Build-Zeit** eingebrannt. Die `.env` steht in `.dockerignore`, darum gelten im Docker-Build die sicheren Standards:
+
+- `NEXT_PUBLIC_USE_MOCKS`: nicht gesetzt, also **Live-Modus** gegen das echte Backend.
+- `NEXT_PUBLIC_ALLOW_MOCK_OVERRIDE`: nicht gesetzt, also ist der Notfallschalter `?mock=1` deaktiviert.
+- `NEXT_PUBLIC_ENABLE_LAB`: nicht gesetzt, also liefert `/lab/*` 404.
+
+Secrets gehören nur in die `.env` auf dem Server, niemals ins Repository.
+
+## 4. Reverse Proxy (HTTPS)
+
+Die App lauscht standardmäßig auf `127.0.0.1:3000`. Es braucht keine WebSockets und keine besonderen Header außer den üblichen `X-Forwarded-*`.
+
+**Caddy** (`/etc/caddy/Caddyfile`, eigenen Block **ergänzen**):
+
+```
+foresight.maximwerner.de {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+**nginx** (neue Datei `/etc/nginx/sites-available/foresight`, TLS z. B. per certbot):
+
+```nginx
+server {
+    server_name foresight.maximwerner.de;
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+    listen 443 ssl; # certbot --nginx -d foresight.maximwerner.de
+}
+```
+
+Danach `nginx -t && systemctl reload nginx` bzw. `systemctl reload caddy`. Einen bestehenden Proxy nicht neu starten, wenn ein Reload genügt.
+
+## 5. Routen
+
+| Route | Zugriff | Hinweis |
+|---|---|---|
+| `/` | öffentlich | Landing mit QR-Code |
+| `/join` | öffentlich | Ziel des QR-Codes: legt die Session an (`POST /api/session`). Bei vollem Limit erscheint der Limit-Screen. |
+| `/onboarding` | Session | Unternehmensanalyse |
+| `/overview`, `/opportunities`, `/opportunities/[id]`, `/acquisition`, `/acquisition/[id]`, `/settings` | Session | Ohne Session leitet der SessionGuard nach `/join` weiter. Die Daten-APIs sind serverseitig `protectedProcedure`. |
+| `/present` | öffentlich | Beamer-Ansicht; legt keine Session an. Ohne Backend-Endpunkt `presentation.stats` zeigt sie „Live-Daten sind noch nicht verfügbar“. `?demo=1` simuliert Teilnehmer rein clientseitig und ist sichtbar gekennzeichnet. |
+| `/pitch`, `/pitch/notes` | öffentlich | Pitch-Deck; Notizen nur in `?notes=1` bzw. im zweiten Fenster |
+| `/lab/*` | **in Produktion 404** | Entwicklerseiten |
+| `GET /api/health` | öffentlich | Healthcheck (DB-Ping) |
+| `GET/POST/DELETE /api/session` | öffentlich | Session-Cookie: HttpOnly, SameSite=Lax, Secure |
+| `/api/trpc/*` | Session | Company, Tender (inkl. TED-Import), Matching, Opportunity, Acquisition |
+
+Sicherheitshinweise:
+
+- Jede Session darf den TED-Import und das KI-Matching auslösen. Das begrenzt `MAX_ACTIVE_SESSIONS`, Missbrauch verursacht aber Gemini-Kosten. Für die Demo genügt das; Rate-Limiting ist offen (siehe `docs/HANDOFF.md`).
+- Der Demo-Modus von `/present?demo=1` nutzt ausschließlich lokale Beispieldaten im Browser. Es gibt keinen Server-Endpunkt und kein Schreiben in die DB.
+
+## 6. Authentifizierung
+
+Es gibt keine Benutzerkonten. Jeder Teilnehmer erhält beim Öffnen von `/join` eine anonyme Browser-Session. Der Token liegt im HttpOnly-Cookie, die Session in PostgreSQL. Sie gilt `SESSION_TTL_HOURS` lang. Abgelaufene Sessions zählen nicht zum Limit.
+
+## 7. QR-Code und Join-URL
+
+- `public/qr-join.svg` ist **statisch** und kodiert `https://foresight.maximwerner.de/join`. Verwendet wird er auf der Landing, in `/present` und in `/pitch`.
+- Bei einer anderen Domain muss der QR-Code neu erzeugt, committet und neu gebaut werden:
+
+  ```bash
+  npx --yes qrcode@1.5.4 -t svg -o public/qr-join.svg "https://<neue-domain>/join"
+  ```
+
+  Den sichtbaren URL-Text suchen und ersetzen: `grep -rn "foresight.maximwerner.de" src`.
+- Danach den QR-Code mit dem Handy testen: Die Seite `/join` muss sich über HTTPS öffnen.
+
+## 8. Betrieb
+
+```bash
+docker compose logs -f app          # Logs
+docker compose ps                   # Status
+git pull && docker compose up -d --build --wait   # Update (Migrationen laufen automatisch)
+docker compose restart app          # Neustart
+docker compose down                 # Stoppen (Daten bleiben im Volume postgres_data)
+```
+
+Backup der Datenbank:
+
+```bash
+docker compose exec db pg_dump -U baufirma baufirma > backup.sql
+```
+
+**Niemals** `docker compose down -v` ausführen, wenn die Daten erhalten bleiben sollen.
+
+## 9. Abnahme nach dem Deployment
+
+1. `curl https://foresight.maximwerner.de/api/health` liefert `ok`.
+2. `/lab/scene` liefert 404.
+3. Handy scannt den QR-Code auf `/`. Es öffnet sich `/join`, dann das Onboarding und die Übersicht.
+4. `/opportunities`: zuerst „Import starten“ (TED), dann „Matching starten“. Das Matching braucht `GEMINI_API_KEY`.
+5. „In Akquise übernehmen“, die Karte verschieben und die Seite neu laden. Der Status muss erhalten bleiben.
+6. `/present` und `/pitch` auf dem Beamer-Laptop prüfen (`F` = Vollbild).
+
+## 10. Lokal getesteter Stand (Production-Build in Docker)
+
+Am 28.11.2026 lokal mit `docker compose up -d --build --wait` geprüft:
+
+- Migrationen ✔, `/api/health` ✔.
+- `/lab/*` liefert 404 ✔.
+- Cookie `HttpOnly; SameSite=Lax; Secure` ✔.
+- Sessionlimit liefert 429 ✔.
+- Live-E2E ohne Gemini-Key: 26/26 ✔, inkl. echtem TED-Import mit 20 Ausschreibungen; ein zweiter Lauf erkannte alle 20 als Duplikate.
+- KI-Analyse und Matching mit echtem Gemini-Key sind **nicht** getestet (kein Key vorhanden).

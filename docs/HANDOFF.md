@@ -1,5 +1,7 @@
 # Übergabe Frontend → Elion (Stand 28.11.2026)
 
+> **Aktualisiert:** Deployment-Anleitung in `docs/DEPLOYMENT.md`, Präsentationsablauf in `docs/PITCH_GUIDE.md`. Die Prüfergebnisse unten stammen vom Stand `991419e`. Die aktuellen Ergebnisse stehen in `docs/DEPLOYMENT.md`, Abschnitt 10.
+
 **main = `991419e`** plus dieses Dokument. `main` enthält das komplette Frontend und Elions `backend/mvp-foundation` (`39ad677`), unverändert gemergt.
 
 Die Entwicklungsbranches `frontend/*` und ihre Worktrees bleiben als Absicherung bestehen. Der alte Designstand liegt auf `frontend/archive-plan-design`.
