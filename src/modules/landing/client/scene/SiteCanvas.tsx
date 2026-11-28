@@ -24,6 +24,8 @@ export type SiteSceneProps = {
   adaptive?: boolean;
   /** Nur Lab: feste Kamera [x,y,z, lookX,lookY,lookZ]. */
   debugCamera?: number[];
+  /** Fokus um diesen Anteil der Breite nach rechts schieben (z. B. 0.17 bei Textspalte links). Nur Querformat. */
+  frameShift?: number;
 };
 
 const TONE: Record<string, string> = { mark: C.mark, chalk: C.chalk, deadline: C.safety };
@@ -102,12 +104,14 @@ function World({
   onStats,
   labels,
   debugCamera,
+  frameShift = 0,
 }: {
   progress: { current: number };
   quality: Quality;
   onStats?: (s: SceneStats) => void;
   labels: RefObject<LabelRefs>;
   debugCamera?: number[];
+  frameShift?: number;
 }) {
   const [engine] = useState<SiteEngine>(() => createSiteEngine(quality));
   const gl = useThree((s) => s.gl);
@@ -125,9 +129,9 @@ function World({
     const cam = state.camera as THREE.PerspectiveCamera;
     const w = state.size.width;
     const h = Math.max(1, state.size.height);
-    engine.update(progress.current, c.t, dt, cam, w / h, fog, debugCamera);
+    engine.update(progress.current, c.t, dt, cam, w / h, fog, debugCamera, frameShift);
 
-    projectLabels(engine, labels.current, cam, w, h);
+    projectLabels(engine, labels.current, cam, w, h, w / h > 1.2 ? frameShift : 0);
 
     if (onStats) {
       c.acc += delta;
@@ -143,7 +147,7 @@ function World({
   return <primitive object={engine.root} />;
 }
 
-export function SiteScene({ progress, quality = "high", paused = false, className, onStats, adaptive = true, debugCamera }: SiteSceneProps) {
+export function SiteScene({ progress, quality = "high", paused = false, className, onStats, adaptive = true, debugCamera, frameShift = 0 }: SiteSceneProps) {
   const [degraded, setDegraded] = useState(false);
   const q: Quality = degraded ? "low" : quality;
   const labels = useRef<LabelRefs>({ box: [], lines: [], shown: [] });
@@ -158,8 +162,11 @@ export function SiteScene({ progress, quality = "high", paused = false, classNam
         gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
         style={{ position: "absolute", inset: 0 }}
       >
-        {adaptive && <PerformanceMonitor onDecline={() => setDegraded(true)} flipflops={2} />}
-        <World progress={progress} quality={q} onStats={onStats} labels={labels} debugCamera={debugCamera} />
+        {/* erst nach ~6 s anhaltend < 36 fps auf „low" (Shader-Kompilierung beim Start zählt nicht) */}
+        {adaptive && (
+          <PerformanceMonitor ms={600} iterations={10} threshold={0.8} bounds={() => [36, 1000]} flipflops={1} onDecline={() => setDegraded(true)} />
+        )}
+        <World progress={progress} quality={q} onStats={onStats} labels={labels} debugCamera={debugCamera} frameShift={frameShift} />
       </Canvas>
       <LabelOverlay refs={labels} />
     </div>

@@ -11,6 +11,9 @@ import { buildPlanLines } from "./planLines";
 import { createConnect, createSurveyPoint } from "./connect";
 import { createCameraRig } from "./camera";
 import { range, sstep, lerp } from "./math";
+import { EXAMPLE_TENDERS } from "../../story/content";
+
+const TENDER = EXAMPLE_TENDERS[0]!;
 
 export type Quality = "high" | "low";
 
@@ -27,20 +30,20 @@ export type LabelState = { o: number; chars: number };
 
 /** Räumliche Labels je Kapitel (Werte aus dem Demo-Seed t-001). */
 export const LABELS: LabelDef[] = [
-  { id: "ted", pos: new THREE.Vector3(0, 0.4, 0), win: [0.035, 0.31], lines: ["TED · DEMO-000142-2026", "Ersatzneubau Brücke über die Naab", "Landkreis Schwandorf"], tone: "mark", type: true },
-  { id: "cpv", pos: new THREE.Vector3(CRANE.x, CRANE.mast + 9, CRANE.z), win: [0.37, 0.58], lines: ["CPV 45221111", "Bauarbeiten für Straßenbrücken"] },
-  { id: "frist", pos: new THREE.Vector3((BLD_A.x0 + BLD_A.x1) / 2, 20, BLD_A.z0), win: [0.41, 0.6], lines: ["Angebotsfrist", "19 Tage"], tone: "deadline" },
-  { id: "bridge", pos: new THREE.Vector3((BRIDGE.x0 + BRIDGE.x1) / 2, 3.2, BRIDGE.z), win: [0.43, 0.6], lines: ["Los 1 · Spannbetonbrücke", "zweifeldrig · ca. 68 m"] },
+  { id: "ted", pos: new THREE.Vector3(0, 0.4, 0), win: [0.035, 0.31], lines: [`TED ${TENDER.ref} · Beispiel`, TENDER.title, TENDER.buyer], tone: "mark", type: true },
+  { id: "cpv", pos: new THREE.Vector3(CRANE.x, CRANE.mast + 9, CRANE.z), win: [0.37, 0.58], lines: [`CPV ${TENDER.cpv}`, TENDER.cpvLabel] },
+  { id: "frist", pos: new THREE.Vector3((BLD_A.x0 + BLD_A.x1) / 2, 20, BLD_A.z0), win: [0.41, 0.6], lines: ["Angebotsfrist", TENDER.deadline], tone: "deadline" },
+  { id: "bridge", pos: new THREE.Vector3((BRIDGE.x0 + BRIDGE.x1) / 2, 3.2, BRIDGE.z), win: [0.43, 0.6], lines: ["Los 1 · Brückenneubau", "zweifeldrig · Spannbeton"] },
   ...COMPANIES.map(
     (c, i): LabelDef => ({
       id: `co${i}`,
       pos: new THREE.Vector3(c.x, 12, c.z),
-      win: [0.6 + i * 0.012, 0.86],
+      win: [0.6 + i * 0.012, 0.815],
       lines: [c.label],
       tone: c.score >= 60 ? "mark" : "chalk",
     }),
   ),
-  { id: "coord", pos: new THREE.Vector3(0, 0.4, 0), win: [0.88, 1.01], lines: ["N 49.2049 · E 12.0396", "Burglengenfeld, Bayern"], tone: "mark" },
+  { id: "coord", pos: new THREE.Vector3(0, 0.4, 0), win: [0.83, 0.9], lines: ["N 49.0134 · E 12.1016", `${TENDER.place}, Bayern`], tone: "mark" },
 ];
 
 /**
@@ -206,16 +209,16 @@ export function createSiteEngine(initialQuality: Quality) {
   }
   setQuality(initialQuality);
 
-  function update(p: number, t: number, dt: number, camera: THREE.PerspectiveCamera, aspect: number, fog: THREE.Fog, debugCam?: number[]) {
+  function update(p: number, t: number, dt: number, camera: THREE.PerspectiveCamera, aspect: number, fog: THREE.Fog, debugCam?: number[], frameShift = 0) {
     U.uTime.value = t;
 
     // Kapitel 1: Plan zeichnen
     const draw = range(p, 0.0, 0.23) * 1.18;
     planMat.uniforms.uDraw.value = draw;
-    const planBack = sstep(p, 0.84, 0.97);
+    const planBack = sstep(p, 0.81, 0.88);
     planMat.uniforms.uOpacity.value = Math.max(1 - sstep(p, 0.34, 0.5), planBack * 0.95);
     planMat.uniforms.uDraw.value = Math.max(draw, planBack * 1.2);
-    survey.update(t, Math.max(1 - sstep(p, 0.33, 0.42), sstep(p, 0.86, 0.96)));
+    survey.update(t, Math.max(1 - sstep(p, 0.33, 0.42), sstep(p, 0.82, 0.87)));
 
     // Kapitel 2: Materialisieren
     const k = range(p, 0.24, 0.53);
@@ -238,12 +241,13 @@ export function createSiteEngine(initialQuality: Quality) {
 
     // Kapitel 3: Verbinden
     const ck = range(p, 0.56, 0.8);
-    const cf = sstep(p, 0.55, 0.6) * (1 - sstep(p, 0.86, 0.95));
+    const cf = sstep(p, 0.55, 0.6) * (1 - sstep(p, 0.79, 0.84));
     connect.update(ck, cf, t);
 
     // Kapitel 4: Plan
-    const pl = sstep(p, 0.8, 0.95);
-    U.uPlan.value = pl * 0.92;
+    const pl = sstep(p, 0.79, 0.87);
+    // Kapitel 3: Baustelle leicht abdunkeln, damit das Netz liest; Kapitel 4: Plan
+    U.uPlan.value = Math.max(pl * 0.92, cf * 0.42);
     edgeMat.opacity = lerp(0.3, 0.95, pl);
     fineEdgeMat.opacity = lerp(0.18, 0.85, pl);
     edgeA.opacity = edgeMat.opacity;
@@ -266,6 +270,12 @@ export function createSiteEngine(initialQuality: Quality) {
       camera.lookAt(debugCam[3], debugCam[4], debugCam[5]);
       dist = Math.hypot(debugCam[0] - debugCam[3], debugCam[1] - debugCam[4], debugCam[2] - debugCam[5]);
     } else dist = rig.update(camera, p, dt, t, aspect);
+    // Objektivverschiebung: Fokus in die rechte Bildhälfte (Textspalte links bleibt frei)
+    camera.updateProjectionMatrix();
+    if (frameShift > 0 && aspect > 1.2) {
+      camera.projectionMatrix.elements[8] = -2 * frameShift;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     fog.near = dist * 1.15;
     fog.far = dist * 3.6 + 160;
 

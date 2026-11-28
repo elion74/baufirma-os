@@ -76,13 +76,14 @@ export default function Story() {
       // Blueprint-Wipe vor dem CTA
       const last = sections[sections.length - 1];
       if (last) {
-        const wipe = { trigger: last, start: "top 35%", end: "top -25%", scrub: 0.6 };
+        // Szene erreicht ihre Planansicht bei p≈0.87 (Kapitel 04 bei −35 %); erst danach scannt der Wipe darüber
+        const wipe = { trigger: last, start: "top -40%", end: "top -82%", scrub: 0.6 };
         gsap.fromTo("[data-wipe]", { clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)", ease: "none", scrollTrigger: wipe });
         gsap.fromTo("[data-scan]", { top: "0%", opacity: 1 }, { top: "100%", ease: "none", scrollTrigger: wipe });
         gsap.fromTo(
           "[data-preview]",
           { opacity: 0, y: 24 },
-          { opacity: 1, y: 0, ease: "power2.out", scrollTrigger: { trigger: last, start: "top -5%", end: "top -35%", scrub: 0.6 } },
+          { opacity: 1, y: 0, ease: "power2.out", scrollTrigger: { trigger: last, start: "top -66%", end: "top -96%", scrub: 0.6 } },
         );
       }
     },
@@ -273,7 +274,7 @@ function Chapter({
           "ml-[max(2rem,calc((100vw-1600px)/2+2rem))] xl:ml-[max(4rem,calc((100vw-1600px)/2+4rem))]",
         )}
       >
-        <div className="border border-[#2e3236] bg-[#111315]/90 p-7 xl:p-8">
+        <div className="border border-[#d3cfc6]/20 bg-[#111315]/[0.96] p-7 xl:p-8">
           <div className="flex items-baseline justify-between gap-4">
             <span data-type className="label-mono text-mark inline-block whitespace-nowrap">
               Kapitel {code} · {kicker}

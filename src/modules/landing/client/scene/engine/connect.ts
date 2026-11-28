@@ -9,20 +9,20 @@ import { range, easeOut } from "./math";
 /** Vermesser-Marker: Ring + Kreuz + Pin. Flach liegend, Ursprung am Boden. */
 function markerGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  const ring = new THREE.RingGeometry(2.3, 2.75, 40);
+  const ring = new THREE.RingGeometry(3.6, 4.4, 40);
   ring.rotateX(-Math.PI / 2);
   ring.translate(0, 0.25, 0);
   parts.push(ring);
   for (const r of [0, Math.PI / 2]) {
-    const bar = new THREE.BoxGeometry(6.4, 0.08, 0.28);
+    const bar = new THREE.BoxGeometry(10, 0.08, 0.5);
     bar.rotateY(r);
     bar.translate(0, 0.25, 0);
     parts.push(bar);
   }
-  const pin = new THREE.CylinderGeometry(0.16, 0.16, 9, 6);
+  const pin = new THREE.CylinderGeometry(0.3, 0.3, 9, 6);
   pin.translate(0, 4.5, 0);
   parts.push(pin);
-  const head = new THREE.OctahedronGeometry(0.85, 0);
+  const head = new THREE.OctahedronGeometry(1.6, 0);
   head.translate(0, 9.4, 0);
   parts.push(head);
   return mergeGeometries(
@@ -56,7 +56,7 @@ export function createConnect() {
     const mid = origin.clone().lerp(end, 0.5);
     mid.y = Math.max(origin.y, end.y) + origin.distanceTo(end) * 0.2;
     const curve = new THREE.QuadraticBezierCurve3(origin, mid, end);
-    const r = 0.18 + ((c.score - 60) / 40) * 0.75;
+    const r = 0.45 + ((c.score - 60) / 40) * 1.25;
     const g = new THREE.TubeGeometry(curve, 72, r, 6, false);
     const n = g.attributes.position.count;
     g.setAttribute("aDelay", new THREE.BufferAttribute(new Float32Array(n).fill(i * 0.11), 1));
@@ -100,7 +100,7 @@ export function createConnect() {
     arcMat.uniforms.uDraw.value = range(k, 0.15, 0.85) * 1.0 + range(k, 0.15, 0.85) * 0.35;
     arcMat.uniforms.uOpacity.value = fade;
     dashMat.uniforms.uDraw.value = range(k, 0.2, 0.9) * 1.3;
-    dashMat.uniforms.uOpacity.value = fade * 0.9;
+    dashMat.uniforms.uOpacity.value = fade;
     const pulse = 1 + Math.sin(t * 3) * 0.15;
     src.scale.setScalar(range(k, 0, 0.12) * pulse);
     src.rotation.y = t;

@@ -33,6 +33,9 @@ export function workerGeometry() {
     b.box(x, 0.86, 0, 0.12, 0.56, 0.13, pants, part(i));
     b.box(x, 0.8, 0, 0.1, 0.1, 0.11, C.skin, part(i));
   }
+  // Kiste (nur im Trage-Modus sichtbar, aPart = 5)
+  b.box(0, 0.95, 0.46, 0.52, 0.32, 0.36, C.concrete, part(5));
+  b.box(0, 1.27, 0.46, 0.54, 0.03, 0.38, C.ink2, part(5));
   // Kopf + Helm
   b.geo(new THREE.SphereGeometry(0.12, 10, 7), C.skin, 0, 1.6, 0, part(0));
   b.geo(new THREE.SphereGeometry(0.145, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), C.chalk, 0, 1.64, 0, part(0));
