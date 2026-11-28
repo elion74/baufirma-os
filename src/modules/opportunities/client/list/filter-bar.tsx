@@ -142,7 +142,7 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount }: Props
     <>
       {/* Desktop: inline */}
       <div className="hidden flex-wrap items-center gap-2 lg:flex" role="search" aria-label="Chancen filtern">
-        <SearchField value={state.query} onCommit={(q) => update({ query: q })} className="w-60 xl:w-72" />
+        <SearchField value={state.query} onCommit={(q) => update({ query: q })} className="w-56 xl:w-72" />
         <div className="flex items-center gap-2">
           <span className="label-mono text-steel">Score</span>
           <Segmented
@@ -157,14 +157,14 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount }: Props
           value={state.recommendation ?? ""}
           options={recSelectOptions}
           onChange={(v) => update({ recommendation: (v || null) as Recommendation | null })}
-          className="w-[11.5rem]"
+          className="w-[10.25rem]"
         />
         <LabeledSelect
           label="Entf."
           value={state.maxDistanceKm ? String(state.maxDistanceKm) : ""}
           options={distOpts}
           onChange={(v) => update({ maxDistanceKm: v ? Number(v) : null })}
-          className="w-[11.5rem]"
+          className="w-[10.75rem]"
         />
         {active > 0 && (
           <button
@@ -180,7 +180,7 @@ export function FilterBar({ state, update, reset, radiusKm, resultCount }: Props
           value={state.sort}
           options={SORT_OPTIONS}
           onChange={(v) => update({ sort: v as MatchSort })}
-          className="ml-auto w-[10.5rem]"
+          className="ml-auto w-[9.75rem]"
         />
       </div>
 

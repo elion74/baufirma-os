@@ -31,7 +31,23 @@ function StatusDot({ tone }: { tone: "ok" | "busy" | "fail" | "idle" }) {
   );
 }
 
-export function ImportStatus({ lastImport, matching }: { lastImport: ImportRun | null; matching: MatchingState | null }) {
+export function ImportStatus({
+  lastImport,
+  matching,
+  unavailable,
+}: {
+  lastImport: ImportRun | null;
+  matching: MatchingState | null;
+  /** Status konnte nicht geladen werden → ehrlich „unbekannt“ statt „kein Import“ */
+  unavailable?: boolean;
+}) {
+  if (unavailable) {
+    return (
+      <p className="text-steel flex items-center gap-2 font-mono text-[0.71875rem]">
+        <StatusDot tone="idle" /> Import- und Matching-Status unbekannt
+      </p>
+    );
+  }
   const imp = lastImport;
   const impTone = !imp ? "idle" : imp.status === "succeeded" ? "ok" : imp.status === "running" ? "busy" : "fail";
   const mTone = !matching
@@ -103,15 +119,15 @@ export function KpiRow({
   ];
 
   return (
-    <dl className="border-rule bg-card grid grid-cols-2 border sm:grid-cols-4">
+    <dl className="border-rule bg-card grid grid-cols-2 border lg:grid-cols-4">
       {kpis.map((k, i) => (
         <div
           key={k.label}
           className={cn(
             "border-rule flex items-end justify-between gap-3 px-3.5 py-2.5",
             i % 2 === 1 && "border-l",
-            i >= 2 && "border-t sm:border-t-0",
-            i === 2 && "sm:border-l",
+            i >= 2 && "border-t lg:border-t-0",
+            i === 2 && "lg:border-l",
           )}
         >
           <div className="min-w-0">

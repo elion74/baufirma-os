@@ -9,7 +9,7 @@ import { CpvChip, DeadlinePill, RecommendationTag, ScoreRing, Unknown } from "..
 /** Spaltenraster der Desktop-Tabelle – Kopfzeile und Zeilen teilen es. */
 export const ROW_GRID =
   "lg:grid lg:grid-cols-[2.75rem_minmax(0,1fr)_minmax(9rem,12rem)_10.25rem_8.25rem_6.75rem] lg:items-center lg:gap-x-4";
-export const ROW_GRID_COMPACT = "lg:grid lg:grid-cols-[2.75rem_minmax(0,1fr)_8.5rem] lg:items-center lg:gap-x-4";
+export const ROW_GRID_COMPACT = "lg:grid lg:grid-cols-[2.75rem_minmax(0,1fr)_8.5rem] lg:items-start lg:gap-x-4";
 
 export function MatchRow({
   match,
@@ -64,7 +64,7 @@ export function MatchRow({
 
         {/* Titel + Auftraggeber */}
         <div className={cn("min-w-0 flex-1", expired && "opacity-60")}>
-          <p className="text-ink line-clamp-2 text-[0.9375rem] leading-snug font-medium lg:line-clamp-1 lg:text-sm">
+          <p className={cn("text-ink line-clamp-2 text-[0.9375rem] leading-snug font-medium lg:text-sm", !compact && "lg:line-clamp-1")}>
             {t.title}
           </p>
           <p className="text-ink-2 mt-0.5 truncate text-[0.8125rem]">

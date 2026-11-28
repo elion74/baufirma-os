@@ -220,13 +220,13 @@ export function OpportunitiesView() {
           </div>
           <div className="flex items-center gap-4">
             <div className="hidden md:block">
-              <ImportStatus lastImport={list.data?.lastImport ?? null} matching={list.data?.matching ?? null} />
+              <ImportStatus lastImport={list.data?.lastImport ?? null} matching={list.data?.matching ?? null} unavailable={list.isError && !list.data} />
             </div>
             <div className="hidden lg:block">{viewToggle}</div>
           </div>
         </div>
         <div className="mt-2 md:hidden">
-          <ImportStatus lastImport={list.data?.lastImport ?? null} matching={list.data?.matching ?? null} />
+          <ImportStatus lastImport={list.data?.lastImport ?? null} matching={list.data?.matching ?? null} unavailable={list.isError && !list.data} />
         </div>
         {list.data?.matching.status === "running" && (
           <p className="border-mark-ink/40 bg-mark/[0.05] text-ink-2 mt-3 border px-3 py-2 font-mono text-xs">

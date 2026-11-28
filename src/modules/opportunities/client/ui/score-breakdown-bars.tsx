@@ -56,7 +56,7 @@ export function ScoreBreakdownBars({
                 ))}
                 {v !== null && (
                   <div
-                    className={cn("absolute inset-y-0 left-0", v >= 80 ? "bg-mark-ink" : v >= 40 ? "bg-ink" : "bg-steel/60")}
+                    className={cn("absolute inset-y-0 left-0", v >= 40 ? "bg-ink" : "bg-steel/60")}
                     style={{ width: `${Math.max(1.5, v)}%` }}
                   />
                 )}
