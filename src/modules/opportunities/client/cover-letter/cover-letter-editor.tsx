@@ -7,6 +7,7 @@ import { useApiMutation, useApiQuery } from "@/shared/api/hooks";
 import type { CoverLetter } from "@/shared/view-models";
 import { formatDate } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
+import { btnPrimary, btnSecondary } from "../ui/controls";
 
 const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
 
@@ -16,9 +17,9 @@ export const COVER_LETTER_DISCLAIMER =
 function GeneratingSkeleton() {
   const widths = ["w-3/5", "w-0", "w-2/5", "w-0", "w-full", "w-11/12", "w-full", "w-4/5", "w-0", "w-full", "w-10/12", "w-3/5"];
   return (
-    <div className="border-rule bg-[#fdfcf9] border px-5 py-6 lg:px-10 lg:py-8" aria-busy="true" aria-live="polite">
-      <p className="label-mono text-mark-ink mb-5 flex items-center gap-2">
-        <span className="bg-mark-ink inline-block size-1.5 animate-pulse" aria-hidden="true" />
+    <div className="border-border bg-card rounded-lg border px-5 py-6 lg:px-8" aria-busy="true" aria-live="polite">
+      <p className="text-brand mb-5 flex items-center gap-2 text-[0.8125rem] font-medium">
+        <span className="bg-brand inline-block size-1.5 animate-pulse rounded-full" aria-hidden="true" />
         Entwurf wird erstellt …
       </p>
       <div className="space-y-2.5">
@@ -28,7 +29,7 @@ function GeneratingSkeleton() {
           ) : (
             <div
               key={i}
-              className={cn("bg-concrete h-3 animate-pulse rounded-[2px]", w)}
+              className={cn("bg-muted h-3 animate-pulse rounded", w)}
               style={{ animationDelay: `${i * 70}ms` }}
             />
           ),
@@ -90,28 +91,30 @@ function Editor({ letter }: { letter: CoverLetter }) {
   }
 
   const status = save.isPending
-    ? { text: "speichert …", tone: "text-steel" }
+    ? { text: "Speichert …", tone: "text-muted-foreground", dot: "bg-brand animate-pulse" }
     : dirty
-      ? { text: "ungespeicherte Änderungen", tone: "text-deadline-urgent" }
-      : { text: `gespeichert ${timeFmt.format(new Date(save.data?.updatedAt ?? letter.updatedAt))}`, tone: "text-deadline-ok" };
+      ? { text: "Ungespeicherte Änderungen", tone: "text-foreground", dot: "bg-warning" }
+      : {
+          text: `Gespeichert ${timeFmt.format(new Date(save.data?.updatedAt ?? letter.updatedAt))}`,
+          tone: "text-muted-foreground",
+          dot: "bg-success",
+        };
 
   return (
-    <div>
-      <div className="border-rule bg-paper flex flex-wrap items-center justify-between gap-2 border border-b-0 px-3 py-2">
-        <p className="text-steel flex flex-wrap items-center gap-x-2 font-mono text-[0.6875rem]">
-          <span className="label-mono text-ink-2">Entwurf</span>
-          <span>KI-generiert {formatDate(letter.generatedAt)}</span>
-          {(letter.isEdited || save.isSuccess) && <span>· bearbeitet</span>}
-          <span className={cn("flex items-center gap-1", status.tone)} aria-live="polite">
-            · {status.text}
+    <div className="border-border bg-card focus-within:border-foreground/25 overflow-hidden rounded-lg border transition-colors">
+      <div className="border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+        <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
+          <span>
+            Entwurf vom {formatDate(letter.generatedAt)}
+            {(letter.isEdited || save.isSuccess) && ", bearbeitet"}
+          </span>
+          <span className={cn("flex items-center gap-1.5", status.tone)} aria-live="polite">
+            <span className={cn("size-1.5 rounded-full", status.dot)} aria-hidden="true" />
+            {status.text}
           </span>
         </p>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={copy}
-            className="border-rule bg-card hover:border-steel/60 inline-flex h-8 items-center gap-1.5 rounded-[3px] border px-2.5 text-[0.8125rem]"
-          >
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={copy} className={cn(btnSecondary, "h-8 px-3 text-[0.8125rem]")}>
             {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
             {copied ? "Kopiert" : "Kopieren"}
           </button>
@@ -120,39 +123,35 @@ function Editor({ letter }: { letter: CoverLetter }) {
             onClick={doSave}
             disabled={!dirty || save.isPending}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-[3px] px-3 text-[0.8125rem] font-medium transition-colors",
-              dirty ? "bg-ink text-paper hover:bg-ink-2" : "border-rule text-steel border bg-transparent",
-              "disabled:cursor-default",
+              dirty ? btnPrimary : btnSecondary,
+              "h-8 px-3 text-[0.8125rem] disabled:cursor-default",
+              !dirty && "text-muted-foreground disabled:opacity-100",
             )}
           >
             {save.isPending ? "Speichert …" : dirty ? "Speichern" : "Gespeichert"}
           </button>
         </div>
       </div>
-      <div className="border-rule relative border bg-[#fdfcf9]">
-        {/* Heftrand */}
-        <span className="bg-mark/25 absolute inset-y-0 left-6 hidden w-px lg:left-12 lg:block" aria-hidden="true" />
-        <label htmlFor={`cl-${letter.id}`} className="sr-only">
-          Anschreiben bearbeiten
-        </label>
-        <textarea
-          id={`cl-${letter.id}`}
-          ref={ta}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-              e.preventDefault();
-              doSave();
-            }
-          }}
-          maxLength={20000}
-          spellCheck
-          lang="de"
-          className="text-ink block min-h-[22rem] w-full resize-none bg-transparent px-5 py-6 text-[0.9375rem] leading-[1.75] outline-none lg:px-20 lg:py-10"
-        />
-      </div>
-      <p className="text-steel mt-1.5 text-right font-mono text-[0.6875rem]">
+      <label htmlFor={`cl-${letter.id}`} className="sr-only">
+        Anschreiben bearbeiten
+      </label>
+      <textarea
+        id={`cl-${letter.id}`}
+        ref={ta}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+            e.preventDefault();
+            doSave();
+          }
+        }}
+        maxLength={20000}
+        spellCheck
+        lang="de"
+        className="text-foreground block min-h-[22rem] w-full resize-none bg-transparent px-5 py-5 text-[0.9375rem] leading-[1.7] outline-none lg:px-8 lg:py-7"
+      />
+      <p className="border-border text-muted-foreground border-t px-4 py-2 text-right text-xs tabular-nums">
         {body.length.toLocaleString("de-DE")} Zeichen · Strg+S speichert
       </p>
     </div>
@@ -170,16 +169,12 @@ export function CoverLetterSection({ matchId }: { matchId: string }) {
 
   let content: React.ReactNode;
   if (gen.isPending) content = <GeneratingSkeleton />;
-  else if (q.isPending) content = <div className="bg-concrete/60 border-rule h-48 animate-pulse border" />;
+  else if (q.isPending) content = <div className="bg-muted h-48 animate-pulse rounded-lg" />;
   else if (q.isError)
     content = (
-      <div className="border-rule border px-4 py-5 text-sm">
+      <div className="border-border bg-card rounded-lg border px-5 py-5 text-sm">
         <p>Anschreiben konnte nicht geladen werden.</p>
-        <button
-          type="button"
-          onClick={() => q.refetch()}
-          className="mt-2 inline-flex items-center gap-1.5 underline underline-offset-4"
-        >
+        <button type="button" onClick={() => q.refetch()} className={cn(btnSecondary, "mt-3")}>
           <RotateCcw className="size-3.5" aria-hidden="true" /> Erneut versuchen
         </button>
       </div>
@@ -187,19 +182,15 @@ export function CoverLetterSection({ matchId }: { matchId: string }) {
   else if (q.data) content = <Editor key={q.data.id} letter={q.data} />;
   else
     content = (
-      <div className="border-rule bg-plan-grid flex flex-col items-start gap-3 border border-dashed px-5 py-6 sm:flex-row sm:items-center sm:justify-between">
+      <div className="bg-muted flex flex-col items-start gap-4 rounded-lg px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-medium">Noch kein Anschreiben vorhanden</p>
-          <p className="text-ink-2 mt-0.5 text-[0.8125rem]">
+          <p className="text-foreground text-[0.9375rem] font-medium">Noch kein Anschreiben vorhanden</p>
+          <p className="text-muted-foreground mt-0.5 text-[0.8125rem]">
             Foresight entwirft eine Interessenbekundung aus Ihrem Profil und der Bekanntmachung.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => gen.mutate({ matchId })}
-          className="bg-ink text-paper hover:bg-ink-2 inline-flex h-9 shrink-0 items-center gap-2 rounded-[3px] px-4 text-sm font-medium"
-        >
-          <FilePenLine className="size-4" aria-hidden="true" />
+        <button type="button" onClick={() => gen.mutate({ matchId })} className={cn(btnPrimary, "shrink-0")}>
+          <FilePenLine className="size-4" strokeWidth={1.75} aria-hidden="true" />
           Anschreiben-Entwurf erstellen
         </button>
       </div>
@@ -208,9 +199,7 @@ export function CoverLetterSection({ matchId }: { matchId: string }) {
   return (
     <div>
       {content}
-      <p className="text-ink-2 border-rule mt-3 border-l-2 pl-3 text-[0.8125rem] leading-relaxed">
-        {COVER_LETTER_DISCLAIMER}
-      </p>
+      <p className="text-muted-foreground mt-3 text-[0.8125rem] leading-relaxed">{COVER_LETTER_DISCLAIMER}</p>
     </div>
   );
 }

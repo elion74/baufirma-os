@@ -17,7 +17,7 @@ export function CpvChip({
       className={cn("text-muted-foreground inline-flex max-w-full items-baseline gap-1.5 text-[0.8125rem]", className)}
     >
       <span className="text-foreground font-mono text-xs tabular-nums">{cpv.code}</span>
-      {withLabel && cpv.label && <span className="truncate">{cpv.label}</span>}
+      {withLabel && cpv.label && <span className="line-clamp-2">{cpv.label}</span>}
     </span>
   );
 }

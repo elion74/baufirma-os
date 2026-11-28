@@ -1,104 +1,199 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowUpRight, Check, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useApiQuery } from "@/shared/api/hooks";
 import type { Match } from "@/shared/view-models";
-import { formatDistance, scoreTier } from "@/shared/lib/format";
+import { deadlineTier, formatDate, formatDeadline, formatDistance, formatMoney } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { CoverLetterSection } from "../cover-letter/cover-letter-editor";
-import { DeadlinePill, RecommendationTag, ScoreBreakdownBars, ScoreRing, Unknown } from "../ui";
+import {
+  CpvChip,
+  MatchScore,
+  RecommendationTag,
+  SCORE_LABEL,
+  ScoreBreakdownBars,
+  scoreTone,
+  Unknown,
+} from "../ui";
+import { btnPrimary, btnSecondary } from "../ui/controls";
 import { NextStepsPanel, TakeOverButton } from "./next-steps";
-import { TitleBlock } from "./title-block";
 
-function SectionHead({ code, title, meta }: { code: string; title: string; meta?: React.ReactNode }) {
+function Section({
+  id,
+  title,
+  meta,
+  children,
+  className,
+}: {
+  id: string;
+  title: string;
+  meta?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="border-ink mb-3 flex items-baseline justify-between gap-3 border-b pb-1.5">
-      <h2 className="flex items-baseline gap-2.5">
-        <span className="text-steel font-mono text-[0.6875rem]">{code}</span>
-        <span className="label-mono text-ink text-[0.75rem]">{title}</span>
-      </h2>
-      {meta && <span className="text-steel font-mono text-[0.6875rem]">{meta}</span>}
-    </div>
+    <section aria-labelledby={id} className={cn("scroll-mt-20", className)}>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 id={id} className="text-foreground text-lg font-semibold tracking-[-0.01em] lg:text-xl">
+          {title}
+        </h2>
+        {meta && <span className="text-muted-foreground text-[0.8125rem]">{meta}</span>}
+      </div>
+      {children}
+    </section>
   );
 }
 
-const TIER_TEXT = {
-  top: "Top-Treffer · ≥ 80",
-  good: "guter Treffer · 60–79",
-  fair: "mittel · 40–59",
-  low: "gering · < 40",
-  none: "nicht bewertet",
+/** Welche Angaben fehlen in der Bekanntmachung bzw. Bewertung? Nichts wird geschätzt. */
+function missingFields(m: Match): string[] {
+  const t = m.tender;
+  const out: string[] = [];
+  if (!t.deadline) out.push("Angebotsfrist");
+  if (!t.locationLabel) out.push("Leistungsort");
+  if (m.distanceKm === null) out.push("Entfernung zum Firmensitz");
+  if (!t.estimatedValue) out.push("Geschätzter Auftragswert");
+  if (!t.description) out.push("Leistungsbeschreibung");
+  if (!t.buyer) out.push("Auftraggeber");
+  if (!t.publicationDate) out.push("Veröffentlichungsdatum");
+  if (!t.cpvCodes.length) out.push("CPV-Codes");
+  if (!t.sourceUrl) out.push("Link zur Originalausschreibung");
+  if (m.score === null) out.push("Match-Score");
+  if (!m.scoreBreakdown) out.push("Score-Aufschlüsselung");
+  return out;
+}
+
+const DEADLINE_DOT = {
+  urgent: "bg-danger",
+  soon: "bg-warning",
+  ok: "bg-muted-foreground/50",
+  expired: "bg-muted-foreground/40",
+  unknown: "ring-1 ring-inset ring-muted-foreground/50",
 } as const;
 
-/** Entscheidungsleiste direkt unter dem Schriftfeld: alles für „verfolgen ja/nein“ an einem Ort. */
-function DecisionSummary({ match }: { match: Match }) {
-  const tier = scoreTier(match.score);
+/** Kopf: Titel, Auftraggeber, Score, Frist, primäre Aktion. */
+function Header({ m }: { m: Match }) {
+  const t = m.tender;
+  const tier = deadlineTier(t.deadline);
+  const tone = scoreTone(m.score);
   return (
-    <section aria-label="Entscheidung" className="bg-paper">
-      <div className="flex flex-col gap-3 px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 lg:px-4">
-        <div className="flex items-center gap-3">
-          <ScoreRing score={match.score} size="md" />
+    <header>
+      <p className="text-muted-foreground text-[0.9375rem]">{t.buyer ?? "Auftraggeber nicht angegeben"}</p>
+      <h1 className="text-foreground mt-1.5 max-w-[44ch] text-[1.625rem] leading-[1.15] font-semibold tracking-[-0.02em] text-balance lg:text-[2rem]">
+        {t.title}
+      </h1>
+
+      <div className="border-border bg-card mt-6 grid grid-cols-2 rounded-lg border sm:grid-cols-[auto_1fr_1fr] lg:grid-cols-[auto_1fr_1fr_auto]">
+        {/* Score */}
+        <div className="border-border col-span-2 flex items-center gap-4 border-b px-5 py-4 sm:col-span-1 sm:border-r sm:border-b-0">
+          <MatchScore score={m.score} size="md" />
           <div>
-            <p className="label-mono text-steel">Eignung</p>
-            <p
-              className={cn(
-                "text-sm font-medium",
-                tier === "top" ? "text-mark-ink" : tier === "none" ? "text-steel" : "text-ink",
-              )}
-            >
-              {TIER_TEXT[tier]}
+            <p className="text-muted-foreground text-xs font-medium">Match</p>
+            <p className={cn("text-[0.9375rem] font-medium", tone === "high" ? "text-brand" : "text-foreground")}>
+              {SCORE_LABEL[tone]}
             </p>
+            <RecommendationTag value={m.recommendation} className="text-xs" />
           </div>
         </div>
-        <dl className="grid grid-cols-3 gap-3 sm:flex sm:items-center sm:gap-6 sm:border-l sm:border-rule sm:pl-6">
-          <div className="min-w-0">
-            <dt className="label-mono text-steel">Empfehlung</dt>
-            <dd className="mt-1 flex h-6 items-center">
-              <RecommendationTag value={match.recommendation} />
-            </dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="label-mono text-steel">Frist</dt>
-            <dd className="mt-1">
-              <DeadlinePill deadline={match.tender.deadline} showDate={false} />
-            </dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="label-mono text-steel">Entfernung</dt>
-            <dd className="text-ink tabular mt-1 flex h-6 items-center font-mono text-[0.8125rem]">
-              {match.distanceKm === null ? <Unknown /> : formatDistance(match.distanceKm)}
-            </dd>
-          </div>
-        </dl>
-        <div className="sm:ml-auto sm:w-60">
-          <TakeOverButton match={match} />
+        {/* Frist */}
+        <div className="border-border border-r px-5 py-4">
+          <p className="text-muted-foreground text-xs font-medium">Bis wann reagieren?</p>
+          {t.deadline ? (
+            <>
+              <p className={cn("mt-1 text-lg font-semibold tabular-nums", tier === "expired" && "line-through")}>
+                {formatDate(t.deadline)}
+              </p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[0.8125rem]">
+                <span className={cn("size-1.5 rounded-full", DEADLINE_DOT[tier])} aria-hidden="true" />
+                <span className={tier === "urgent" || tier === "soon" ? "text-foreground" : "text-muted-foreground"}>
+                  {formatDeadline(t.deadline)}
+                </span>
+              </p>
+            </>
+          ) : (
+            <p className="text-muted-foreground mt-1 text-[0.9375rem]">Frist nicht angegeben</p>
+          )}
+        </div>
+        {/* Ort */}
+        <div className="px-5 py-4">
+          <p className="text-muted-foreground text-xs font-medium">Leistungsort</p>
+          <p className="mt-1 text-[0.9375rem] font-medium">{t.locationLabel ?? <Unknown>Nicht angegeben</Unknown>}</p>
+          <p className="text-muted-foreground mt-0.5 text-[0.8125rem] tabular-nums">
+            {m.distanceKm === null ? "Entfernung unbekannt" : `${formatDistance(m.distanceKm)} Luftlinie`}
+          </p>
+        </div>
+        {/* Aktionen */}
+        <div className="border-border col-span-2 flex flex-col gap-2 border-t px-5 py-4 sm:col-span-3 sm:flex-row lg:col-span-1 lg:flex-col lg:justify-center lg:border-t-0 lg:border-l">
+          <TakeOverButton match={m} className="sm:flex-1 lg:flex-none" />
+          {t.sourceUrl ? (
+            <a
+              href={t.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(btnSecondary, "h-10 sm:flex-1 lg:flex-none")}
+            >
+              Originalausschreibung
+              <ArrowUpRight className="size-4" aria-hidden="true" />
+              <span className="sr-only">(TED, öffnet in neuem Tab)</span>
+            </a>
+          ) : (
+            <p className="text-muted-foreground py-2 text-center text-[0.8125rem]">Quelle nicht verfügbar</p>
+          )}
         </div>
       </div>
-      <details className="group border-rule border-t lg:hidden">
-        <summary className="text-ink-2 flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-[0.8125rem] [&::-webkit-details-marker]:hidden">
-          Score-Aufschlüsselung
-          <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-        </summary>
-        <div className="px-3.5 pb-4">
-          <ScoreBreakdownBars breakdown={match.scoreBreakdown} />
-        </div>
-      </details>
+    </header>
+  );
+}
+
+function DetailsBlock({ m }: { m: Match }) {
+  const t = m.tender;
+  const rows: [string, React.ReactNode][] = [
+    ["TED-Nr.", t.externalId ? <span className="font-mono text-xs">{t.externalId}</span> : <Unknown>Nicht angegeben</Unknown>],
+    ["Veröffentlicht", t.publicationDate ? formatDate(t.publicationDate) : <Unknown>Nicht angegeben</Unknown>],
+    ["Auftragswert", t.estimatedValue ? formatMoney(t.estimatedValue) : <Unknown>Nicht angegeben</Unknown>],
+    [
+      "CPV",
+      t.cpvCodes.length ? (
+        <span className="flex flex-col gap-1">
+          {t.cpvCodes.map((c) => (
+            <CpvChip key={c.code} cpv={c} withLabel />
+          ))}
+        </span>
+      ) : (
+        <Unknown>Nicht angegeben</Unknown>
+      ),
+    ],
+    ["Quelle", "TED (Tenders Electronic Daily)"],
+  ];
+  return (
+    <section aria-labelledby="details">
+      <h2 id="details" className="text-foreground text-sm font-semibold">
+        Details
+      </h2>
+      <dl className="mt-2 space-y-2.5">
+        {rows.map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 text-[0.8125rem]">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="text-foreground min-w-0 tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
 
 function DetailSkeleton() {
   return (
-    <div className="space-y-4" aria-busy="true" aria-label="Ausschreibung wird geladen">
-      <div className="border-rule bg-card h-64 animate-pulse border" />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="space-y-5" aria-busy="true" aria-label="Ausschreibung wird geladen">
+      <div className="bg-muted h-4 w-48 animate-pulse rounded" />
+      <div className="bg-muted h-8 w-3/4 animate-pulse rounded" />
+      <div className="bg-muted h-28 animate-pulse rounded-lg" />
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-3">
-          <div className="bg-concrete h-4 w-40 animate-pulse rounded-[2px]" />
-          <div className="bg-concrete/70 h-28 animate-pulse rounded-[2px]" />
-          <div className="bg-concrete/70 h-20 animate-pulse rounded-[2px]" />
+          <div className="bg-muted h-5 w-40 animate-pulse rounded" />
+          <div className="bg-muted h-24 animate-pulse rounded" />
         </div>
-        <div className="bg-concrete/60 h-72 animate-pulse rounded-[2px]" />
+        <div className="bg-muted h-48 animate-pulse rounded-lg" />
       </div>
     </div>
   );
@@ -110,34 +205,32 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
   const m = q.data;
 
   const back = (
-    <Link href={backHref} className="text-ink-2 hover:text-ink group inline-flex items-center gap-1.5 text-[0.8125rem]">
-      <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
-      Zurück zu den Chancen
+    <Link
+      href={backHref}
+      className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-[0.8125rem] transition-colors"
+    >
+      <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
+      Zurück zu den Ausschreibungen
     </Link>
   );
 
   if (q.isError) {
     const notFound = q.error.code === "NOT_FOUND";
     return (
-      <div className="mx-auto max-w-[1440px] px-4 py-5 lg:px-8 lg:py-7">
+      <div className="mx-auto max-w-[1120px] px-4 py-6 md:px-8 lg:py-10">
         {back}
-        <div className="bg-plan-grid border-rule mt-5 grid min-h-[50dvh] place-items-center border">
-          <div className="bg-paper border-rule max-w-md border px-6 py-5 text-center">
-            <p className="label-mono text-steel">{notFound ? "404 · nicht gefunden" : "Fehler · Verbindung"}</p>
-            <p className="font-display mt-1.5 text-2xl font-semibold">
+        <div className="grid min-h-[50dvh] place-items-center">
+          <div className="border-border bg-card max-w-md rounded-lg border p-6 text-center">
+            <p className="text-foreground text-lg font-semibold">
               {notFound ? "Ausschreibung nicht gefunden" : "Ausschreibung konnte nicht geladen werden"}
             </p>
-            <p className="text-ink-2 mt-2 text-sm">
+            <p className="text-muted-foreground mt-2 text-sm">
               {notFound
                 ? "Die Bekanntmachung ist nicht (mehr) in Ihren Treffern enthalten."
                 : "Der Server hat nicht geantwortet."}
             </p>
             {!notFound && (
-              <button
-                type="button"
-                onClick={() => q.refetch()}
-                className="bg-ink text-paper mt-4 inline-flex h-9 items-center gap-2 rounded-[3px] px-4 text-sm font-medium"
-              >
+              <button type="button" onClick={() => q.refetch()} className={cn(btnPrimary, "mt-5")}>
                 <RotateCcw className={cn("size-3.5", q.isFetching && "animate-spin")} aria-hidden="true" />
                 Erneut versuchen
               </button>
@@ -148,127 +241,129 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
     );
   }
 
+  const missing = m ? missingFields(m) : [];
+  const services = m?.matchingServices ?? [];
+
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pt-4 pb-12 md:pb-16 lg:px-8 lg:pt-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        {back}
-        <span className="text-steel hidden font-mono text-[0.6875rem] sm:inline">
-          01 · Chancen / {m?.tender.externalId ?? "…"}
-        </span>
-      </div>
+    <div className="mx-auto max-w-[1120px] px-4 pt-5 pb-16 md:px-8 lg:pt-8">
+      <div className="mb-5">{back}</div>
 
       {!m ? (
         <DetailSkeleton />
       ) : (
         <>
-          <TitleBlock match={m} summary={<DecisionSummary match={m} />} />
+          <Header m={m} />
 
-          <div className="mt-6 grid gap-x-8 gap-y-8 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="min-w-0 space-y-9">
-              {/* Befund */}
-              <section aria-labelledby="befund">
-                <SectionHead code="A" title="Analyse · KI-Bewertung" meta="Quelle: Bekanntmachung + Firmenprofil" />
-                <h3 id="befund" className="sr-only">
-                  Befund
-                </h3>
+          <div className="mt-10 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="min-w-0 space-y-10">
+              <Section id="warum" title="Warum passt es?">
                 {m.reasoning ? (
-                  <div className="border-rule bg-card relative border">
-                    <span className="label-mono text-steel border-rule absolute top-0 left-0 border-r border-b px-2 py-0.5 text-[0.625rem]">
-                      Befund
-                    </span>
-                    <p className="text-ink max-w-[72ch] px-4 pt-8 pb-4 text-[0.9375rem] leading-relaxed whitespace-pre-line lg:px-5">
-                      {m.reasoning}
-                    </p>
-                    {m.matchingServices && m.matchingServices.length > 0 && (
-                      <div className="border-rule flex flex-wrap items-center gap-1.5 border-t px-4 py-2.5 lg:px-5">
-                        <span className="label-mono text-steel mr-1">Passende Leistungen</span>
-                        {m.matchingServices.map((sv) => (
-                          <span key={sv} className="bg-concrete text-ink rounded-[2px] px-1.5 py-0.5 text-xs">
-                            {sv}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <p className="text-foreground max-w-[68ch] text-[0.9375rem] leading-[1.65] whitespace-pre-line">
+                    {m.reasoning}
+                  </p>
                 ) : (
-                  <p className="border-rule border border-dashed px-4 py-4 text-sm">
-                    <Unknown>Für diese Ausschreibung liegt noch keine KI-Bewertung vor.</Unknown>
+                  <p className="text-muted-foreground text-[0.9375rem]">
+                    Für diese Ausschreibung liegt noch keine KI-Bewertung vor.
                   </p>
                 )}
                 {m.recommendationText && (
-                  <div className="border-ink-2 bg-card mt-3 border-l-2 px-4 py-3">
-                    <p className="label-mono text-steel flex items-center gap-2">
-                      Empfehlung{" "}
-                      <RecommendationTag value={m.recommendation} className="font-sans tracking-normal normal-case" />
+                  <div className="bg-muted mt-4 max-w-[68ch] rounded-lg px-4 py-3">
+                    <p className="text-muted-foreground text-xs font-medium">
+                      Empfehlung: <RecommendationTag value={m.recommendation} className="text-xs" />
                     </p>
-                    <p className="text-ink mt-1.5 text-sm leading-relaxed">{m.recommendationText}</p>
+                    <p className="text-foreground mt-1 text-sm leading-relaxed">{m.recommendationText}</p>
                   </div>
                 )}
-                <p className="text-steel mt-2 text-xs">
-                  Automatisch erstellt – vor einer Angebotsentscheidung fachlich prüfen.
+                <p className="text-muted-foreground mt-3 text-xs">
+                  Automatisch erstellt. Vor einer Angebotsentscheidung fachlich prüfen.
                 </p>
-              </section>
+              </Section>
 
-              {/* Risiken */}
-              <section aria-labelledby="risiken">
-                <SectionHead code="B" title="Risiken" meta={`${m.risks.length} erkannt`} />
-                <h3 id="risiken" className="sr-only">
-                  Risiken
-                </h3>
-                {m.risks.length ? (
-                  <ol className="divide-rule border-rule divide-y border-y">
-                    {m.risks.map((r, i) => (
-                      <li key={i} className="flex gap-3 py-2.5">
-                        <span className="text-deadline-urgent tabular w-6 shrink-0 font-mono text-[0.75rem] leading-6">
-                          R{String(i + 1).padStart(2, "0")}
-                        </span>
-                        <span className="text-sm leading-6">{r}</span>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="text-ink-2 text-sm">Keine besonderen Risiken erkannt.</p>
-                )}
-              </section>
-
-              {/* Beschreibung */}
-              <section aria-labelledby="beschreibung">
-                <SectionHead code="C" title="Leistungsbeschreibung" meta="laut Bekanntmachung" />
-                <h3 id="beschreibung" className="sr-only">
-                  Leistungsbeschreibung
-                </h3>
-                {m.tender.description ? (
-                  <p className="text-ink max-w-[72ch] text-[0.9375rem] leading-relaxed">{m.tender.description}</p>
-                ) : (
-                  <p className="text-sm">
-                    <Unknown>Die Bekanntmachung enthält keine Leistungsbeschreibung.</Unknown>
-                  </p>
-                )}
-              </section>
-
-              {/* Anschreiben */}
-              <section aria-labelledby="anschreiben-titel" id="anschreiben" className="scroll-mt-20">
-                <SectionHead code="D" title="Anschreiben" meta="Interessenbekundung" />
-                <h3 id="anschreiben-titel" className="sr-only">
-                  Anschreiben
-                </h3>
-                <CoverLetterSection matchId={m.id} />
-              </section>
-            </div>
-
-            <aside className="hidden space-y-4 lg:block">
-              <div className="sticky top-6 space-y-4">
-                <section aria-labelledby="aufschluesselung" className="border-rule bg-card border">
-                  <div className="border-rule border-b px-4 py-2">
-                    <h2 id="aufschluesselung" className="label-mono text-ink-2">
-                      Score-Aufschlüsselung
-                    </h2>
+              <Section id="anforderungen" title="Welche Anforderungen werden erfüllt?">
+                <div className="grid gap-8 md:grid-cols-2">
+                  <div>
+                    <h3 className="text-muted-foreground mb-2 text-xs font-medium">Passende Leistungen</h3>
+                    {services.length ? (
+                      <ul className="space-y-2">
+                        {services.map((sv) => (
+                          <li key={sv} className="flex items-start gap-2 text-[0.9375rem]">
+                            <Check className="text-brand mt-0.5 size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                            {sv}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-muted-foreground text-[0.8125rem]">
+                        Keine passenden Leistungen vom Matching gemeldet.
+                      </p>
+                    )}
                   </div>
-                  <div className="px-4 pt-3 pb-4">
+                  <div>
+                    <h3 className="text-muted-foreground mb-2 text-xs font-medium">Bewertung nach Kriterien</h3>
                     <ScoreBreakdownBars breakdown={m.scoreBreakdown} />
                   </div>
-                </section>
-                <NextStepsPanel match={m} hasLetter={!!letter.data} />
+                </div>
+              </Section>
+
+              <Section
+                id="fehlt"
+                title="Welche Informationen fehlen?"
+                meta={missing.length ? `${missing.length} offen` : undefined}
+              >
+                {missing.length ? (
+                  <ul className="border-border divide-border max-w-[68ch] divide-y border-y">
+                    {missing.map((f) => (
+                      <li key={f} className="flex items-center justify-between gap-3 py-2.5 text-[0.9375rem]">
+                        <span>{f}</span>
+                        <span className="text-muted-foreground text-[0.8125rem]">Nicht angegeben</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground text-[0.9375rem]">Alle wesentlichen Angaben liegen vor.</p>
+                )}
+              </Section>
+
+              <Section id="risiken" title="Risiken" meta={m.risks.length ? `${m.risks.length} erkannt` : undefined}>
+                {m.risks.length ? (
+                  <ul className="max-w-[68ch] space-y-2.5">
+                    {m.risks.map((r, i) => (
+                      <li key={i} className="flex gap-2.5 text-[0.9375rem] leading-relaxed">
+                        <AlertTriangle
+                          className="text-warning mt-1 size-4 shrink-0"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        {r}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground text-[0.9375rem]">Keine besonderen Risiken erkannt.</p>
+                )}
+              </Section>
+
+              <Section id="beschreibung" title="Leistungsbeschreibung">
+                {m.tender.description ? (
+                  <p className="text-foreground max-w-[68ch] text-[0.9375rem] leading-[1.65]">{m.tender.description}</p>
+                ) : (
+                  <p className="text-muted-foreground text-[0.9375rem]">
+                    Die Bekanntmachung enthält keine Leistungsbeschreibung.
+                  </p>
+                )}
+              </Section>
+
+              <div id="anschreiben" className="scroll-mt-20">
+                <Section id="anschreiben-titel" title="Anschreiben" meta="Interessenbekundung">
+                  <CoverLetterSection matchId={m.id} />
+                </Section>
+              </div>
+            </div>
+
+            <aside className="space-y-8 lg:sticky lg:top-8 lg:self-start">
+              <NextStepsPanel match={m} hasLetter={!!letter.data} />
+              <div className="border-border border-t pt-6">
+                <DetailsBlock m={m} />
               </div>
             </aside>
           </div>
