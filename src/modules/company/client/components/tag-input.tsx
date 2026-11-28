@@ -15,6 +15,8 @@ type Props = {
   max?: number;
   /** id des Eingabefelds (für Fokus bei Fehlern) */
   id?: string;
+  /** Optionaler Zusatz im Chip, z. B. Herkunft („erkannt“) */
+  meta?: (value: string) => React.ReactNode;
 };
 
 /** Chips mit ×, Eingabe fügt per Enter/Komma hinzu, Vorschläge als „+ Begriff“. */
@@ -28,6 +30,7 @@ export function TagInput({
   describedBy,
   max = 20,
   id,
+  meta,
 }: Props) {
   const [text, setText] = useState("");
   const autoId = useId();
@@ -56,6 +59,7 @@ export function TagInput({
           {value.map((v) => (
             <li key={v} className="bg-muted text-foreground inline-flex h-8 max-w-full items-center rounded-md pl-2.5 text-sm">
               <span className="truncate">{v}</span>
+              {meta?.(v)}
               <button
                 type="button"
                 onClick={() => remove(v)}
