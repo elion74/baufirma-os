@@ -1,35 +1,22 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { Landing } from "@/modules/landing/client/story/landing";
+import { SiteFooter, SiteHeader } from "@/modules/landing/client/story/marks";
 
-/** Platzhalter-Landing – wird durch die Story (WP5b) ersetzt. Legt KEINE Session an. */
+export const metadata: Metadata = {
+  title: { absolute: "Foresight – Jede Baustelle beginnt als Linie" },
+  description:
+    "Foresight liest öffentliche Bauausschreibungen aus TED, bewertet sie für Ihr Unternehmen und führt passende Chancen in Ihre Akquise.",
+};
+
+/** Landing – legt KEINE Session an und ruft keine session.*-Prozeduren auf. */
 export default function Home() {
   return (
-    <main className="dark bg-night text-chalk bg-plan-grid-dark flex min-h-dvh flex-col justify-between p-6 md:p-12">
-      <header className="label-mono text-[#9aa2a9]">Foresight · Bau- und Infrastruktur-Intelligence</header>
-      <section className="max-w-3xl">
-        <p className="label-mono text-mark mb-4">01 — Jede Baustelle beginnt als Linie</p>
-        <h1 className="font-display text-5xl leading-[0.95] font-semibold md:text-7xl">
-          Ausschreibungen sehen, bevor der Bagger kommt.
-        </h1>
-        <p className="mt-6 max-w-xl text-lg text-[#c9c5bb]">
-          Foresight liest öffentliche Bekanntmachungen aus TED, bewertet sie für Ihr Unternehmen und führt die besten
-          Chancen in Ihre Akquise.
-        </p>
-        <div className="mt-10 flex flex-wrap gap-3">
-          <Link
-            href="/join"
-            className="bg-mark inline-flex h-12 items-center px-6 font-medium text-white transition-colors hover:bg-[#c4106b]"
-          >
-            Unternehmen analysieren
-          </Link>
-          <Link
-            href="/present"
-            className="inline-flex h-12 items-center border border-[#3a3f44] px-6 font-medium hover:border-[#6b747c]"
-          >
-            Präsentationsmodus
-          </Link>
-        </div>
-      </section>
-      <footer className="label-mono text-[#6b747c]">foresight.maximwerner.de</footer>
-    </main>
+    <div className="dark bg-night text-chalk min-h-svh">
+      <SiteHeader />
+      <main>
+        <Landing />
+      </main>
+      <SiteFooter />
+    </div>
   );
 }
