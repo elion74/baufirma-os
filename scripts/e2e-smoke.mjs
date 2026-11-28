@@ -233,15 +233,37 @@ async function mainFlow(browser, vp) {
   const rows = page.getByRole("list", { name: "Ausschreibungen" }).getByRole("link");
 
   if (LIVE) {
+    const panel = page.getByRole("region", { name: "Noch keine Bewertungen für Ihr Profil" });
     await step(
       "first-run-ted-import",
       async () => {
-        await page.waitForLoadState("networkidle").catch(() => {});
-        const btn = page.getByRole("button", { name: /TED.*(import|laden|abrufen)|Ausschreibungen (importieren|laden|abrufen)|Import starten/i });
-        if (!(await btn.count())) return "WARN: kein First-Run-Panel/Import-Button gefunden – übersprungen";
-        await btn.first().click();
-        await rows.or(page.getByText(/Matching|Treffer|Import/i)).first().waitFor({ timeout: T.ai * 2 });
-        return "Import ausgelöst";
+        await panel.or(rows).first().waitFor({ timeout: T.nav }).catch(() => {});
+        if (!(await panel.count())) return "WARN: kein First-Run-Panel gefunden – übersprungen";
+        const btn = panel.getByRole("button", { name: /Import starten|Erneut importieren|Erneut versuchen/ });
+        await btn.click();
+        // Import läuft synchron gegen TED (einige Sekunden).
+        await panel.getByText(/\d+ abgerufen · \d+ neu/).or(panel.getByText(/^Fehler:/)).first().waitFor({ timeout: T.ai * 2 });
+        const status = (await panel.getByText(/\d+ abgerufen · \d+ neu|^Fehler:/).first().textContent())?.trim() ?? "";
+        if (/^Fehler:/.test(status)) throw new Error(`Import fehlgeschlagen: ${status}`);
+        if (!/offene Ausschreibung/.test(status)) throw new Error(`Bestandszahl fehlt im Panel: "${status}"`);
+        return status.slice(0, 110);
+      },
+      { optional: true },
+    );
+    await step(
+      "first-run-matching-ohne-ki",
+      async () => {
+        if (!(await panel.count())) return "WARN: kein First-Run-Panel – übersprungen";
+        await panel.getByRole("button", { name: /Matching starten|Erneut versuchen/ }).last().click();
+        const msg = panel.getByText(/Bewertung benötigt KI|^Fehler:/).first();
+        await msg.waitFor({ timeout: T.ai });
+        const text = (await msg.textContent())?.trim() ?? "";
+        if (!/Bewertung benötigt KI/.test(text)) {
+          if (/GEMINI|KI/i.test(text)) throw new Error(`KI-Fehler nur roh angezeigt: "${text.slice(0, 120)}"`);
+          return `WARN: Matching-Fehler: ${text.slice(0, 120)} (evtl. KI-Schlüssel gesetzt?)`;
+        }
+        if (!(await panel.getByText(/Server: .*GEMINI_API_KEY/).count())) throw new Error("Backend-Fehlertext fehlt");
+        return text.slice(0, 110);
       },
       { optional: true },
     );
@@ -417,7 +439,7 @@ async function sidePages(browser, vp) {
       "present",
       async (page) => {
         await page.goto(`${BASE}/present`, { waitUntil: "load", timeout: T.nav });
-        await page.getByText(/Teilnehmer live|Unternehmen analysiert|Kennzahlen/i).first().waitFor({ timeout: T.nav });
+        await page.getByText(/Teilnehmer|Unternehmen analysiert|Kennzahlen/i).first().waitFor({ timeout: T.nav });
         await page.waitForTimeout(1500);
         const counters = await page.locator("[aria-label]").evaluateAll((els) =>
           els.map((e) => e.getAttribute("aria-label")).filter((l) => /^\d+$/.test(l ?? "")),

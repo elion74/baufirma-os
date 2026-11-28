@@ -88,12 +88,12 @@ Prüfseite: `/lab/live-check` führt alle Schritte gegen das echte Backend aus (
 |---|---|---|
 | R1 | **`presentation.stats`** als `publicProcedure` (siehe Abschnitt 4, Schema `src/shared/view-models/presentation.ts`) | fehlt; Beamer läuft per `NEXT_PUBLIC_MOCK_PATHS=presentation.stats` auf Mock |
 | R2 | **`searchRadiusKm`** (int, 10–500) an `companies` + `companyInputSchema` | nur localStorage pro Gerät; Matching kennt den Radius nicht |
-| R3 | **Geocoding**: `latitude/longitude` aus `postalCode/city` (Firma) und aus NUTS/Leistungsort (TED). Heute haben importierte TED-Ausschreibungen **keine** Koordinaten | `distanceKm` und Karte sind sonst fast immer `null` |
+| R3 | **Geocoding serverseitig** (dringend): `latitude/longitude` für Ausschreibungen aus dem TED-Leistungsort (Adresse/PLZ, sonst NUTS-3) und für Firmen aus `postalCode/city` beim Import bzw. Upsert speichern. Importierte TED-Ausschreibungen haben heute **keine** Koordinaten | **Stopgap im Client:** NUTS-Code → GISCO-Label-Punkt der Region (`src/shared/api/live/nuts-de.ts`), Label „≈ Region DE232 (Regensburg, Kreisfreie Stadt)“; Entfernungen sind damit nur regionsgenau. Firmen ohne Koordinaten bleiben `null` (außer Preset-Punkt) |
 | R4 | **`imports.latest`**: letzter Importlauf (`runId`, Status, Zeitpunkte, Zähler) lesbar machen | gibt `null` zurück |
 | R5 | **`scoreBreakdown`** (services, distance, technical, capacity, deadline, je 0–100 oder null) im `matchAnalysisSchema` – der Prompt gewichtet bereits so | `null` |
 | R6 | **Eigene Fristen** (Deadline-Tabelle oder `deadlines` an Opportunity) | `acquisition.addDeadline` wirft `NOT_SUPPORTED` |
 | R7 | **429-Body von `POST /api/session`** um `maxActiveSessions` ergänzen | Anzeigewert 100 bzw. `NEXT_PUBLIC_MAX_ACTIVE_SESSIONS` |
-| R8 | **Matching-Status**: asynchroner Lauf + Abfrage (`status`, `candidates`, `scored`, `updatedAt`) statt synchronem `matching.run` | Status nur im Tab bekannt (`running` während der Request läuft), `candidates:null` |
+| R8 | **Matching-Status**: asynchroner Lauf + Abfrage (`status`, `candidates`, `scored`, `updatedAt`) statt synchronem `matching.run` | Status nur im Tab bekannt (`running` während der Request läuft); `candidates` = offene Ausschreibungen aus `tender.list` (clientseitig gezählt, max. 100) |
 | R9 | **`company.generateAiProfile` asynchron** (sofort antworten, Status `pending/running/done/failed` + Fehlertext am Company-Datensatz) | Client startet „fire and forget“, Status in sessionStorage; nach Reload > 2 min ohne Ergebnis → `failed` |
 | R10 | **`opportunity.create` ist ein Upsert und überschreibt `notes` mit `null`** bei bestehender Chance | Adapter prüft vorher `opportunity.list` |
 | R11 | Strukturierte **Notizen** (eigene Tabelle) statt Freitext ≤ 5000 Zeichen | Zeilenformat `[ISO] Text`; Limit wird clientseitig geprüft |
@@ -102,3 +102,13 @@ Prüfseite: `/lab/live-check` führt alle Schritte gegen das echte Backend aus (
 | R14 | **vitest.config.ts**: `new URL("./src", import.meta.url).pathname` ergibt unter Windows `/C:/...` (mit Leerzeichen als `%20`) → Alias `@` kaputt. Fix: `fileURLToPath(new URL("./src", import.meta.url))` aus `node:url` | Adapter-Tests nutzen relative Importe |
 | R15 | `npm run db:seed` (tsx) lädt `.env` nicht (`DATABASE_URL` undefined) – z. B. `tsx --env-file=.env` | lokal: `set -a; . ./.env; set +a` vor dem Seed |
 | R16 | `.env.development` (eingecheckt) setzt `NEXT_PUBLIC_USE_MOCKS=true` und überstimmt `.env` in `next dev` | Live-Dev: `NEXT_PUBLIC_USE_MOCKS=false npm run dev` |
+
+## 9. Geodaten-Attribution (Stopgap-Näherung)
+
+- Quelle: Eurostat **GISCO, NUTS 2021**, Label-Punkte `NUTS_LB_2021_4326_LEVL_{1,2,3}` (nur DE: 16 NUTS-1, 38 NUTS-2, 401 NUTS-3),
+  <https://gisco-services.ec.europa.eu/distribution/v2/nuts/>.
+- Attribution: **© EuroGeographics für die Verwaltungsgrenzen**. Wiederverwendung mit Quellenangabe gemäß Eurostat-Copyright-Hinweis
+  (<https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units>). Hinweis gehört in Impressum/Fußzeile der Karte, solange die Näherung aktiv ist.
+- Verwendung: `approxFromNuts()` in `src/shared/api/live/mapping.ts` – nur wenn das Backend keine Koordinaten liefert; feinste Ebene zuerst
+  (3 → 2 → 1), sonst `null`. Label-Punkte sind repräsentative Punkte innerhalb der Region, keine Flächenschwerpunkte und kein Leistungsort.
+- Live-Datenbestand (23 Ausschreibungen, 28.11.2026): 23/23 auf NUTS-3 aufgelöst.

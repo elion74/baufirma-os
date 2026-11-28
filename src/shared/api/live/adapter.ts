@@ -212,11 +212,19 @@ function matchForTender(ctx: MatchContext, tenderId: string, opportunityId: stri
   return t ? fallbackMatch(t, ctx.companyPoint, opportunityId) : null;
 }
 
-function matchingState(raw: BackendMatch[]): MatchingState {
+/** Offene Ausschreibungen = Kandidatenpool des Backends (matching/service.ts: deadline null oder in der Zukunft, max. 100). */
+export function countOpenTenders(tenders: Iterable<Tender>, now = Date.now()): number {
+  let n = 0;
+  for (const t of tenders) if (!t.deadline || Date.parse(t.deadline) > now) n++;
+  return Math.min(n, 100);
+}
+
+function matchingState(raw: BackendMatch[], candidates: number | null): MatchingState {
   const updatedAt = raw.reduce<string | null>((acc, m) => (acc && acc > m.updatedAt ? acc : m.updatedAt), null);
   return {
     status: matchingRun ? "running" : raw.length ? "done" : "idle",
-    candidates: null, // Backend meldet die Kandidatenzahl nicht (REQUEST)
+    // Clientseitig aus tender.list abgeleitet (Backend meldet sie nicht, REQUEST R8)
+    candidates,
     scored: raw.length,
     updatedAt,
   };
@@ -375,7 +383,7 @@ const handlers: Handlers = {
       items: applyMatchFilters(ctx.matches, filters ?? {}),
       total: ctx.matches.length,
       lastImport: null, // kein Endpunkt (REQUEST)
-      matching: matchingState(ctx.rawMatches),
+      matching: matchingState(ctx.rawMatches, countOpenTenders(ctx.tenders.values())),
     };
   },
 
