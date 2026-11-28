@@ -2,8 +2,8 @@
 
 /**
  * Transport-Schicht: Ein einziger Einstiegspunkt für alle Backend-Aufrufe.
- *  - Live:  tRPC v11 (untyped client + httpBatchLink) gegen /api/trpc.
- *           Typsicherheit kommt aus dem gemeinsamen Prozedur-Katalog.
+ *  - Live:  Live-Adapter (./live/adapter.ts) bildet jeden View-Model-Pfad auf die echten
+ *           Backend-Endpunkte ab (REST /api/session + typisierter tRPC-Client mit superjson).
  *  - Mock:  In-Browser-Mock-Backend mit identischem Vertrag.
  *
  * Umschalten: NEXT_PUBLIC_USE_MOCKS=true (Build-Zeit; Standard = LIVE),
@@ -11,7 +11,6 @@
  *             NEXT_PUBLIC_ALLOW_MOCK_OVERRIDE=true. Override wirkt nur beim Laden der Seite (Cookie vor dem ersten Query), Caches mischen sich daher nicht.
  * Pro-Prozedur-Fallback: NEXT_PUBLIC_MOCK_PATHS="presentation.stats,acquisition.*"
  */
-import { createTRPCUntypedClient, httpBatchLink, TRPCClientError } from "@trpc/client";
 import { procedures, type ProcedurePath, type ProcInput, type ProcOutput } from "@/shared/view-models";
 
 const BUILD_USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
@@ -49,14 +48,6 @@ function matches(pattern: string, path: string) {
   return pattern.endsWith(".*") ? path.startsWith(pattern.slice(0, -1)) : pattern === path;
 }
 
-let live: ReturnType<typeof createTRPCUntypedClient> | null = null;
-function liveClient() {
-  live ??= createTRPCUntypedClient({
-    links: [httpBatchLink({ url: "/api/trpc", fetch: (u, o) => fetch(u, { ...o, credentials: "include" }) })],
-  });
-  return live;
-}
-
 /** Aktueller Datenmodus – Teil jedes Query-Keys, damit Mock- und Live-Cache nie vermischt werden. */
 export function dataMode(): "mock" | "live" | "mixed" {
   const override = ALLOW_OVERRIDE ? readCookie("fs_mock") : null;
@@ -81,24 +72,13 @@ export async function callProcedure<P extends ProcedurePath>(path: P, input: Pro
     const { mockCall } = await import("./mock/backend");
     return mockCall(path, input);
   }
-  try {
-    const raw =
-      def.type === "query"
-        ? await liveClient().query(path, input as never)
-        : await liveClient().mutation(path, input as never);
-    // Vertrag im Client prüfen: Drift fällt sofort auf.
-    const parsed = def.output.safeParse(raw);
-    if (!parsed.success) {
-      console.error(`[foresight] Vertragsabweichung bei ${path}`, parsed.error.issues);
-      throw new ApiError(`Antwort von ${path} entspricht nicht dem Vertrag`, "CONTRACT_MISMATCH", parsed.error);
-    }
-    return parsed.data as ProcOutput<P>;
-  } catch (e) {
-    if (e instanceof ApiError) throw e;
-    if (e instanceof TRPCClientError) {
-      const code = (e.data as { code?: string } | undefined)?.code ?? "UNKNOWN";
-      throw new ApiError(e.message, code, e);
-    }
-    throw new ApiError("Netzwerkfehler", "NETWORK", e);
+  const { liveCall } = await import("./live/adapter");
+  const raw = await liveCall(path, input);
+  // Adapter-Ausgabe gegen das View-Model prüfen: Mapping-Drift fällt sofort auf.
+  const parsed = def.output.safeParse(raw);
+  if (!parsed.success) {
+    console.error(`[foresight] Vertragsabweichung bei ${path}`, parsed.error.issues);
+    throw new ApiError(`Antwort von ${path} entspricht nicht dem Vertrag`, "CONTRACT_MISMATCH", parsed.error);
   }
+  return parsed.data as ProcOutput<P>;
 }

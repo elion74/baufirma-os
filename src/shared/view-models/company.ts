@@ -7,6 +7,8 @@ export const CompanyInput = z.object({
   location: z.string().trim().min(2).max(160),
   services: z.array(z.string().trim().min(2).max(80)).min(1).max(20),
   searchRadiusKm: z.number().int().min(10).max(500),
+  /** Optional: bekannte Koordinaten des Firmensitzes (z. B. aus einem Preset). Backend geokodiert nicht. */
+  point: GeoPoint.nullable().optional(),
 });
 export type CompanyInput = z.infer<typeof CompanyInput>;
 

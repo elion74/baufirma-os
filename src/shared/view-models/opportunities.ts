@@ -47,6 +47,10 @@ export const Match = z.object({
   reasoning: z.string().nullable(),
   risks: z.array(z.string()),
   recommendation: Recommendation.nullable(),
+  /** Freitext-Empfehlung des Backends (LLM). Optional, `null` = unbekannt. */
+  recommendationText: z.string().nullable().optional(),
+  /** Vom Backend erkannte passende Leistungen. Optional. */
+  matchingServices: z.array(z.string()).optional(),
   distanceKm: z.number().nonnegative().nullable(),
   status: MatchStatus,
   /** Id der Akquise-Opportunity, falls bereits übernommen */
