@@ -12,7 +12,7 @@ import {
 } from "@/modules/auth/session-service";
 import { getServerEnv } from "@/shared/config/env";
 import type { SessionStatus } from "@/shared/contracts";
-import { joinEvent } from "@/modules/events/service";
+import { findCurrentEvent, joinEvent } from "@/modules/events/service";
 
 export const runtime = "nodejs";
 
@@ -53,14 +53,21 @@ async function readEventToken(request: Request): Promise<string | null> {
   }
 }
 
+async function findOpenEventToken(): Promise<string | null> {
+  const current = await findCurrentEvent();
+  return current?.status === "open" ? current.joinToken : null;
+}
+
 /**
  * Ordnet die Session der offenen Präsentation zu (idempotent). Geschlossene oder unbekannte Tokens werden still
  * ignoriert – die App bleibt nutzbar, der Teilnehmer erscheint nur in keiner Präsentation.
  */
 async function attachToEvent(userId: string, eventToken: string | null): Promise<void> {
-  if (!eventToken) return;
   try {
-    await joinEvent(userId, eventToken);
+    // Ohne Token (statischer QR-Code, /join direkt): der aktuell offenen Präsentation zuordnen, falls es eine gibt
+    const token = eventToken ?? (await findOpenEventToken());
+    if (!token) return;
+    await joinEvent(userId, token);
   } catch {
     console.warn("[session] Zuordnung zur Präsentation fehlgeschlagen");
   }
