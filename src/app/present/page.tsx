@@ -1,11 +1,18 @@
-"use client";
-
+import type { Metadata } from "next";
 import { PresentView } from "@/modules/presentation/client/present-view";
 
+export const metadata: Metadata = { title: "Live-Präsentation" };
+
 /**
- * Beamer-Ansicht „Der Plan wächst“ (1920×1080, night).
- * Liest ausschließlich presentation.stats – legt NIE eine Session an.
+ * Beamer-Ansicht (1920×1080, Anthrazit). Liest ausschließlich presentation.stats – legt nie eine Session an.
+ * ?demo=1 → simulierte Teilnehmer aus dem Mock-Backend (deutlich gekennzeichnet).
+ * ?from=limit → Hinweis auf belegte Plätze (mobil).
  */
-export default function PresentPage() {
-  return <PresentView />;
+export default async function PresentPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  return <PresentView demo={sp.demo === "1"} fromLimit={sp.from === "limit"} />;
 }
