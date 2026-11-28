@@ -345,14 +345,14 @@ async function mainFlow(browser, vp) {
   let cardTitle = null;
   await step("akquise-01", async () => {
     await page.goto(`${BASE}/acquisition`, { waitUntil: "load", timeout: T.nav });
-    await page.getByRole("heading", { name: "Akquise-Pipeline" }).waitFor();
+    await page.getByRole("heading", { name: "Akquise", exact: true }).waitFor();
     if (vp.isMobile) {
-      await page.getByRole("tab", { name: /01/ }).click();
+      await page.getByRole("tab", { name: /^Interessant/ }).click();
       const card = page.getByRole("tabpanel").getByRole("link").first();
       await card.waitFor();
       cardTitle = (await card.textContent())?.trim().slice(0, 40) ?? null;
     } else {
-      const col = page.getByRole("listitem", { name: /^01 / });
+      const col = page.getByRole("listitem", { name: /^Interessant,/ });
       await col.getByRole("link").first().waitFor();
       cardTitle = (await col.getByRole("link").first().textContent())?.trim().slice(0, 40) ?? null;
     }
@@ -362,14 +362,14 @@ async function mainFlow(browser, vp) {
   await step("akquise-nach-02", async () => {
     if (vp.isMobile) {
       await page.getByRole("tabpanel").getByRole("button", { name: /^Status ändern/ }).first().click();
-      await page.getByRole("menuitem", { name: /02/ }).click();
-      await page.getByRole("tab", { name: /02/ }).click();
+      await page.getByRole("menuitem", { name: /^In Prüfung/ }).click();
+      await page.getByRole("tab", { name: /^In Prüfung/ }).click();
       await page.getByRole("tabpanel").getByRole("link").first().waitFor({ timeout: T.ui });
       return "über Status-Menü";
     }
     // Desktop: Tastatur-Drag (dnd-kit KeyboardSensor)
-    const col1 = page.getByRole("listitem", { name: /^01 / });
-    const col2 = page.getByRole("listitem", { name: /^02 / });
+    const col1 = page.getByRole("listitem", { name: /^Interessant,/ });
+    const col2 = page.getByRole("listitem", { name: /^In Prüfung,/ });
     const before2 = await col2.getByRole("link").count();
     const handle = col1.locator("[aria-roledescription]").first();
     await handle.focus();
@@ -384,7 +384,7 @@ async function mainFlow(browser, vp) {
     try {
       await page.waitForFunction(
         ([n]) => {
-          const c = [...document.querySelectorAll("[role=listitem]")].find((e) => e.getAttribute("aria-label")?.startsWith("02 "));
+          const c = [...document.querySelectorAll("[role=listitem]")].find((e) => e.getAttribute("aria-label")?.startsWith("In Prüfung,"));
           return c && c.querySelectorAll("a").length > n;
         },
         [before2],
@@ -396,7 +396,7 @@ async function mainFlow(browser, vp) {
       await page.screenshot({ path: path.join(SHOTS, (LIVE ? "live-" : "") + vp.name, "xx-keyboard-drag-failed.png") });
       await page.keyboard.press("Escape").catch(() => {});
       await col1.getByRole("button", { name: /^Status ändern/ }).first().click();
-      await page.getByRole("menuitem", { name: /02/ }).click();
+      await page.getByRole("menuitem", { name: /^In Prüfung/ }).click();
       await col2.getByRole("link").nth(before2).waitFor({ timeout: T.ui });
       return "WARN: Tastatur-Drag fehlgeschlagen, Status-Menü-Fallback ok";
     }
@@ -405,7 +405,7 @@ async function mainFlow(browser, vp) {
   await step("chance-detail", async () => {
     const link = vp.isMobile
       ? page.getByRole("tabpanel").getByRole("link").first()
-      : page.getByRole("listitem", { name: /^02 / }).getByRole("link").first();
+      : page.getByRole("listitem", { name: /^In Prüfung,/ }).getByRole("link").first();
     await link.click();
     await page.waitForURL(/\/acquisition\/[^/?]+/, { timeout: T.nav });
     await page.getByRole("heading", { level: 1 }).first().waitFor();

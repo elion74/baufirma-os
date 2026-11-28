@@ -196,34 +196,26 @@ export function DesktopBoard({
         },
       }}
     >
-      <div className="overflow-x-auto overscroll-x-contain pb-2 xl:overflow-visible">
-        <div className="grid min-w-max grid-cols-[repeat(4,17rem)_repeat(2,13.5rem)] xl:min-w-0 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(2,minmax(0,0.92fr))]">
-          {/* Legende wie im Planrand: laufende Phasen | Ergebnis */}
-          <p className="label-mono text-steel col-span-4 flex items-center gap-2 pb-1.5 !text-[0.625rem]" aria-hidden="true">
-            <span>Phasen 01–04</span>
-            <span className="bg-rule h-px flex-1" />
-          </p>
-          <p className="label-mono text-steel col-span-2 flex items-center gap-2 pb-1.5 pl-3 !text-[0.625rem]" aria-hidden="true">
-            <span>Ergebnis</span>
-            <span className="bg-rule h-px flex-1" />
-          </p>
-          <div className="col-span-6 grid grid-cols-subgrid" role="list" aria-label="Akquise-Pipeline">
-            {STATUS_ORDER.map((s, i) => (
-              <Column
-                key={s}
-                status={s}
-                first={i === 0}
-                result={RESULT_STATUSES.includes(s)}
-                ids={idCols[s]}
-                byId={byId}
-                onMove={onMove}
-                highlighted={!!drag && overStatus === s && drag.from !== s}
-              />
-            ))}
-          </div>
+      <div className="-mx-4 overflow-x-auto overscroll-x-contain px-4 pb-2 md:-mx-8 md:px-8 xl:mx-0 xl:overflow-visible xl:px-0">
+        <div
+          className="grid min-w-max grid-cols-[repeat(4,16.5rem)_repeat(2,14rem)] gap-3 xl:min-w-0 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(2,minmax(0,0.9fr))]"
+          role="list"
+          aria-label="Akquise-Pipeline"
+        >
+          {STATUS_ORDER.map((s) => (
+            <Column
+              key={s}
+              status={s}
+              result={RESULT_STATUSES.includes(s)}
+              ids={idCols[s]}
+              byId={byId}
+              onMove={onMove}
+              highlighted={!!drag && overStatus === s && drag.from !== s}
+            />
+          ))}
         </div>
       </div>
-      <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.215, 0.61, 0.355, 1)" }}>
+      <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
         {active ? <OpportunityCard opp={active} onMove={() => {}} overlay style={{ width: drag?.width }} /> : null}
       </DragOverlay>
     </DndContext>
@@ -236,7 +228,6 @@ function Column({
   byId,
   onMove,
   highlighted,
-  first,
   result,
 }: {
   status: OpportunityStatus;
@@ -244,7 +235,6 @@ function Column({
   byId: Map<string, Opportunity>;
   onMove: (opp: Opportunity, status: OpportunityStatus) => void;
   highlighted: boolean;
-  first: boolean;
   result: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: "column" } });
@@ -252,23 +242,15 @@ function Column({
   return (
     <section
       role="listitem"
-      aria-label={`${statusFull(status)}, ${ids.length} ${ids.length === 1 ? "Chance" : "Chancen"}`}
+      aria-label={`${statusFull(status)}, ${ids.length} ${ids.length === 1 ? "Ausschreibung" : "Ausschreibungen"}`}
       className={cn(
-        "border-rule flex min-h-[calc(100dvh-15rem)] flex-col border-r",
-        first && "border-l",
-        result && "bg-[color-mix(in_srgb,var(--concrete)_45%,transparent)]",
-        status === "won" && "ml-3 border-l",
+        "flex min-h-[calc(100dvh-14rem)] flex-col rounded-lg p-1.5 transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
+        active ? "bg-brand-50" : result ? "bg-muted/60" : "bg-muted",
       )}
     >
       <ColumnHeader status={status} count={ids.length} active={active} />
       <SortableContext id={status} items={ids} strategy={verticalListSortingStrategy}>
-        <div
-          ref={setNodeRef}
-          className={cn(
-            "flex flex-1 flex-col gap-2 p-2 transition-colors duration-150",
-            active && "bg-[color-mix(in_srgb,var(--mark)_4%,transparent)]",
-          )}
-        >
+        <div ref={setNodeRef} className="flex flex-1 flex-col gap-2 p-0.5">
           {ids.map((id) => {
             const o = byId.get(id);
             return o ? <SortableCard key={id} opp={o} onMove={onMove} /> : null;
@@ -276,11 +258,17 @@ function Column({
           {ids.length === 0 && (
             <div
               className={cn(
-                "text-steel grid min-h-24 place-items-center rounded-[3px] border border-dashed px-3 text-center text-xs",
-                active ? "border-[var(--mark)] text-[var(--mark-ink)]" : "border-rule",
+                "grid min-h-24 place-items-center rounded-lg border border-dashed px-3 text-center text-xs transition-colors",
+                active ? "border-brand/50 text-brand" : "text-muted-foreground border-border",
               )}
             >
-              {active ? "Hier ablegen" : status === "won" ? "Noch kein Zuschlag" : status === "lost" ? "Keine Absagen" : "Keine Chancen in dieser Phase"}
+              {active
+                ? "Hier ablegen"
+                : status === "won"
+                  ? "Noch kein Zuschlag"
+                  : status === "lost"
+                    ? "Keine Absagen"
+                    : "Leer"}
             </div>
           )}
         </div>
@@ -288,4 +276,3 @@ function Column({
     </section>
   );
 }
-

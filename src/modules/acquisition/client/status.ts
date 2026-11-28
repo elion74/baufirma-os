@@ -13,6 +13,7 @@ export const BOARD_STATUS_LABEL: Record<BoardStatus, string> = {
   lost: "Verloren",
 };
 
+/** @deprecated v1-Phasencodes – nicht mehr in der Oberfläche verwendet. */
 export const BOARD_STATUS_CODE: Record<BoardStatus, string> = {
   interesting: "01",
   reviewing: "02",
@@ -30,7 +31,7 @@ export const isBoardStatus = (v: unknown): v is BoardStatus =>
   typeof v === "string" && (BOARD_STATUSES as readonly string[]).includes(v);
 
 export const statusLabel = (s: BoardStatus) => BOARD_STATUS_LABEL[s];
-export const statusFull = (s: BoardStatus) => `${BOARD_STATUS_CODE[s]} ${BOARD_STATUS_LABEL[s]}`;
+export const statusFull = (s: BoardStatus) => BOARD_STATUS_LABEL[s];
 
 /** Board-Phase einer Opportunity (Vertrag kennt die 6 Werte direkt). */
 export function boardStatusOf(o: Pick<Opportunity, "status">): BoardStatus {
