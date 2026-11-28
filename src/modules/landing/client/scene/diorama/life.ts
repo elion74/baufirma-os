@@ -3,7 +3,7 @@ import { GeoBuilder } from "../engine/builder";
 import { angleDelta, clamp, easeInOut, mulberry32, sampleKeys, smooth } from "../engine/math";
 import { makePath, trapezoid } from "../engine/trucks";
 import { D } from "./palette";
-import { BLD, BRIDGE, CRANE, RAIL, ROAD, ROADWORK, TRENCH, YARD } from "./layout";
+import { BLD, BRIDGE, CRANE, RAIL, ROAD, ROADWORK, TRENCH, YARD, riverX } from "./layout";
 import { BLD_TOP, ground } from "./world";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -362,10 +362,8 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
   const root = new THREE.Group();
   const crane = createCrane(mat);
   root.add(crane.root);
-  const exA = createExcavator(mat, 58, 31.2, Math.PI / 2, 1.5, 0);
+  const exA = createExcavator(mat, 50, 31.2, Math.PI / 2, 1.5, 0);
   root.add(exA.root);
-  const exB = createExcavator(mat, 40, 31.2, Math.PI / 2, -1.4, 7.5);
-  root.add(exB.root);
 
   const add = (geo: THREE.BufferGeometry, m: THREE.Material) => {
     const o = new THREE.Mesh(geo, m);
@@ -406,8 +404,6 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
   const paver = add(paverGeo(), mat);
   paver.rotation.y = Math.PI / 2;
   paver.position.set(ROADWORK.fresh + 2.2, 0.1, ROAD.z - 1.2);
-  const roller2 = add(rollerGeo(), mat);
-  roller2.rotation.y = Math.PI / 2;
 
   // Gleisbaumaschine
   const railM = add(railMachineGeo(), clipMat);
@@ -428,13 +424,13 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
   patrol(ROADWORK.x0 + 4, ROAD.z + 2, ROADWORK.x0 + 12, ROAD.z + 2);
   patrol(ROADWORK.fresh + 5, ROAD.z - 4.6, ROADWORK.fresh + 5, ROAD.z - 4.6, 0, true);
   patrol(ROADWORK.fresh - 1, ROAD.z + 1.8, ROADWORK.fresh - 1, ROAD.z + 1.8, 0, true);
-  patrol(BRIDGE.x1 - 8, ROAD.z - 2, BRIDGE.x1 - 3, ROAD.z + 2, BRIDGE.deck - 1.25);
-  patrol(BRIDGE.x1 - 6, ROAD.z + 3, BRIDGE.x1 - 6, ROAD.z + 3, BRIDGE.deck - 1.25, true);
+  patrol(riverX(ROAD.z) - 4, ROAD.z - 1.2, riverX(ROAD.z) + 4, ROAD.z - 1.2, BRIDGE.deck - 0.7);
+  patrol(riverX(ROAD.z) + 1, ROAD.z + 1.5, riverX(ROAD.z) + 1, ROAD.z + 1.5, BRIDGE.deck - 0.7, true);
   patrol(RAIL.sleepersTo - 6, RAIL.z + 0.4, RAIL.railsTo - 2, RAIL.z + 0.4, 0.75);
   patrol(RAIL.railsTo - 4, RAIL.z - 0.8, RAIL.railsTo - 4, RAIL.z - 0.8, 0.75, true);
   patrol(RAIL.x0 + 6, RAIL.z + 3.2, RAIL.x0 + 6, RAIL.z + 3.2, 0, true);
-  patrol(TRENCH.x0 + 4, (TRENCH.z0 + TRENCH.z1) / 2, TRENCH.x0 + 14, (TRENCH.z0 + TRENCH.z1) / 2, -TRENCH.depth + 1.1);
-  patrol(TRENCH.x0 + 22, (TRENCH.z0 + TRENCH.z1) / 2, TRENCH.x0 + 22, (TRENCH.z0 + TRENCH.z1) / 2, -TRENCH.depth + 1.1, true);
+  patrol(TRENCH.x0 + 4, (TRENCH.z0 + TRENCH.z1) / 2 + 0.95, TRENCH.x0 + 14, (TRENCH.z0 + TRENCH.z1) / 2 + 0.95, -TRENCH.depth);
+  patrol(TRENCH.x0 + 22, (TRENCH.z0 + TRENCH.z1) / 2 + 0.95, TRENCH.x0 + 22, (TRENCH.z0 + TRENCH.z1) / 2 + 0.95, -TRENCH.depth, true);
   patrol(TRENCH.x0 + 2, TRENCH.z1 + 1.5, TRENCH.x0 + 10, TRENCH.z1 + 1.5);
   patrol(50, TRENCH.z1 + 4, 50, TRENCH.z1 + 4, 0, true);
   patrol(-8, 24, 8, 24);
@@ -460,7 +456,6 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
     const h = Math.min(dt, 0.1);
     crane.update(t);
     exA.update(t);
-    exB.update(t);
 
     for (const tr of trucks) {
       const c = (((t + tr.t) % tPeriod) + tPeriod) % tPeriod;
@@ -480,7 +475,6 @@ export function createLife(mat: THREE.Material, clipMat: THREE.Material, quality
     const rw = (ROADWORK.x1 - ROADWORK.fresh - 8) / 2;
     const rc = ROADWORK.fresh + 4 + rw;
     roller.position.set(rc + Math.sin(t * 0.09) * rw, 0.15, ROAD.z + 1.6);
-    roller2.position.set(rc - Math.sin(t * 0.07 + 1) * rw * 0.8, 0.15, ROAD.z - 1.8);
     paver.position.x = ROADWORK.fresh + 2.6 + Math.sin(t * 0.03) * 0.6;
 
     // Gleisbaumaschine pendelt mit Halten

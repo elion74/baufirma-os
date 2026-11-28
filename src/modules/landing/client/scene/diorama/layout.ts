@@ -4,11 +4,11 @@ import type { ZoneId } from "../diorama";
  * Lageplan des Modells (1 Einheit ≈ 1 m, x = Ost, z = Süd/vorn, y = oben).
  * Platte 150 × 96, Geländeoberkante y = 0.
  */
-export const PLATE = { w: 150, d: 96, x0: -75, x1: 75, z0: -48, z1: 48, base: -4.2 };
+export const PLATE = { w: 150, d: 96, x0: -75, x1: 75, z0: -48, z1: 48, base: -6.4 };
 
 /** Flusslauf (Nord → Süd), Mittellinie x(z). */
 export const riverX = (z: number) => -46 + Math.sin(z * 0.045 + 0.4) * 5 + z * 0.12;
-export const RIVER = { half: 4.2, bank: 11, bed: -3.0, water: -2.05 };
+export const RIVER = { half: 4.6, bank: 11, bed: -4.6, water: -3.5 };
 
 export const ROAD = { z: 12, half: 3.6 };
 /** Brücke: Straße quert den Fluss. */
@@ -45,11 +45,11 @@ export type ZoneDef = {
 };
 
 export const ZONES: ZoneDef[] = [
-  { id: "hochbau", x0: -19, x1: 20, z0: -30, z1: -8, h: 24, anchor: [-4, 25, -19], target: [0, 6, -18], dist: 78 },
-  { id: "strassenbau", x0: ROADWORK.x0 - 1, x1: ROADWORK.x1 + 6, z0: 6, z1: 18, h: 5, anchor: [4, 6, 12], target: [-2, 0, 12], dist: 70 },
-  { id: "brueckenbau", x0: BRIDGE.x0 - 2, x1: BRIDGE.x1 + 1, z0: 3, z1: 21, h: 9, anchor: [riverX(12), 9, 12], target: [riverX(12), -1, 12], dist: 62 },
-  { id: "gleisbau", x0: -24, x1: 74, z0: -45, z1: -33, h: 6, anchor: [10, 7, -39], target: [16, 0, -39], dist: 82 },
-  { id: "tiefbau", x0: 27, x1: 70, z0: 20, z1: 35, h: 6, anchor: [50, 7, 27], target: [49, -1, 27], dist: 62 },
+  { id: "hochbau", x0: -19, x1: 20, z0: -30, z1: -8, h: 24, anchor: [-4, 25, -19], target: [0, 6, -18], dist: 115 },
+  { id: "strassenbau", x0: ROADWORK.x0 - 1, x1: ROADWORK.x1 + 6, z0: 6, z1: 18, h: 5, anchor: [4, 6, 12], target: [-2, 0, 12], dist: 105 },
+  { id: "brueckenbau", x0: BRIDGE.x0 - 2, x1: BRIDGE.x1 + 1, z0: 3, z1: 21, h: 9, anchor: [riverX(12), 9, 12], target: [riverX(12), -1, 12], dist: 100 },
+  { id: "gleisbau", x0: -24, x1: 74, z0: -45, z1: -33, h: 6, anchor: [10, 7, -39], target: [16, 0, -39], dist: 120 },
+  { id: "tiefbau", x0: 27, x1: 70, z0: 20, z1: 35, h: 6, anchor: [50, 7, 27], target: [49, -1, 27], dist: 100 },
 ];
 
 export const OVERVIEW = { target: [2, -2, 8] as [number, number, number], dist: 240, polar: 0.98, azimuth: 0.18 };

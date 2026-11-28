@@ -242,11 +242,6 @@ function roadworkKey(b: GeoBuilder) {
   b.box((x0 + fresh) / 2, -0.05, z, fresh - x0, 0.18, hw * 2 + 1.0, D.gravel);
   b.box((fresh + x1) / 2, -0.05, z, x1 - fresh, 0.27, hw * 2, D.asphalt);
   for (const s of [-1, 1]) b.box((x0 + x1) / 2, -0.05, z + s * (hw + 0.25), x1 - x0, 0.36, 0.3, D.white);
-  for (let x = x0 + 2; x < x1; x += 4.5)
-    for (const s of [-1, 1]) {
-      b.box(x, 0, z + s * (hw + 1.4), 0.5, 0.1, 0.5, D.anthracite);
-      b.box(x, 0.1, z + s * (hw + 1.4), 0.16, 1.0, 0.16, D.white);
-    }
 }
 
 function bridgeKey(b: GeoBuilder) {
@@ -261,31 +256,36 @@ function bridgeKey(b: GeoBuilder) {
     b.box(x, gy - 0.3, z, 1.1, deck - 1.4 - gy + 0.3, 3.4, D.white);
     b.box(x, deck - 1.6, z, 1.7, 0.3, hw * 2 - 1.5, D.white);
   }
-  const done = pierB + 0.9;
-  const L = done - x0;
-  b.box(x0 + L / 2, deck - 1.3, z, L, 1.0, hw * 2 - 2.2, D.white);
-  b.box(x0 + L / 2, deck - 0.3, z, L, 0.3, hw * 2, D.white);
-  for (const s of [-1, 1]) {
-    b.box(x0 + L / 2, deck, z + s * (hw - 0.25), L, 0.55, 0.5, D.white);
-    b.box(x0 + L / 2, deck + 1.0, z + s * (hw - 0.2), L, 0.06, 0.06, D.anthracite);
-    for (let x = x0 + 1; x < done; x += 2) b.box(x, deck + 0.55, z + s * (hw - 0.2), 0.05, 0.45, 0.05, D.anthracite);
-  }
-  b.box(x0 + L / 2, deck, z, L, 0.04, hw * 2 - 1.0, D.road);
-  // Ostfeld: Lehrgerüst + Schalung
-  const e0 = done;
-  const e1 = x1 - 1.1;
-  b.box((e0 + e1) / 2, deck - 1.45, z, e1 - e0, 0.2, hw * 2 + 0.4, "#D9D6CE");
-  b.box((e0 + e1) / 2, deck - 1.25, z, e1 - e0, 0.5, hw * 2 - 2.2, D.concrete);
-  for (let x = e0 + 0.8; x < e1; x += 2.0)
-    for (const s of [-1, 0, 1]) {
-      const gy = ground(x, z + s * 2.6);
-      b.box(x, gy, z + s * 2.6, 0.1, deck - 1.45 - gy, 0.1, D.steel);
+  // Randfelder fertig, Mittelfeld über dem Wasser in Schalung auf Lehrgerüst
+  const spans: [number, number][] = [
+    [x0, pierA + 0.6],
+    [pierB - 0.6, x1],
+  ];
+  for (const [a0, a1] of spans) {
+    const L = a1 - a0;
+    const cxs = a0 + L / 2;
+    b.box(cxs, deck - 1.3, z, L, 1.0, hw * 2 - 2.2, D.white);
+    b.box(cxs, deck - 0.3, z, L, 0.3, hw * 2, D.white);
+    for (const s2 of [-1, 1]) {
+      b.box(cxs, deck, z + s2 * (hw - 0.25), L, 0.55, 0.5, D.white);
+      b.box(cxs, deck + 1.0, z + s2 * (hw - 0.2), L, 0.06, 0.06, D.anthracite);
+      for (let x = a0 + 1; x < a1; x += 2) b.box(x, deck + 0.55, z + s2 * (hw - 0.2), 0.05, 0.45, 0.05, D.anthracite);
     }
-  for (let x = e0 + 0.8; x < e1 - 2; x += 2.0) {
-    const gy = ground(x, z) + 0.4;
-    for (const s of [-1, 1]) b.strut(V(x, gy, z + s * 2.6), V(x + 2.0, deck - 1.6, z + s * 2.6), 0.045, D.steel);
+    b.box(cxs, deck, z, L, 0.04, hw * 2 - 1.0, D.road);
   }
-  for (let k = -3; k <= 3; k++) b.box((e0 + e1) / 2, deck - 0.75, z + k * 0.65, e1 - e0, 0.05, 0.05, D.anthracite);
+  const e0 = pierA + 0.6;
+  const e1 = pierB - 0.6;
+  b.box((e0 + e1) / 2, deck - 1.45, z, e1 - e0, 0.2, hw * 2 + 0.6, "#D9D6CE");
+  b.box((e0 + e1) / 2, deck - 1.25, z, e1 - e0, 0.55, hw * 2 - 2.2, D.concrete);
+  for (let k = -3; k <= 3; k++) b.box((e0 + e1) / 2, deck - 0.72, z + k * 0.65, e1 - e0, 0.05, 0.05, D.anthracite);
+  for (let x = e0 + 0.9; x < e1; x += 1.8)
+    for (const s2 of [-1, 0, 1]) {
+      const gy = ground(x, z + s2 * 2.7);
+      b.box(x, gy, z + s2 * 2.7, 0.12, deck - 1.45 - gy, 0.12, D.steel);
+    }
+  for (let x = e0 + 0.9; x < e1 - 1.8; x += 1.8)
+    for (const s2 of [-1, 1]) b.strut(V(x, ground(x, z) + 0.2, z + s2 * 2.7), V(x + 1.8, deck - 1.6, z + s2 * 2.7), 0.05, D.steel);
+  for (const s2 of [-1, 1]) b.box((e0 + e1) / 2, (ground(e0, z) + deck - 1.45) / 2, z + s2 * 2.7, e1 - e0, 0.08, 0.08, D.steel);
 }
 
 function railKey(b: GeoBuilder) {
@@ -339,7 +339,40 @@ function trenchKey(b: GeoBuilder) {
   }
 }
 
-export type ZoneKey = { id: ZoneId; geometry: THREE.BufferGeometry; edges: THREE.BufferGeometry; def: ZoneDef };
+export type ZoneKey = { id: ZoneId; geometry: THREE.BufferGeometry; edges: THREE.BufferGeometry; outline: THREE.BufferGeometry; def: ZoneDef };
+
+/** Abgerundeter Zonenrahmen, auf das Gelände gelegt (Linienzug als Segmente). */
+function zoneOutline(d: ZoneDef) {
+  const r = 3;
+  const pts: [number, number][] = [];
+  const corner = (cx: number, cz: number, a0: number) => {
+    for (let i = 0; i <= 6; i++) {
+      const a = a0 + (i / 6) * (Math.PI / 2);
+      pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+    }
+  };
+  corner(d.x1 - r, d.z1 - r, 0);
+  corner(d.x0 + r, d.z1 - r, Math.PI / 2);
+  corner(d.x0 + r, d.z0 + r, Math.PI);
+  corner(d.x1 - r, d.z0 + r, Math.PI * 1.5);
+  pts.push(pts[0]);
+  const v: number[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i];
+    const [bx, bz] = pts[i + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.2));
+    for (let k = 0; k < n; k++) {
+      const x0 = ax + ((bx - ax) * k) / n;
+      const z0 = az + ((bz - az) * k) / n;
+      const x1 = ax + ((bx - ax) * (k + 1)) / n;
+      const z1 = az + ((bz - az) * (k + 1)) / n;
+      v.push(x0, Math.max(0, ground(x0, z0)) + 0.35, z0, x1, Math.max(0, ground(x1, z1)) + 0.35, z1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(v), 3));
+  return g;
+}
 
 export function buildWorld(quality: "high" | "low") {
   const rnd = mulberry32(7);
@@ -440,6 +473,12 @@ export function buildWorld(quality: "high" | "low") {
   }
 
   b.box(CRANE.x, -0.1, CRANE.z, 4.5, 0.5, 4.5, D.concrete);
+  // Absperrbaken am Straßenlos
+  for (let x = ROADWORK.x0 + 2; x < ROADWORK.x1; x += 4.5)
+    for (const s of [-1, 1]) {
+      b.box(x, 0, ROAD.z + s * (ROAD.half + 1.4), 0.5, 0.1, 0.5, D.anthracite);
+      b.box(x, 0.1, ROAD.z + s * (ROAD.half + 1.4), 0.16, 1.0, 0.16, D.white);
+    }
 
   const geometry = bakeAO(b.build(), 0.22, 1.6);
 
@@ -449,7 +488,8 @@ export function buildWorld(quality: "high" | "low") {
     fn(kb);
     const g = bakeAO(kb.build(), 0.2, 1.4);
     const e = new THREE.EdgesGeometry(g, 35);
-    keys.push({ id, geometry: g, edges: e, def: ZONES.find((z) => z.id === id)! });
+    const def = ZONES.find((z) => z.id === id)!;
+    keys.push({ id, geometry: g, edges: e, outline: zoneOutline(def), def });
   };
   mk("hochbau", buildingKey);
   mk("strassenbau", roadworkKey);
@@ -457,7 +497,7 @@ export function buildWorld(quality: "high" | "low") {
   mk("gleisbau", railKey);
   mk("tiefbau", trenchKey);
 
-  const water = new THREE.BoxGeometry(44, RIVER.water - RIVER.bed, PLATE.d);
+  const water = new THREE.BoxGeometry(44, RIVER.water - RIVER.bed, PLATE.d - 0.12);
   water.translate(-46, (RIVER.water + RIVER.bed) / 2, 0);
   return { geometry, keys, water, trees: trees.length };
 }

@@ -62,7 +62,7 @@ function useDecalTexture() {
   }, []);
 }
 
-type ZoneVisual = { key: ZoneKey; edges: THREE.LineBasicMaterial; decal: THREE.MeshBasicMaterial };
+type ZoneVisual = { key: ZoneKey; edges: THREE.LineBasicMaterial; outline: THREE.LineBasicMaterial; decal: THREE.MeshBasicMaterial };
 
 function makeBuilt(quality: "high" | "low", decalTex: THREE.Texture) {
   const w = buildWorld(quality);
@@ -74,6 +74,7 @@ function makeBuilt(quality: "high" | "low", decalTex: THREE.Texture) {
   const zones: ZoneVisual[] = w.keys.map((key) => ({
     key,
     edges: new THREE.LineBasicMaterial({ color: D.accent, transparent: true, opacity: 0, depthWrite: false }),
+    outline: new THREE.LineBasicMaterial({ color: D.accent, transparent: true, opacity: 0, depthWrite: false }),
     decal: new THREE.MeshBasicMaterial({ color: D.accent, map: decalTex, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }));
   const dispose = () => {
@@ -85,7 +86,9 @@ function makeBuilt(quality: "high" | "low", decalTex: THREE.Texture) {
     for (const z of zones) {
       z.key.geometry.dispose();
       z.key.edges.dispose();
+      z.key.outline.dispose();
       z.edges.dispose();
+      z.outline.dispose();
       z.decal.dispose();
     }
   };
@@ -151,7 +154,7 @@ function World({
 
 
   const aspect = size.width / Math.max(1, size.height);
-  const fit = Math.pow(Math.max(1, 1.7 / aspect), 0.85);
+  const fit = Math.pow(Math.max(1, 1.7 / aspect), 0.72);
 
   const frameFor = (zone: ZoneId | null, out: { target: THREE.Vector3; pos: THREE.Vector3 }) => {
     const c = controls.current;
@@ -256,7 +259,7 @@ function World({
         shadow-camera-far={340}
         shadow-bias={-0.0004}
         shadow-normalBias={0.05}
-        shadow-intensity={0.72}
+        shadow-intensity={0.85}
         shadow-radius={5}
       />
       <directionalLight position={[90, 60, 40]} intensity={0.35} color="#f2f5ff" />
@@ -272,6 +275,7 @@ function World({
         <group key={z.key.id}>
           <mesh geometry={z.key.geometry} material={built.mat} castShadow={shadows} receiveShadow={shadows} />
           <lineSegments geometry={z.key.edges} material={z.edges} renderOrder={3} />
+          <lineSegments geometry={z.key.outline} material={z.outline} renderOrder={3} />
           <mesh
             position={[(z.key.def.x0 + z.key.def.x1) / 2, 0.32, (z.key.def.z0 + z.key.def.z1) / 2]}
             rotation-x={-Math.PI / 2}
@@ -364,7 +368,11 @@ function tick(state: RootState, delta: number, x: TickCtx) {
     const has = !!hl && hl.count > 0;
     const sel = selectedZone === id;
     const hov = hovered === id;
-    const eT = sel ? 0.9 : has ? (hl!.top ? 0.6 : 0.38) : hov ? 0.4 : 0;
+    const eT = sel ? 0.42 : has ? (hl!.top ? 0.2 : 0.12) : hov ? 0.14 : 0;
+    const oT = sel ? 1 : has ? (hl!.top ? 0.85 : 0.55) : hov ? 0.45 : 0;
+    z.outline.opacity = damp(z.outline.opacity, oT, 10, dt);
+    z.outline.color.set(has || sel ? D.accent : D.anthracite);
+    z.outline.visible = z.outline.opacity > 0.005;
     const dT = sel ? 0.13 : has ? (hl!.top ? 0.1 : 0.065) : hov ? 0.045 : 0;
     z.edges.opacity = damp(z.edges.opacity, eT, 10, dt);
     z.decal.opacity = damp(z.decal.opacity, dT, 10, dt);

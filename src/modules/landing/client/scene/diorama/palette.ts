@@ -15,7 +15,7 @@ export const D = {
   steel: "#9A9C9A",
   anthracite: "#4A4D50",
   dark: "#3A3C3F",
-  water: "#B7BFC4",
+  water: "#B0BDC6",
   tree: "#B9C1B1",
   treeLight: "#E6E8E1",
   trunk: "#8E8F8B",
