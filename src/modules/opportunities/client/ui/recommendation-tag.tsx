@@ -2,22 +2,26 @@ import type { Recommendation } from "@/shared/view-models";
 import { RECOMMENDATION_LABEL } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
-const STYLE: Record<Recommendation, { box: string; glyph: React.ReactNode }> = {
+/**
+ * KI-Empfehlung als Plan-Etikett: Rauten-Marker + Text, bewusst ohne Rahmen
+ * (sieht nicht wie eine Checkbox oder ein Button aus).
+ * Verfolgen = gefüllte Raute · Prüfen = offene Raute · Nicht verfolgen = Strich.
+ */
+const STYLE: Record<Recommendation, { text: string; marker: React.ReactNode }> = {
   pursue: {
-    box: "border-ink text-ink [&_svg]:bg-ink [&_svg]:text-paper",
-    glyph: <path d="M2.2 5.2 4.2 7.1 7.8 3" fill="none" stroke="currentColor" strokeWidth="1.4" />,
+    text: "text-ink font-semibold",
+    marker: <path d="M5 1 9 5 5 9 1 5Z" fill="currentColor" />,
   },
   review: {
-    box: "border-ink-2/60 text-ink",
-    glyph: <circle cx="5" cy="5" r="3" fill="none" stroke="currentColor" strokeWidth="1.3" />,
+    text: "text-ink-2 font-medium",
+    marker: <path d="M5 1.6 8.4 5 5 8.4 1.6 5Z" fill="none" stroke="currentColor" strokeWidth="1.3" />,
   },
   skip: {
-    box: "border-rule text-steel",
-    glyph: <path d="M2 5h6" stroke="currentColor" strokeWidth="1.4" />,
+    text: "text-steel",
+    marker: <path d="M1.5 5h7" stroke="currentColor" strokeWidth="1.3" />,
   },
 };
 
-/** KI-Empfehlung als kompaktes Etikett. `null` → „ohne Empfehlung“. */
 export function RecommendationTag({
   value,
   className,
@@ -26,30 +30,21 @@ export function RecommendationTag({
   className?: string;
 }) {
   if (!value) {
-    return (
-      <span
-        className={cn(
-          "text-steel inline-flex h-6 items-center rounded-[2px] border border-dashed border-rule px-1.5 text-xs italic",
-          className,
-        )}
-      >
-        ohne Empfehlung
-      </span>
-    );
+    return <span className={cn("text-steel inline-flex items-center text-xs italic", className)}>ohne Empfehlung</span>;
   }
   const s = STYLE[value];
   return (
     <span
-      className={cn(
-        "inline-flex h-6 items-center gap-1.5 rounded-[2px] border px-1.5 text-[0.75rem] font-medium whitespace-nowrap",
-        s.box,
-        className,
-      )}
+      className={cn("inline-flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap", s.text, className)}
+      title={`KI-Empfehlung: ${RECOMMENDATION_LABEL[value]}`}
     >
-      <svg viewBox="0 0 10 10" className="size-3 shrink-0 rounded-[1px]" aria-hidden="true">
-        {s.glyph}
+      <svg viewBox="0 0 10 10" className="size-2.5 shrink-0" aria-hidden="true">
+        {s.marker}
       </svg>
-      {RECOMMENDATION_LABEL[value]}
+      <span>
+        <span className="sr-only">Empfehlung: </span>
+        {RECOMMENDATION_LABEL[value]}
+      </span>
     </span>
   );
 }

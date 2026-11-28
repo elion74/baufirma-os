@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { Match } from "@/shared/view-models";
 import { deadlineTier, formatDistance } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
-import { CpvChip, DeadlinePill, RecommendationTag, ScoreRing, Unknown } from "../ui";
+import { DeadlinePill, RecommendationTag, ScoreRing, Unknown } from "../ui";
 
 /** Spaltenraster der Desktop-Tabelle – Kopfzeile und Zeilen teilen es. */
 export const ROW_GRID =
@@ -78,7 +78,7 @@ export function MatchRow({
               {match.distanceKm === null ? <Unknown>Entf. unbekannt</Unknown> : formatDistance(match.distanceKm)}
             </span>
             <span className="text-steel min-w-0 truncate text-xs">{t.locationLabel ?? ""}</span>
-            {match.opportunityId && <span className="label-mono text-mark-ink">· in Akquise</span>}
+            {match.opportunityId && <span className="label-mono text-ink-2">· in Akquise</span>}
           </div>
         </div>
 
@@ -100,12 +100,12 @@ export function MatchRow({
             </div>
             <div className="hidden lg:flex lg:flex-col lg:items-start lg:gap-1">
               <RecommendationTag value={match.recommendation} />
-              {match.opportunityId && <span className="label-mono text-mark-ink">in Akquise</span>}
+              {match.opportunityId && <span className="label-mono text-ink-2">in Akquise</span>}
             </div>
             <div className="hidden min-w-0 lg:block">
               {cpv ? (
-                <span className="flex items-center gap-1">
-                  <CpvChip cpv={cpv} />
+                <span className="flex items-center gap-1" title={cpv.label ? `CPV ${cpv.code} – ${cpv.label}` : `CPV ${cpv.code}`}>
+                  <span className="text-ink-2 tabular font-mono text-[0.75rem]">{cpv.code}</span>
                   {t.cpvCodes.length > 1 && (
                     <span className="text-steel font-mono text-[0.6875rem]">+{t.cpvCodes.length - 1}</span>
                   )}

@@ -4,10 +4,10 @@ import { ArrowLeft, ChevronDown, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useApiQuery } from "@/shared/api/hooks";
 import type { Match } from "@/shared/view-models";
-import { scoreTier } from "@/shared/lib/format";
+import { formatDistance, scoreTier } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { CoverLetterSection } from "../cover-letter/cover-letter-editor";
-import { RecommendationTag, ScoreBreakdownBars, ScoreRing, Unknown } from "../ui";
+import { DeadlinePill, RecommendationTag, ScoreBreakdownBars, ScoreRing, Unknown } from "../ui";
 import { NextStepsPanel, TakeOverButton } from "./next-steps";
 import { TitleBlock } from "./title-block";
 
@@ -23,17 +23,68 @@ function SectionHead({ code, title, meta }: { code: string; title: string; meta?
   );
 }
 
-function ScoreStamp({ match }: { match: Match }) {
+const TIER_TEXT = {
+  top: "Top-Treffer · ≥ 80",
+  good: "guter Treffer · 60–79",
+  fair: "mittel · 40–59",
+  low: "gering · < 40",
+  none: "nicht bewertet",
+} as const;
+
+/** Entscheidungsleiste direkt unter dem Schriftfeld: alles für „verfolgen ja/nein“ an einem Ort. */
+function DecisionSummary({ match }: { match: Match }) {
   const tier = scoreTier(match.score);
   return (
-    <div className="flex h-full w-[13.5rem] flex-col items-center justify-center gap-3 px-5 py-5">
-      <span className="label-mono text-steel self-stretch text-center">Eignung</span>
-      <ScoreRing score={match.score} size="lg" />
-      <span className={cn("label-mono", tier === "top" ? "text-mark-ink" : "text-steel")}>
-        {tier === "none" ? "nicht bewertet" : "Score / 100"}
-      </span>
-      <RecommendationTag value={match.recommendation} />
-    </div>
+    <section aria-label="Entscheidung" className="bg-paper">
+      <div className="flex flex-col gap-3 px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 lg:px-4">
+        <div className="flex items-center gap-3">
+          <ScoreRing score={match.score} size="md" />
+          <div>
+            <p className="label-mono text-steel">Eignung</p>
+            <p
+              className={cn(
+                "text-sm font-medium",
+                tier === "top" ? "text-mark-ink" : tier === "none" ? "text-steel" : "text-ink",
+              )}
+            >
+              {TIER_TEXT[tier]}
+            </p>
+          </div>
+        </div>
+        <dl className="grid grid-cols-3 gap-3 sm:flex sm:items-center sm:gap-6 sm:border-l sm:border-rule sm:pl-6">
+          <div className="min-w-0">
+            <dt className="label-mono text-steel">Empfehlung</dt>
+            <dd className="mt-1 flex h-6 items-center">
+              <RecommendationTag value={match.recommendation} />
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="label-mono text-steel">Frist</dt>
+            <dd className="mt-1">
+              <DeadlinePill deadline={match.tender.deadline} showDate={false} />
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="label-mono text-steel">Entfernung</dt>
+            <dd className="text-ink tabular mt-1 flex h-6 items-center font-mono text-[0.8125rem]">
+              {match.distanceKm === null ? <Unknown /> : formatDistance(match.distanceKm)}
+            </dd>
+          </div>
+        </dl>
+        <div className="sm:ml-auto sm:w-60">
+          <TakeOverButton match={match} />
+        </div>
+      </div>
+      <details className="group border-rule border-t lg:hidden">
+        <summary className="text-ink-2 flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-[0.8125rem] [&::-webkit-details-marker]:hidden">
+          Score-Aufschlüsselung
+          <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="px-3.5 pb-4">
+          <ScoreBreakdownBars breakdown={match.scoreBreakdown} />
+        </div>
+      </details>
+    </section>
   );
 }
 
@@ -59,10 +110,7 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
   const m = q.data;
 
   const back = (
-    <Link
-      href={backHref}
-      className="text-ink-2 hover:text-ink group inline-flex items-center gap-1.5 text-[0.8125rem]"
-    >
+    <Link href={backHref} className="text-ink-2 hover:text-ink group inline-flex items-center gap-1.5 text-[0.8125rem]">
       <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
       Zurück zu den Chancen
     </Link>
@@ -101,7 +149,7 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pt-4 pb-40 md:pb-16 lg:px-8 lg:pt-6">
+    <div className="mx-auto max-w-[1440px] px-4 pt-4 pb-12 md:pb-16 lg:px-8 lg:pt-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         {back}
         <span className="text-steel hidden font-mono text-[0.6875rem] sm:inline">
@@ -113,29 +161,7 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
         <DetailSkeleton />
       ) : (
         <>
-          <TitleBlock match={m} aside={<ScoreStamp match={m} />} />
-
-          {/* Mobile/Tablet: Score-Zusammenfassung */}
-          <section aria-label="Bewertung" className="border-rule bg-card mt-4 border lg:hidden">
-            <div className="flex items-center gap-4 px-4 py-3.5">
-              <ScoreRing score={m.score} size="md" />
-              <div className="min-w-0 flex-1">
-                <p className="label-mono text-steel">Eignung · Score / 100</p>
-                <div className="mt-1.5">
-                  <RecommendationTag value={m.recommendation} />
-                </div>
-              </div>
-            </div>
-            <details className="group border-rule border-t">
-              <summary className="text-ink-2 flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-[0.8125rem] [&::-webkit-details-marker]:hidden">
-                Score-Aufschlüsselung
-                <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-              </summary>
-              <div className="px-4 pb-4">
-                <ScoreBreakdownBars breakdown={m.scoreBreakdown} />
-              </div>
-            </details>
-          </section>
+          <TitleBlock match={m} summary={<DecisionSummary match={m} />} />
 
           <div className="mt-6 grid gap-x-8 gap-y-8 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0 space-y-9">
@@ -150,9 +176,19 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
                     <span className="label-mono text-steel border-rule absolute top-0 left-0 border-r border-b px-2 py-0.5 text-[0.625rem]">
                       Befund
                     </span>
-                    <p className="text-ink px-4 pt-8 pb-4 font-mono text-[0.8125rem] leading-[1.75] whitespace-pre-line lg:px-5">
+                    <p className="text-ink max-w-[72ch] px-4 pt-8 pb-4 text-[0.9375rem] leading-relaxed whitespace-pre-line lg:px-5">
                       {m.reasoning}
                     </p>
+                    {m.matchingServices && m.matchingServices.length > 0 && (
+                      <div className="border-rule flex flex-wrap items-center gap-1.5 border-t px-4 py-2.5 lg:px-5">
+                        <span className="label-mono text-steel mr-1">Passende Leistungen</span>
+                        {m.matchingServices.map((sv) => (
+                          <span key={sv} className="bg-concrete text-ink rounded-[2px] px-1.5 py-0.5 text-xs">
+                            {sv}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <p className="border-rule border border-dashed px-4 py-4 text-sm">
@@ -162,7 +198,8 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
                 {m.recommendationText && (
                   <div className="border-ink-2 bg-card mt-3 border-l-2 px-4 py-3">
                     <p className="label-mono text-steel flex items-center gap-2">
-                      Empfehlung <RecommendationTag value={m.recommendation} className="h-5 font-sans normal-case tracking-normal" />
+                      Empfehlung{" "}
+                      <RecommendationTag value={m.recommendation} className="font-sans tracking-normal normal-case" />
                     </p>
                     <p className="text-ink mt-1.5 text-sm leading-relaxed">{m.recommendationText}</p>
                   </div>
@@ -234,19 +271,6 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
                 <NextStepsPanel match={m} hasLetter={!!letter.data} />
               </div>
             </aside>
-          </div>
-
-          {/* Mobile: Aktionsleiste über der Bottom-Navigation */}
-          <div className="border-rule bg-paper/95 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 border-t px-4 py-2.5 backdrop-blur-sm md:bottom-0 md:left-[232px] lg:hidden">
-            <div className="flex items-center gap-2">
-              <a
-                href="#anschreiben"
-                className="border-rule bg-card inline-flex h-11 shrink-0 items-center rounded-[3px] border px-3.5 text-sm font-medium"
-              >
-                Anschreiben
-              </a>
-              <TakeOverButton match={m} size="lg" />
-            </div>
           </div>
         </>
       )}
