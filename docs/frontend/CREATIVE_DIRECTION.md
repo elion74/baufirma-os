@@ -1,5 +1,13 @@
 # Creative Direction – Foresight
 
+> **v2 nach Plan-Review:**
+> - Alle Texte sind Deutsch. Die englischen Kapiteltitel dienen nur als Arbeitstitel.
+> - Kapitel 4 endet mit einem **harten Schnitt mit Blueprint-Wipe**. Es gibt keine exakte Kamerapose, die auf die MapLibre-Ansicht abgestimmt ist.
+> - Kapitel 3 kann entfallen.
+> - Bagger und LKW sind nur Stretch-Ziele.
+> - `/present` nutzt ein SVG-Radiallayout statt Force-Graph und zeigt keine Score-Zahlen an den Kanten.
+> - Keine Kenney- oder KayKit-Assets, die Szene ist rein prozedural.
+
 ## Entscheidung: Hybrid „Absteckung → Baustelle“ (B als Rahmen + A als Herzstück)
 
 Die Recherche (RESEARCH.md) hat Konzept B „Absteckung“ mit 36/40 Punkten bewertet, C „Bautafel“ mit 35/40 und A „Lebende Baustelle“ mit 26/40. Konzept A ist aber das, was du ausdrücklich willst, und es bringt den größten Wow-Effekt. Deshalb kombiniere ich die beiden:
