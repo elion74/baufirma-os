@@ -1,33 +1,37 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
-import { StatusMessage, primaryAction, secondaryAction } from "@/shared/ui/status-message";
+import Link from "next/link";
+import { RotateCw } from "lucide-react";
+import { Button } from "@/shared/ui/button";
+import { StateScreen } from "./(dashboard)/_shell/state-screen";
 
-export default function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function RootError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    console.error("[foresight] Seitenfehler", error);
+    console.error(error);
   }, [error]);
+
+  const digest = error instanceof Error && "digest" in error ? String((error as { digest?: string }).digest ?? "") : "";
+
   return (
-    <main className="bg-background text-foreground min-h-dvh">
-      <StatusMessage
-        code={error.digest ? `Fehler · ${error.digest.slice(0, 8)}` : "Fehler"}
-        title="Da ist etwas schiefgelaufen"
-        live="assertive"
+    <main className="min-h-dvh bg-background">
+      <StateScreen
+        className="min-h-dvh"
+        eyebrow={digest ? `Fehler · ${digest}` : "Fehler"}
+        title="Etwas ist schiefgelaufen."
+        description="Die Seite konnte nicht geladen werden. Versuchen Sie es erneut. Bleibt der Fehler, laden Sie die Seite neu."
         actions={
           <>
-            <button type="button" onClick={reset} className={primaryAction}>
+            <Button onClick={() => retry()}>
+              <RotateCw />
               Erneut versuchen
-            </button>
-            <Link href="/" className={secondaryAction}>
-              Zur Startseite
-            </Link>
+            </Button>
+            <Button asChild variant="ghost">
+              <Link href="/">Startseite</Link>
+            </Button>
           </>
         }
-      >
-        Diese Seite konnte nicht angezeigt werden. Ihre Daten sind nicht verloren – versuchen Sie es erneut oder kehren
-        Sie zur Startseite zurück.
-      </StatusMessage>
+      />
     </main>
   );
 }

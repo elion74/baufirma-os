@@ -1,32 +1,35 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
-import { StatusMessage, primaryAction, secondaryAction } from "@/shared/ui/status-message";
+import Link from "next/link";
+import { RotateCw } from "lucide-react";
+import { Button } from "@/shared/ui/button";
+import { StateScreen } from "./_shell/state-screen";
 
-/** Fehlergrenze innerhalb der App-Shell – Navigation bleibt erreichbar. */
-export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+/** Fehler innerhalb der App: Seitenleiste/Navigation bleiben stehen, nur der Inhalt wird ersetzt. */
+export default function DashboardError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    console.error("[foresight] Fehler im Dashboard", error);
+    console.error(error);
   }, [error]);
+
+  const digest = error instanceof Error && "digest" in error ? String((error as { digest?: string }).digest ?? "") : "";
+
   return (
-    <StatusMessage
-      className="min-h-[60dvh]"
-      code="Fehler · Ansicht"
-      title="Ansicht konnte nicht geladen werden"
-      live="assertive"
+    <StateScreen
+      eyebrow={digest ? `Fehler · ${digest}` : "Fehler"}
+      title="Dieser Bereich konnte nicht geladen werden."
+      description="Ihre Daten sind nicht verloren. Versuchen Sie es erneut oder wechseln Sie zur Übersicht."
       actions={
         <>
-          <button type="button" onClick={reset} className={primaryAction}>
+          <Button onClick={() => retry()}>
+            <RotateCw />
             Erneut versuchen
-          </button>
-          <Link href="/opportunities" className={secondaryAction}>
-            Zu den Chancen
-          </Link>
+          </Button>
+          <Button asChild variant="ghost">
+            <Link href="/overview">Zur Übersicht</Link>
+          </Button>
         </>
       }
-    >
-      Ein unerwarteter Fehler ist aufgetreten. Die übrige Anwendung funktioniert weiter.
-    </StatusMessage>
+    />
   );
 }
