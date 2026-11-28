@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { PitchDeck } from "@/modules/pitch/client/deck";
+import { StandaloneDeck } from "@/modules/presentation/client/deck-adapter";
 
 export const metadata: Metadata = { title: "Pitch" };
 
 /**
- * Vollbild-Pitch (1920×1080-Bühne, letterboxed). Tastatur: siehe docs/PITCH_GUIDE.md.
- * ?notes=1 → Presenter-Ansicht mit Notizen in diesem Fenster.
+ * Pitch-Deck für sich allein (1920×1080-Bühne, letterboxed), eigene Tastatursteuerung.
+ * ?notes=1 → Presenter-Ansicht mit Notizen in diesem Fenster. Für die Live-Präsentation: /present.
  */
 export default async function PitchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  return <PitchDeck notes={sp.notes === "1"} />;
+  return <StandaloneDeck notes={sp.notes === "1"} />;
 }
