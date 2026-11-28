@@ -1,0 +1,543 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { Canvas, useFrame, useThree, type RootState, type ThreeEvent } from "@react-three/fiber";
+import { ContactShadows, Environment, Lightformer, OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { ZONE_LABEL, type DioramaProps, type ZoneHighlight, type ZoneId } from "../diorama";
+import { D } from "./palette";
+import { OVERVIEW, PLATE, ZONES } from "./layout";
+import { buildWorld, type ZoneKey } from "./world";
+import { createLife } from "./life";
+import { clamp, damp, easeInOut } from "../engine/math";
+
+export type DioramaStats = { calls: number; triangles: number; fps: number; quality: "high" | "low" };
+
+export type DioramaExtraProps = DioramaProps & {
+  /** Nur Lab: Messwerte ca. 2× pro Sekunde. */
+  onStats?: (s: DioramaStats) => void;
+  /** Nur Lab/Tests: Zeitversatz der Umgebungsanimation in Sekunden. */
+  timeOffset?: number;
+  /** PerformanceMonitor darf auf „low" schalten (Standard true). */
+  adaptive?: boolean;
+};
+
+const _v = new THREE.Vector3();
+const AZ_CENTER = OVERVIEW.azimuth;
+const AZ_RANGE = 0.7; // ≈ ±40°
+const POLAR_MIN = 0.62;
+const POLAR_MAX = 1.12;
+const IDLE_MS = 6000;
+const DRIFT = 0.03; // rad/s
+const TWEEN = 0.8;
+
+function useReducedMotion() {
+  const [r, setR] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const on = () => setR(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return r;
+}
+
+/** Weiche Bodenmarkierung (abgerundetes Rechteck mit weichem Rand). */
+function useDecalTexture() {
+  return useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    g.filter = "blur(10px)";
+    g.fillStyle = "#fff";
+    const r = 22;
+    g.beginPath();
+    g.roundRect(18, 18, 92, 92, r);
+    g.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+}
+
+type ZoneVisual = { key: ZoneKey; edges: THREE.LineBasicMaterial; outline: THREE.LineBasicMaterial; decal: THREE.MeshBasicMaterial };
+
+function makeBuilt(quality: "high" | "low", decalTex: THREE.Texture) {
+  const w = buildWorld(quality);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 });
+  const clipMat = mat.clone();
+  clipMat.clippingPlanes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), PLATE.x1), new THREE.Plane(new THREE.Vector3(1, 0, 0), -PLATE.x0)];
+  const waterMat = new THREE.MeshStandardMaterial({ color: D.water, roughness: 0.42, metalness: 0 });
+  const life = createLife(mat, clipMat, quality);
+  const zones: ZoneVisual[] = w.keys.map((key) => ({
+    key,
+    edges: new THREE.LineBasicMaterial({ color: D.accent, transparent: true, opacity: 0, depthWrite: false }),
+    outline: new THREE.LineBasicMaterial({ color: D.accent, transparent: true, opacity: 0, depthWrite: false }),
+    decal: new THREE.MeshBasicMaterial({ color: D.accent, map: decalTex, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+  }));
+  const dispose = () => {
+    w.geometry.dispose();
+    w.water.dispose();
+    mat.dispose();
+    clipMat.dispose();
+    waterMat.dispose();
+    for (const z of zones) {
+      z.key.geometry.dispose();
+      z.key.edges.dispose();
+      z.key.outline.dispose();
+      z.edges.dispose();
+      z.outline.dispose();
+      z.decal.dispose();
+    }
+  };
+  return { ...w, mat, clipMat, waterMat, life, zones, dispose };
+}
+type Built = ReturnType<typeof makeBuilt>;
+
+function makeRig(t: number) {
+  return {
+    t,
+    lastInput: -1e9,
+    tween: 0,
+    tweenFrom: { target: new THREE.Vector3(), pos: new THREE.Vector3() },
+    tweenTo: { target: new THREE.Vector3(), pos: new THREE.Vector3() },
+    vAz: 0,
+    dir: 1,
+    init: false,
+    acc: 0,
+    frames: 0,
+    calls: 0,
+    tris: 0,
+  };
+}
+type Rig = ReturnType<typeof makeRig>;
+
+function World({
+  quality,
+  highlights,
+  selectedZone,
+  hovered,
+  setHovered,
+  onZoneSelect,
+  interactive,
+  reduced,
+  timeOffset,
+  dragged,
+  onStats,
+  chipEls,
+}: {
+  quality: "high" | "low";
+  highlights: Partial<Record<ZoneId, ZoneHighlight>>;
+  selectedZone: ZoneId | null;
+  hovered: ZoneId | null;
+  setHovered: (z: ZoneId | null) => void;
+  onZoneSelect?: (z: ZoneId | null) => void;
+  interactive: boolean;
+  reduced: boolean;
+  timeOffset: number;
+  dragged: () => boolean;
+  onStats?: (s: DioramaStats) => void;
+  chipEls: ChipEls;
+}) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const size = useThree((s) => s.size);
+  const controls = useRef<OrbitControlsImpl>(null);
+  const decalTex = useDecalTexture();
+
+  const built = useMemo(() => makeBuilt(quality, decalTex), [quality, decalTex]);
+  useEffect(() => () => built.dispose(), [built]);
+
+  // Kamera-Rig: Overview-/Zonen-Rahmung, Idle-Drift
+  const rig = useRef<Rig>(makeRig(timeOffset));
+
+
+  const aspect = size.width / Math.max(1, size.height);
+  const fit = Math.pow(Math.max(1, 1.7 / aspect), 0.72);
+
+  const frameFor = (zone: ZoneId | null, out: { target: THREE.Vector3; pos: THREE.Vector3 }) => {
+    const c = controls.current;
+    const az = c ? clamp(c.getAzimuthalAngle(), AZ_CENTER - AZ_RANGE, AZ_CENTER + AZ_RANGE) : AZ_CENTER;
+    if (!zone) {
+      out.target.set(...OVERVIEW.target);
+      const d = OVERVIEW.dist * fit;
+      out.pos.setFromSphericalCoords(d, OVERVIEW.polar, c ? az : AZ_CENTER).add(out.target);
+    } else {
+      const z = ZONES.find((q) => q.id === zone)!;
+      out.target.set(...z.target);
+      out.pos.setFromSphericalCoords(z.dist * fit, 0.92, az).add(out.target);
+    }
+  };
+
+  // Auswahl → weich rahmen
+  const firstSel = useRef(true);
+  useEffect(() => {
+    const r = rig.current;
+    if (firstSel.current) {
+      firstSel.current = false;
+      if (!selectedZone) return;
+    }
+    r.tweenFrom.target.copy(controls.current?.target ?? new THREE.Vector3());
+    r.tweenFrom.pos.copy(camera.position);
+    frameFor(selectedZone, r.tweenTo);
+    r.tween = reduced ? TWEEN : 1e-4;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedZone]);
+
+  // Seitenverhältnis-Wechsel → Overview neu rahmen (nur ohne laufende Interaktion)
+  useEffect(() => {
+    const r = rig.current;
+    if (!r.init) return;
+    if (!selectedZone) {
+      frameFor(null, r.tweenTo);
+      r.tweenFrom.target.copy(controls.current?.target ?? r.tweenTo.target);
+      r.tweenFrom.pos.copy(camera.position);
+      r.tween = TWEEN - 0.01;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fit]);
+
+  useFrame((state, delta) =>
+    tick(state, delta, { rig: rig.current, c: controls.current, camera, size, built, chipEls, highlights, selectedZone, hovered, reduced, quality, onStats, frameFor }),
+  );
+
+  const shadows = quality === "high";
+  const markInput = () => {
+    rig.current.lastInput = performance.now();
+    rig.current.tween = 0;
+  };
+
+  const zoneHandlers = (id: ZoneId) => ({
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation();
+      setHovered(id);
+    },
+    onPointerOut: () => setHovered(null),
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      if (dragged()) return;
+      onZoneSelect?.(selectedZone === id ? null : id);
+    },
+  });
+
+  return (
+    <>
+      <OrbitControls
+        ref={controls}
+        makeDefault
+        enabled={interactive}
+        enableDamping
+        dampingFactor={0.07}
+        enablePan={false}
+        rotateSpeed={0.5}
+        zoomSpeed={0.6}
+        minDistance={55}
+        maxDistance={290 * fit}
+        minPolarAngle={POLAR_MIN}
+        maxPolarAngle={POLAR_MAX}
+        minAzimuthAngle={AZ_CENTER - AZ_RANGE}
+        maxAzimuthAngle={AZ_CENTER + AZ_RANGE}
+        onStart={markInput}
+        onChange={() => {
+          if (rig.current.lastInput > performance.now() - 50) rig.current.lastInput = performance.now();
+        }}
+        onEnd={markInput}
+      />
+      <hemisphereLight args={["#ffffff", "#c9c9c4", 0.9]} />
+      <directionalLight
+        position={[-85, 105, -5]}
+        intensity={2.7}
+        color="#fffdf8"
+        castShadow={shadows}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-100}
+        shadow-camera-right={100}
+        shadow-camera-top={80}
+        shadow-camera-bottom={-80}
+        shadow-camera-near={40}
+        shadow-camera-far={340}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.05}
+        shadow-intensity={0.85}
+        shadow-radius={5}
+      />
+      <directionalLight position={[90, 60, 40]} intensity={0.35} color="#f2f5ff" />
+      <Environment resolution={64} frames={1} environmentIntensity={0.45}>
+        <Lightformer form="rect" intensity={2} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[20, 20, 1]} />
+        <Lightformer form="rect" intensity={1} position={[-10, 3, 6]} rotation-y={Math.PI / 2.5} scale={[12, 4, 1]} />
+        <Lightformer form="rect" intensity={0.6} position={[10, 2, -6]} rotation-y={-Math.PI / 2} scale={[12, 4, 1]} />
+      </Environment>
+
+      <mesh geometry={built.geometry} material={built.mat} castShadow={shadows} receiveShadow={shadows} />
+      <mesh geometry={built.water} material={built.waterMat} receiveShadow={shadows} />
+      {built.zones.map((z) => (
+        <group key={z.key.id}>
+          <mesh geometry={z.key.geometry} material={built.mat} castShadow={shadows} receiveShadow={shadows} />
+          <lineSegments geometry={z.key.edges} material={z.edges} renderOrder={3} />
+          <lineSegments geometry={z.key.outline} material={z.outline} renderOrder={3} />
+          <mesh
+            position={[(z.key.def.x0 + z.key.def.x1) / 2, 0.32, (z.key.def.z0 + z.key.def.z1) / 2]}
+            rotation-x={-Math.PI / 2}
+            material={z.decal}
+            renderOrder={2}
+          >
+            <planeGeometry args={[(z.key.def.x1 - z.key.def.x0) * 1.12, (z.key.def.z1 - z.key.def.z0) * 1.2]} />
+          </mesh>
+          <mesh
+            position={[(z.key.def.x0 + z.key.def.x1) / 2, z.key.def.h / 2 - 3, (z.key.def.z0 + z.key.def.z1) / 2]}
+            {...zoneHandlers(z.key.id)}
+          >
+            <boxGeometry args={[z.key.def.x1 - z.key.def.x0, z.key.def.h + 6, z.key.def.z1 - z.key.def.z0]} />
+            <meshBasicMaterial visible={false} />
+          </mesh>
+        </group>
+      ))}
+      <primitive object={built.life.root} />
+      <ContactShadows position={[0, PLATE.base - 3.22, 0]} scale={[260, 190]} resolution={512} blur={3.2} far={10} opacity={0.32} color="#55554f" frames={1} />
+
+    </>
+  );
+}
+
+type TickCtx = {
+  rig: Rig;
+  c: OrbitControlsImpl | null;
+  camera: THREE.PerspectiveCamera;
+  size: { width: number; height: number };
+  built: Built;
+  chipEls: ChipEls;
+  highlights: Partial<Record<ZoneId, ZoneHighlight>>;
+  selectedZone: ZoneId | null;
+  hovered: ZoneId | null;
+  reduced: boolean;
+  quality: "high" | "low";
+  onStats?: (s: DioramaStats) => void;
+  frameFor: (zone: ZoneId | null, out: { target: THREE.Vector3; pos: THREE.Vector3 }) => void;
+};
+
+/** Pro Frame: Leben, Kamera (Tween/Drift), Chips, Zonen-Visuals. Außerhalb der Komponente (imperativ). */
+function tick(state: RootState, delta: number, x: TickCtx) {
+  const { rig: r, c, camera, size, built, chipEls, highlights, selectedZone, hovered, reduced, quality, onStats, frameFor } = x;
+  state.gl.localClippingEnabled = true;
+    const dt = Math.min(delta, 0.1);
+    if (!r.init && c) {
+    r.init = true;
+    frameFor(selectedZone ?? null, r.tweenTo);
+    c.target.copy(r.tweenTo.target);
+    camera.position.copy(r.tweenTo.pos);
+    c.update();
+  }
+  if (!reduced) r.t += dt;
+  built.life.update(r.t, reduced ? 0 : dt);
+
+  const now = performance.now();
+  if (c) {
+    if (r.tween > 0) {
+      r.tween = Math.min(TWEEN, r.tween + dt);
+      const k = easeInOut(r.tween / TWEEN);
+      c.target.lerpVectors(r.tweenFrom.target, r.tweenTo.target, k);
+      camera.position.lerpVectors(r.tweenFrom.pos, r.tweenTo.pos, k);
+      if (r.tween >= TWEEN) r.tween = 0;
+      c.update();
+    } else if (!reduced && now - r.lastInput > IDLE_MS) {
+      const az = c.getAzimuthalAngle();
+      const amp = AZ_RANGE * 0.6;
+      if (az > AZ_CENTER + amp) r.dir = -1;
+      else if (az < AZ_CENTER - amp) r.dir = 1;
+      r.vAz = damp(r.vAz, r.dir * DRIFT, 0.6, dt);
+      c.setAzimuthalAngle(az + r.vAz * dt);
+    } else r.vAz = 0;
+  }
+
+  // Chips projizieren
+  for (const z of ZONES) {
+    const el = chipEls.current[z.id];
+    if (!el) continue;
+    _v.set(...z.anchor).project(camera);
+    const x = (_v.x * 0.5 + 0.5) * size.width;
+    const y = (-_v.y * 0.5 + 0.5) * size.height;
+    el.style.visibility = _v.z < 1 ? "visible" : "hidden";
+    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  }
+
+  // Zonen-Visuals dämpfen
+  for (const z of built.zones) {
+    const id = z.key.id;
+    const hl = highlights[id];
+    const has = !!hl && hl.count > 0;
+    const sel = selectedZone === id;
+    const hov = hovered === id;
+    const eT = sel ? 0.42 : has ? (hl!.top ? 0.2 : 0.12) : hov ? 0.14 : 0;
+    const oT = sel ? 1 : has ? (hl!.top ? 0.85 : 0.55) : hov ? 0.45 : 0;
+    z.outline.opacity = damp(z.outline.opacity, oT, 10, dt);
+    z.outline.color.set(has || sel ? D.accent : D.anthracite);
+    z.outline.visible = z.outline.opacity > 0.005;
+    const dT = sel ? 0.13 : has ? (hl!.top ? 0.1 : 0.065) : hov ? 0.045 : 0;
+    z.edges.opacity = damp(z.edges.opacity, eT, 10, dt);
+    z.decal.opacity = damp(z.decal.opacity, dT, 10, dt);
+    z.edges.color.set(has || sel ? D.accent : D.anthracite);
+    z.decal.color.set(has || sel ? D.accent : D.anthracite);
+    z.edges.visible = z.edges.opacity > 0.005;
+    z.decal.visible = z.decal.opacity > 0.003;
+  }
+
+  if (onStats) {
+    state.gl.info.autoReset = false;
+    r.calls = state.gl.info.render.calls;
+    r.tris = state.gl.info.render.triangles;
+    state.gl.info.reset();
+    r.acc += delta;
+    r.frames++;
+    if (r.acc > 0.5) {
+      onStats({ calls: r.calls, triangles: r.tris, fps: r.frames / r.acc, quality });
+      r.acc = 0;
+      r.frames = 0;
+    }
+  }
+}
+
+type ChipEls = { current: Partial<Record<ZoneId, HTMLDivElement | null>> };
+
+/** DOM-Chips über den Zonen (Position wird pro Frame direkt gesetzt, kein Re-Render). */
+function Chips({
+  els,
+  highlights,
+  selectedZone,
+  onZoneSelect,
+  setHovered,
+}: {
+  els: ChipEls;
+  highlights: Partial<Record<ZoneId, ZoneHighlight>>;
+  selectedZone: ZoneId | null;
+  onZoneSelect?: (z: ZoneId | null) => void;
+  setHovered: (z: ZoneId | null) => void;
+}) {
+  return (
+    <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
+      {ZONES.map((z) => {
+        const hl = highlights[z.id];
+        if (!hl || hl.count <= 0) return null;
+        const sel = selectedZone === z.id;
+        return (
+          <div
+            key={z.id}
+            ref={(el) => {
+              els.current[z.id] = el;
+            }}
+            style={{ position: "absolute", left: 0, top: 0, visibility: "hidden", willChange: "transform" }}
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onZoneSelect?.(sel ? null : z.id);
+              }}
+              onPointerEnter={() => setHovered(z.id)}
+              onPointerLeave={() => setHovered(null)}
+              style={{
+                position: "absolute",
+                left: 0,
+                bottom: 10,
+                transform: "translateX(-50%)",
+                pointerEvents: "auto",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                whiteSpace: "nowrap",
+                padding: "4px 9px",
+                borderRadius: 6,
+                background: "#ffffff",
+                border: `1px solid ${sel ? D.accent : "rgba(20,22,24,0.14)"}`,
+                boxShadow: sel ? `0 0 0 1px ${D.accent}` : "0 1px 2px rgba(20,22,24,0.06)",
+                color: "#1c1d1f",
+                font: "500 12.5px/16px var(--font-sans, Inter), Inter, ui-sans-serif, system-ui, sans-serif",
+                fontVariantNumeric: "tabular-nums",
+                cursor: "pointer",
+              }}
+            >
+              {hl.top && <span aria-hidden style={{ width: 6, height: 6, borderRadius: 6, background: D.accent }} />}
+              <span>
+                {ZONE_LABEL[z.id]} <span style={{ color: "#8a8d91" }}>·</span> <span style={{ color: hl.top ? D.accent : "#1c1d1f" }}>{hl.count}</span>
+              </span>
+            </button>
+            <span aria-hidden style={{ position: "absolute", left: -0.5, bottom: 0, width: 1, height: 10, background: "rgba(20,22,24,0.35)" }} />
+            <span aria-hidden style={{ position: "absolute", left: -2, bottom: -2, width: 4, height: 4, borderRadius: 4, background: sel || hl.top ? D.accent : "#4A4D50" }} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Architekturmodell der Baustellenwelt (Overview-Herzstück).
+ *
+ *   const Diorama = dynamic(() => import("@/modules/landing/client/scene").then((m) => m.Diorama), { ssr: false });
+ *   <Diorama highlights={{ strassenbau: { count: 4, top: true } }} selectedZone={zone} onZoneSelect={setZone} />
+ */
+export function Diorama({
+  highlights = {},
+  selectedZone = null,
+  onZoneSelect,
+  interactive = true,
+  quality = "high",
+  paused = false,
+  className,
+  onStats,
+  timeOffset = 40,
+  adaptive = true,
+}: DioramaExtraProps) {
+  const [degraded, setDegraded] = useState(false);
+  const q = degraded ? "low" : quality;
+  const [hovered, setHovered] = useState<ZoneId | null>(null);
+  const reduced = useReducedMotion();
+  const down = useRef<{ x: number; y: number; moved: boolean }>({ x: 0, y: 0, moved: false });
+  const dragged = () => down.current.moved;
+  const chipEls = useRef<Partial<Record<ZoneId, HTMLDivElement | null>>>({});
+
+  return (
+    <div
+      className={className}
+      style={{ position: "relative", width: "100%", height: "100%", background: D.bg, overflow: "hidden", cursor: hovered ? "pointer" : interactive ? "grab" : "default" }}
+      onPointerDown={(e) => (down.current = { x: e.clientX, y: e.clientY, moved: false })}
+      onPointerMove={(e) => {
+        if (e.buttons && Math.hypot(e.clientX - down.current.x, e.clientY - down.current.y) > 5) down.current.moved = true;
+      }}
+    >
+      <Canvas
+        dpr={q === "high" ? [1, 1.75] : 1}
+        frameloop={paused ? "never" : "always"}
+        shadows={q === "high" ? { type: THREE.PCFShadowMap } : false}
+        camera={{ fov: 27, near: 2, far: 1400, position: [40, 140, 180] }}
+        gl={{ antialias: true, alpha: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
+        style={{ position: "absolute", inset: 0 }}
+        onPointerMissed={() => {
+          if (!down.current.moved) onZoneSelect?.(null);
+        }}
+      >
+        {adaptive && (
+          <PerformanceMonitor ms={600} iterations={10} threshold={0.8} bounds={() => [32, 1000]} flipflops={1} onDecline={() => setDegraded(true)} />
+        )}
+        <World
+          key={q}
+          quality={q}
+          highlights={highlights}
+          selectedZone={selectedZone}
+          hovered={hovered}
+          setHovered={setHovered}
+          onZoneSelect={onZoneSelect}
+          interactive={interactive}
+          reduced={reduced}
+          timeOffset={timeOffset}
+          dragged={dragged}
+          onStats={onStats}
+          chipEls={chipEls}
+        />
+      </Canvas>
+      <Chips els={chipEls} highlights={highlights} selectedZone={selectedZone} onZoneSelect={onZoneSelect} setHovered={setHovered} />
+    </div>
+  );
+}
+
+export default Diorama;

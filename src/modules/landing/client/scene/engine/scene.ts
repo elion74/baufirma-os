@@ -11,9 +11,16 @@ import { buildPlanLines } from "./planLines";
 import { createConnect, createSurveyPoint } from "./connect";
 import { createCameraRig } from "./camera";
 import { range, sstep, lerp } from "./math";
-import { EXAMPLE_TENDERS } from "../../story/content";
-
-const TENDER = EXAMPLE_TENDERS[0]!;
+/** Legacy-Scrollstory: neutrale Platzhalter-Labels (keine erfundenen Ausschreibungsdaten). */
+const TENDER = {
+  ref: "Beispiel",
+  title: "Brückenneubau",
+  buyer: "Öffentlicher Auftraggeber",
+  place: "Musterstadt",
+  deadline: "Frist laut Bekanntmachung",
+  cpv: "45221111",
+  cpvLabel: "Bauarbeiten für Straßenbrücken",
+} as const;
 
 export type Quality = "high" | "low";
 
