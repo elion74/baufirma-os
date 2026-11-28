@@ -41,14 +41,14 @@ function GeneratingSkeleton() {
 function Editor({ letter }: { letter: CoverLetter }) {
   const [body, setBody] = useState(letter.body);
   const [copied, setCopied] = useState(false);
-  const baseline = useRef(letter.body);
+  const [baseline, setBaseline] = useState(letter.body);
   const ta = useRef<HTMLTextAreaElement>(null);
-  const dirty = body !== baseline.current;
+  const dirty = body !== baseline;
 
   const save = useApiMutation("coverLetter.save", {
     invalidate: ["coverLetter.get"],
     onSuccess: (cl) => {
-      baseline.current = cl.body;
+      setBaseline(cl.body);
       toast.success("Anschreiben gespeichert");
     },
     onError: () => toast.error("Speichern fehlgeschlagen – bitte erneut versuchen."),

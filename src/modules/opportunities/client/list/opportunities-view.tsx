@@ -205,9 +205,9 @@ export function OpportunitiesView() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1680px]">
+    <div className="mx-auto w-full max-w-[1560px]">
       {/* Kopf */}
-      <header className="px-4 pt-5 pb-4 lg:px-8 lg:pt-7">
+      <header className={cn("px-4 pt-5 pb-4 lg:block lg:px-8 lg:pt-7", isMap && "hidden")}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
             <p className="label-mono text-steel">01 · Chancen</p>
