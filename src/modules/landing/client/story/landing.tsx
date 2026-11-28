@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useSyncExternalStore } from "react";
+import { canRenderWebGL } from "@/modules/landing/client/scene/webgl";
 import { cn } from "@/shared/lib/utils";
 import { Bautafel } from "./bautafel";
 
@@ -11,17 +12,7 @@ const Story = lazy(() => import("./story"));
 const QUERY = "(min-width: 768px) and (prefers-reduced-motion: no-preference)";
 
 let webgl: boolean | null = null;
-function hasWebGL() {
-  // TODO(Orchestrator): nach Merge von WP5a durch canRenderWebGL() aus "@/modules/landing/client/scene" ersetzen
-  if (webgl !== null) return webgl;
-  try {
-    const c = document.createElement("canvas");
-    webgl = !!(c.getContext("webgl2") ?? c.getContext("webgl"));
-  } catch {
-    webgl = false;
-  }
-  return webgl;
-}
+const hasWebGL = () => (webgl ??= canRenderWebGL());
 
 function subscribe(cb: () => void) {
   const mq = window.matchMedia(QUERY);

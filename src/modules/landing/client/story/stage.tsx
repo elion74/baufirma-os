@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
+import dynamic from "next/dynamic";
 import { cn } from "@/shared/lib/utils";
 import { EXAMPLE_TENDERS } from "./content";
 
@@ -16,7 +17,10 @@ export type SceneProps = {
  *   const SceneImpl: ComponentType<SceneProps> = dynamic(() => import("@/modules/landing/client/scene").then((m) => m.SiteScene), { ssr: false });
  * (plus `import dynamic from "next/dynamic"`; PlanStage kann danach entfallen)
  * ════════════════════════════════════════════════════════════════════════ */
-const SceneImpl: ComponentType<SceneProps> = PlanStage; // ◀ SWAP
+const SceneImpl: ComponentType<SceneProps> = dynamic(
+  () => import("@/modules/landing/client/scene").then((m) => m.SiteScene),
+  { ssr: false, loading: () => null },
+);
 
 function detectQuality(): "high" | "low" {
   if (typeof window === "undefined") return "low";
