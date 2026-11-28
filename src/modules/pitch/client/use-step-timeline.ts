@@ -16,7 +16,7 @@ export const EASE = {
 };
 
 export function useReducedMotion() {
-  const [r, setR] = useState(false);
+  const [r, setR] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
     const m = window.matchMedia("(prefers-reduced-motion: reduce)");
     const on = () => setR(m.matches);
@@ -41,7 +41,7 @@ export function useStepTimeline(
   scope: React.RefObject<HTMLElement | null>,
   active: boolean,
   step: number,
-  build: (tl: gsap.core.Timeline) => void,
+  build: (tl: gsap.core.Timeline, ctx: { reduced: boolean }) => void,
 ) {
   const reduced = useReducedMotion();
   const tlRef = useRef<gsap.core.Timeline | null>(null);
@@ -63,13 +63,13 @@ export function useStepTimeline(
           ctxRef.current = null;
           tlRef.current = null;
         }
-      }, 650);
+      }, 700);
       return () => window.clearTimeout(t);
     }
     ctxRef.current?.revert();
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ paused: true });
-      buildRef.current(tl);
+      buildRef.current(tl, { reduced });
       tlRef.current = tl;
     }, scope.current ?? undefined);
     ctxRef.current = ctx;
