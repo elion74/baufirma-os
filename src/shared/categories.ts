@@ -23,7 +23,7 @@ export const CATEGORY_LABEL: Record<CategoryId, string> = {
 
 /** Leistung (klein geschrieben, ohne Umlaut-Varianten) → Kategorie */
 const SERVICE_CATEGORY: ReadonlyArray<readonly [RegExp, CategoryId]> = [
-  [/hochbau|rohbau|schulbau|wohnbau|gebäude|betonsanierung|ausbau/, "hochbau"],
+  [/hochbau|rohbau|schulbau|wohnbau|gebäude|betonsanierung|innenausbau/, "hochbau"],
   [/stra(ß|ss)enbau|asphalt|radweg|verkehrswegebau/, "strassenbau"],
   [/br(ü|ue)ckenbau|ingenieurbau|brücke/, "brueckenbau"],
   [/gleisbau|bahnsteig|bahnbau|schienen/, "gleisbau"],
