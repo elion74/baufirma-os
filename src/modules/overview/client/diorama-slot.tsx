@@ -4,6 +4,9 @@ import type {
   DioramaProps,
   ZoneId,
 } from "@/modules/landing/client/scene/diorama";
+import dynamic from "next/dynamic";
+import { useSyncExternalStore } from "react";
+import { canRenderWebGL } from "@/modules/landing/client/scene/webgl";
 import { cn } from "@/shared/lib/utils";
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -12,7 +15,31 @@ import { cn } from "@/shared/lib/utils";
  *
  *   const Diorama = dynamic(() => import("@/modules/landing/client/scene").then((m) => m.Diorama), { ssr: false, loading: () => <DioramaPlaceholder /> });
  * ────────────────────────────────────────────────────────────────────────── */
-const Diorama = DioramaPlaceholder; // ← SWAP-ZEILE
+const Diorama3D = dynamic(
+  () => import("@/modules/landing/client/scene").then((m) => m.Diorama),
+  { ssr: false, loading: () => <DioramaPlaceholder /> },
+);
+const Poster = dynamic(
+  () => import("@/modules/landing/client/scene").then((m) => m.DioramaPoster),
+  { ssr: false, loading: () => <DioramaPlaceholder /> },
+);
+
+let webgl: boolean | null = null;
+const noop = () => () => {};
+function useWebGL() {
+  return useSyncExternalStore(
+    noop,
+    () => (webgl ??= canRenderWebGL()),
+    () => null,
+  );
+}
+
+function Diorama(props: DioramaProps) {
+  const gl = useWebGL();
+  if (gl === null) return <DioramaPlaceholder />;
+  if (!gl) return <Poster className={props.className} highlights={props.highlights} />;
+  return <Diorama3D {...props} />;
+}
 
 /** Rahmen + Slot für die 3D-Welt. Die Szene selbst füllt den Rahmen vollständig. */
 export function DioramaSlot({ className, ...props }: DioramaProps) {
