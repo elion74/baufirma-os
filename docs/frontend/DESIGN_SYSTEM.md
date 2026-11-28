@@ -28,11 +28,11 @@ Die alten Klassen (`text-ink`, `bg-paper`, `text-mark` …) sind auf v2-Werte ge
 
 ## Typografie
 
-Die Schrift ist **Geist** (`font-sans`). Geist Mono kommt nur für IDs und Codes (TED-Nr., CPV) in Detailansichten zum Einsatz, sonst nirgends.
+Die Schrift ist **Inter** (variabel, opsz → Display-Schnitt bei großen Größen; `font-sans`). Geist Mono kommt nur für IDs und Codes (TED-Nr., CPV) in Detailansichten zum Einsatz, sonst nirgends.
 
 | Stufe | Größe / Gewicht / Laufweite |
 |---|---|
-| Display (Landing, Overview-Hero) | 48–64px / 600 / -0.03em |
+| Display (Landing, Overview-Hero) | 48–56px / 600 / -0.02em |
 | H1 | 28–32px / 600 / -0.02em |
 | H2 | 20px / 600 / -0.01em |
 | H3 | 16px / 600 |
@@ -40,11 +40,11 @@ Die Schrift ist **Geist** (`font-sans`). Geist Mono kommt nur für IDs und Codes
 | Small/Meta | 13px / 400, `text-muted-foreground` |
 | Label | 12px / 500, keine Versalien, kein Tracking |
 
-- Zahlen (KPIs) stehen in der Display-Schrift Geist mit `tabular-nums`, 600.
+- Zahlen (KPIs): eine Zahl groß (32–40px, 600, `tabular-nums`) mit 13px grauem Text darunter; höchstens 3–4 pro Reihe, keine Icon-Kacheln.
 
 ## Form
 
-- Radius: Karten 12px (`rounded-xl`), Controls 8px (`rounded-lg`), Pills `rounded-full` (nur für Status).
+- Radius: Karten und Panels 8px (`rounded-lg`), Controls 6px (`rounded-md`), Diorama-Rahmen und Modals höchstens 12px, Pills nur für Status.
 - Schatten: höchstens `shadow-sm` für schwebende Elemente (Popover, Drag). Karten kommen ohne Schatten aus, entweder mit 1px Border oder ohne (dann gegen `bg-muted`).
 - Abstände folgen einem 4er-Raster. Seitenränder: 24px mobil, 32–40px Desktop. Abschnittsabstand 32–48px.
 - Icons: lucide, 1.75px Strichstärke, 16–20px.
