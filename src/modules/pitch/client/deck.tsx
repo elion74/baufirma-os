@@ -54,7 +54,7 @@ export function PitchDeck({ notes = false }: { notes?: boolean }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const slideEls = useRef<(HTMLDivElement | null)[]>([]);
   const shownRef = useRef<number | null>(null);
-  const remoteRef = useRef(false);
+  const localRef = useRef(false);
   const idRef = useRef("");
   const chanRef = useRef<BroadcastChannel | null>(null);
   const posRef = useRef(pos);
@@ -72,7 +72,9 @@ export function PitchDeck({ notes = false }: { notes?: boolean }) {
     const t = window.setTimeout(() => setWarm(false), 3000);
     const onHash = () => {
       const h = parseHash(window.location.hash);
-      if (h) setPos((c) => (c.slide === h.slide && c.step === h.step ? c : h));
+      if (!h) return;
+      localRef.current = true;
+      setPos((c) => (c.slide === h.slide && c.step === h.step ? c : h));
     };
     window.addEventListener("hashchange", onHash);
     return () => {
@@ -124,12 +126,12 @@ export function PitchDeck({ notes = false }: { notes?: boolean }) {
         const p = clampPos(m.pos);
         const c = posRef.current;
         if (c.slide !== p.slide || c.step !== p.step) {
-          remoteRef.current = true;
           setPos(p);
         }
       }
       if (m.type === "live" && !notes) goLiveLocal();
     };
+    ch.postMessage({ type: "hello", from: idRef.current } satisfies DeckMessage);
     return () => {
       ch.close();
       chanRef.current = null;
@@ -139,10 +141,9 @@ export function PitchDeck({ notes = false }: { notes?: boolean }) {
 
   useEffect(() => {
     if (!ready) return;
-    if (remoteRef.current) {
-      remoteRef.current = false;
-      return;
-    }
+    // nur eigene Navigation senden (nicht Initialzustand, nicht Fremdzustand)
+    if (!localRef.current) return;
+    localRef.current = false;
     chanRef.current?.postMessage({ type: "pos", pos, from: idRef.current } satisfies DeckMessage);
   }, [pos, ready]);
 
@@ -183,6 +184,7 @@ export function PitchDeck({ notes = false }: { notes?: boolean }) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key;
       let handled = true;
+      localRef.current = true;
       if (k === "ArrowRight" || k === "ArrowDown" || k === " " || k === "PageDown" || k === "Enter") setPos((p) => nextPos(p));
       else if (k === "ArrowLeft" || k === "ArrowUp" || k === "PageUp" || k === "Backspace") setPos((p) => prevPos(p));
       else if (k === "Home") setPos({ slide: 0, step: 0 });
@@ -197,6 +199,7 @@ export function PitchDeck({ notes = false }: { notes?: boolean }) {
       else if (k === "n" || k === "N") window.open("/pitch/notes", "foresight-pitch-notes", "popup,width=900,height=700");
       else handled = false;
       if (handled) e.preventDefault();
+      else localRef.current = false;
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

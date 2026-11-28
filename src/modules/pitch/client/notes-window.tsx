@@ -11,7 +11,7 @@ export function NotesWindow() {
   const [linked, setLinked] = useState(false);
   const chanRef = useRef<BroadcastChannel | null>(null);
   const idRef = useRef("");
-  const remoteRef = useRef(true);
+  const localRef = useRef(false);
 
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
@@ -22,7 +22,6 @@ export function NotesWindow() {
       const m = e.data;
       if (!m || m.from === idRef.current) return;
       if (m.type === "pos") {
-        remoteRef.current = true;
         setLinked(true);
         setPos(clampPos(m.pos));
       }
@@ -32,10 +31,9 @@ export function NotesWindow() {
   }, []);
 
   useEffect(() => {
-    if (remoteRef.current) {
-      remoteRef.current = false;
-      return;
-    }
+    // nur eigene Navigation senden (nicht Initialzustand, nicht Fremdzustand)
+    if (!localRef.current) return;
+    localRef.current = false;
     chanRef.current?.postMessage({ type: "pos", pos, from: idRef.current } satisfies DeckMessage);
   }, [pos]);
 
@@ -44,6 +42,7 @@ export function NotesWindow() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key;
       let handled = true;
+      localRef.current = true;
       if (k === "ArrowRight" || k === "ArrowDown" || k === " " || k === "PageDown" || k === "Enter") setPos((p) => nextPos(p));
       else if (k === "ArrowLeft" || k === "ArrowUp" || k === "PageUp" || k === "Backspace") setPos((p) => prevPos(p));
       else if (k === "Home" || k === "r" || k === "R") setPos({ slide: 0, step: 0 });
@@ -52,6 +51,7 @@ export function NotesWindow() {
       else if (k === "l" || k === "L") chanRef.current?.postMessage({ type: "live", from: idRef.current } satisfies DeckMessage);
       else handled = false;
       if (handled) e.preventDefault();
+      else localRef.current = false;
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

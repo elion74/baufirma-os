@@ -88,7 +88,7 @@ export function HowSlide({ active, step }: SlideProps) {
     tl.from(q(".p4-lane"), { autoAlpha: 0, duration: 0.6, ease: EASE.out, stagger: 0.08 }, "s1+=0.6");
     tl.to(q(".p4-row0"), { x: 0, y: 284, width: 160, height: 92, backgroundColor: "#2a2c31", borderColor: "rgba(91,141,239,0.9)", duration: 1.0, ease: EASE.expo }, "s1+=1.2");
     tl.to(q(".p4-row0 .p4-rowscore"), { opacity: 0, duration: 0.3 }, "s1+=1.2");
-    tl.to(q(".p4-row0 .p4-rowt"), { fontSize: 15, whiteSpace: "normal", duration: 0.6 }, "s1+=1.2");
+    tl.to(q(".p4-row0 .p4-rowt"), { fontSize: 16, duration: 0.6 }, "s1+=1.2");
     tl.addLabel("s2");
   });
 

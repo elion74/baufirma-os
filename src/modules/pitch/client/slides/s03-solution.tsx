@@ -44,7 +44,7 @@ export function SolutionSlide({ active, step }: SlideProps) {
 
   return (
     <div ref={ref} className="pitch-overlay">
-      <div className="p3-pile" style={{ position: "absolute", inset: 0, opacity: 0.2 }}>
+      <div className="p3-pile" style={{ position: "absolute", inset: 0, opacity: 0.14 }}>
         <Pile withScores />
       </div>
       <h2 className="p-h2 p3-h0" style={{ position: "absolute", left: 120, top: 110, margin: 0 }}>

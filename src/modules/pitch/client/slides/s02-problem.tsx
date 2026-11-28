@@ -29,7 +29,7 @@ export function ProblemSlide({ active, step }: SlideProps) {
       tl.from(el, { x: c.fx, y: c.fy, rotation: c.frot, autoAlpha: 0, duration: 0.95, ease: EASE.out }, `s0+=${k * 0.04}`);
     });
     tl.to(".p2-head", { autoAlpha: 0, y: -20, duration: 0.6, ease: EASE.inOut }, "s0+=0.2")
-      .to(".p2-pile", { opacity: 0.2, duration: 1.0, ease: EASE.inOut }, "s0+=1.0")
+      .to(".p2-pile", { opacity: 0.14, duration: 1.0, ease: EASE.inOut }, "s0+=1.0")
       .from(".p2-big > span > span", { yPercent: 108, duration: 1.2, ease: EASE.expo, stagger: 0.12 }, "s0+=1.25")
       .addLabel("s1");
   });
