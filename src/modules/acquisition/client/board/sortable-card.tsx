@@ -11,6 +11,8 @@ export function SortableCard({ opp, onMove }: { opp: Opportunity; onMove: CardPr
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: opp.id,
     data: { type: "card", status: boardStatusOf(opp) },
+    // Andere Karten machen zügig, aber weich Platz
+    transition: { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" },
   });
   return (
     <OpportunityCard

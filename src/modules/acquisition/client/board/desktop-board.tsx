@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
   closestCorners,
+  defaultDropAnimationSideEffects,
   pointerWithin,
   type CollisionDetection,
   DndContext,
   DragOverlay,
+  type DropAnimation,
   KeyboardSensor,
-  PointerSensor,
+  MeasuringStrategy,
+  MouseSensor,
   TouchSensor,
   useDroppable,
   useSensor,
@@ -23,7 +27,7 @@ import {
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { Opportunity } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
-import { groupByStatus, positionBetween, type Columns } from "../hooks";
+import { groupByStatus, planPositions, type Columns } from "../hooks";
 import {
   BOARD_STATUSES as STATUS_ORDER,
   boardStatusOf,
@@ -38,26 +42,28 @@ import { ColumnHeader } from "./column-header";
 export { ColumnHeader };
 
 type IdCols = Record<OpportunityStatus, string[]>;
+type Drag = { id: string; from: OpportunityStatus; cols: IdCols; width?: number; origin: string };
+
+const EASE = "cubic-bezier(0.2, 0, 0, 1)";
+const LIFT = 1.02;
 
 /**
- * Treffer am Zeiger (Maus/Touch) bzw. – bei Tastatur – am Mittelpunkt der gezogenen Karte.
- * Karte vor Spalte; leere Spalten sind so auch per Tastatur erreichbar.
+ * Drop: Overlay gleitet an den Zielplatz und senkt sich dabei (Maß/Schatten zurück);
+ * die echte Karte bleibt bis zur Landung unsichtbar – kein Doppelbild.
  */
-const collision: CollisionDetection = (args) => {
-  const r = args.collisionRect;
-  const point = args.pointerCoordinates ?? { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 24) };
-  const hits = pointerWithin({ ...args, pointerCoordinates: point });
-  if (hits.length) {
-    const card = hits.find((h) => !isStatus(h.id));
-    if (card) return [card];
-    const col = hits[0];
-    const inCol = closestCorners({
-      ...args,
-      droppableContainers: args.droppableContainers.filter((c) => c.data.current?.status === col.id),
+const dropAnimation: DropAnimation = {
+  duration: 200,
+  easing: EASE,
+  sideEffects: (args) => {
+    const card = args.dragOverlay.node.firstElementChild as HTMLElement | null;
+    // Größe gleicht dnd-kit selbst an (Wrapper-Scale auf das Zielmaß) – hier nur den Schatten absenken
+    card?.animate([{}, { boxShadow: "none" }], {
+      duration: 200,
+      easing: EASE,
+      fill: "forwards",
     });
-    return inCol.length ? [inCol[0]] : [col];
-  }
-  return closestCorners(args);
+    return defaultDropAnimationSideEffects({ styles: { active: { opacity: "0" } } })(args);
+  },
 };
 
 const toIdCols = (cols: Columns): IdCols =>
@@ -68,27 +74,82 @@ function findContainer(cols: IdCols, id: UniqueIdentifier): OpportunityStatus | 
   return STATUS_ORDER.find((s) => cols[s].includes(String(id))) ?? null;
 }
 
+/** Portal-Ziel erst nach dem Mount (SSR-sicher). */
+const noop = () => () => {};
+const useMounted = () =>
+  useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
+
 export function DesktopBoard({
   items,
   onCommit,
   onMove,
 }: {
   items: Opportunity[];
-  /** Drop abgeschlossen: neuer Status + fraktionale Position */
-  onCommit: (opp: Opportunity, status: OpportunityStatus, position: number) => void;
+  /** Drop abgeschlossen: neuer Status + Positionen (Karte selbst und ggf. neu nummerierte Nachbarn) */
+  onCommit: (opp: Opportunity, status: OpportunityStatus, positions: { id: string; position: number }[]) => void;
   onMove: (opp: Opportunity, status: OpportunityStatus) => void;
 }) {
+  const mounted = useMounted();
   const byId = useMemo(() => new Map(items.map((o) => [o.id, o])), [items]);
   const cols = useMemo(() => groupByStatus(items), [items]);
-  const [drag, setDrag] = useState<{ id: string; from: OpportunityStatus; cols: IdCols; width?: number } | null>(null);
-  const idCols = drag?.cols ?? toIdCols(cols);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  /**
+   * Reihenfolge direkt nach dem Drop, bis die (optimistisch gepatchten) Daten ankommen. React Query
+   * benachrichtigt asynchron – ohne diese Brücke rendert ein Frame die alte Spalte, die Karte springt
+   * zurück und die Drop-Animation fliegt zur Ausgangsposition.
+   */
+  const [landed, setLanded] = useState<{ cols: IdCols; items: Opportunity[] } | null>(null);
+  const idCols = drag?.cols ?? (landed && landed.items === items ? landed.cols : toIdCols(cols));
   const overStatus = drag ? findContainer(drag.cols, drag.id) : null;
 
-  // Aktuelle Spaltenbelegung während des Ziehens – für den Tastatur-Koordinatengeber
+  // Aktuelle Spaltenbelegung während des Ziehens – für Kollision und Tastatur-Koordinatengeber
   const colsRef = useRef<IdCols | null>(null);
   useEffect(() => {
     colsRef.current = drag?.cols ?? null;
   }, [drag]);
+
+  // Während des Ziehens: Greif-Cursor überall, keine Textauswahl
+  const dragging = !!drag;
+  useEffect(() => {
+    if (!dragging) return;
+    const s = document.body.style;
+    const prev = [s.cursor, s.userSelect] as const;
+    s.cursor = "grabbing";
+    s.userSelect = "none";
+    return () => {
+      s.cursor = prev[0];
+      s.userSelect = prev[1];
+    };
+  }, [dragging]);
+
+  /**
+   * Treffer am Zeiger (Maus/Touch) bzw. – bei Tastatur – am oberen Bereich der gezogenen Karte.
+   * Karte vor Spalte. Im Leerraum einer Spalte zählt die nächstgelegene Karte (unterhalb der letzten
+   * → letzte Karte), damit der Platzhalter dort erscheint, wo die Karte landet. Leere Spalte → Spalte.
+   */
+  const collision: CollisionDetection = useCallback((args) => {
+    const r = args.collisionRect;
+    const point = args.pointerCoordinates ?? { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 24) };
+    const hits = pointerWithin({ ...args, pointerCoordinates: point });
+    const card = hits.find((h) => !isStatus(h.id));
+    if (card) return [card];
+    const colHit = hits.find((h) => isStatus(h.id));
+    if (!colHit) return closestCorners(args);
+    const ids = colsRef.current?.[colHit.id as OpportunityStatus] ?? [];
+    let best: { id: string; d: number } | null = null;
+    for (const id of ids) {
+      const rect = args.droppableRects.get(id);
+      if (!rect) continue;
+      const d = point.y < rect.top ? rect.top - point.y : point.y > rect.bottom ? point.y - rect.bottom : 0;
+      if (!best || d < best.d) best = { id, d };
+    }
+    const hit = best ? args.droppableContainers.find((c) => c.id === best.id) : undefined;
+    return hit && best ? [{ id: hit.id, data: { droppableContainer: hit, value: best.d } }] : [colHit];
+  }, []);
 
   /**
    * ←/→ springt in die Nachbarspalte (auch wenn sie leer ist), ↑/↓ bewegt innerhalb der Spalte.
@@ -105,13 +166,14 @@ export function DesktopBoard({
     const rect = droppableRects.get(target);
     if (!rect) return undefined;
     event.preventDefault();
-    // Karte an den Kopf der Zielspalte setzen (8 px Innenabstand wie die Spalte)
-    return { x: rect.left + 8, y: rect.top + 8 };
+    // Karte an den Kopf der Zielspalte setzen (unterhalb des Spaltenkopfs)
+    return { x: rect.left + 8, y: rect.top + 44 };
   };
 
+  // Maus statt Pointer: Touch-Pointer würden sonst die Long-Press-Verzögerung umgehen
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
 
@@ -135,25 +197,44 @@ export function DesktopBoard({
     onDragCancel: ({ active }) => `Verschieben abgebrochen. „${titleOf(active.id)}“ ist zurück an der Ausgangsposition.`,
   };
 
-  const onDragStart = ({ active }: DragStartEvent) => {
+  const onDragStart = ({ active, activatorEvent }: DragStartEvent) => {
     const base = toIdCols(cols);
     const from = findContainer(base, active.id);
-    if (from) setDrag({ id: String(active.id), from, cols: base, width: active.rect.current.initial?.width });
+    if (!from) return;
+    const rect = active.rect.current.initial;
+    // Anheben um den Greifpunkt – die Karte bleibt exakt unter Finger/Zeiger
+    const pt =
+      activatorEvent && "touches" in activatorEvent
+        ? (activatorEvent as TouchEvent).touches[0]
+        : activatorEvent && "clientX" in activatorEvent
+          ? (activatorEvent as MouseEvent)
+          : null;
+    const origin = rect && pt ? `${pt.clientX - rect.left}px ${pt.clientY - rect.top}px` : "50% 50%";
+    colsRef.current = base;
+    setDrag({ id: String(active.id), from, cols: base, width: rect?.width, origin });
   };
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
-    if (!over || !drag) return;
-    const a = findContainer(drag.cols, active.id);
-    const b = findContainer(drag.cols, over.id);
-    if (!a || !b || a === b) return;
+    if (!over) return;
     setDrag((d) => {
       if (!d) return d;
+      const a = findContainer(d.cols, active.id);
+      const b = findContainer(d.cols, over.id);
+      if (!a || !b || a === b) return d;
       const fromList = d.cols[a].filter((x) => x !== String(active.id));
-      const toList = [...d.cols[b]];
+      const toList = d.cols[b].filter((x) => x !== String(active.id));
       const overIdx = toList.indexOf(String(over.id));
-      const insertAt = isStatus(over.id) || overIdx < 0 ? toList.length : overIdx;
+      let insertAt = toList.length;
+      if (!isStatus(over.id) && overIdx >= 0) {
+        // Unterhalb der Mitte der Zielkarte → danach einfügen
+        const t = active.rect.current.translated;
+        const below = t ? t.top + t.height / 2 > over.rect.top + over.rect.height / 2 : false;
+        insertAt = overIdx + (below ? 1 : 0);
+      }
       toList.splice(insertAt, 0, String(active.id));
-      return { ...d, cols: { ...d.cols, [a]: fromList, [b]: toList } };
+      const next = { ...d, cols: { ...d.cols, [a]: fromList, [b]: toList } };
+      colsRef.current = next.cols;
+      return next;
     });
   };
 
@@ -167,23 +248,38 @@ export function DesktopBoard({
     const oldIdx = list.indexOf(String(active.id));
     const overIdx = isStatus(over.id) ? list.length - 1 : list.indexOf(String(over.id));
     if (overIdx >= 0 && oldIdx !== overIdx) list = arrayMove(list, oldIdx, overIdx);
-    const idx = list.indexOf(String(active.id));
     const opp = byId.get(String(active.id));
     if (!opp) return;
     const from = boardStatusOf(opp);
-    const original = cols[from].map((o) => o.id);
-    if (status === from && original.indexOf(opp.id) === idx) return; // nichts geändert
-    const prev = list[idx - 1] ? byId.get(list[idx - 1])?.position : undefined;
-    const next = list[idx + 1] ? byId.get(list[idx + 1])?.position : undefined;
-    onCommit(opp, status, positionBetween(prev, next));
+    if (status === from && cols[from].map((o) => o.id).join() === list.join()) return; // nichts geändert
+    const ordered = list.map((id) => byId.get(id)).filter((o): o is Opportunity => !!o);
+    setLanded({ cols: { ...d.cols, [status]: list }, items });
+    onCommit(opp, status, planPositions(ordered, opp.id));
   };
 
   const active = drag ? byId.get(drag.id) : null;
+
+  const overlay = (
+    <DragOverlay dropAnimation={dropAnimation} zIndex={60}>
+      {active ? (
+        <OpportunityCard
+          opp={active}
+          onMove={() => {}}
+          overlay
+          data-testid="drag-overlay"
+          className="animate-in zoom-in-[0.98] duration-150"
+          style={{ width: drag?.width, scale: String(LIFT), transformOrigin: drag?.origin }}
+        />
+      ) : null}
+    </DragOverlay>
+  );
 
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={collision}
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+      autoScroll={{ threshold: { x: 0.15, y: 0.12 }, acceleration: 12 }}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
@@ -196,9 +292,10 @@ export function DesktopBoard({
         },
       }}
     >
-      <div className="-mx-4 overflow-x-auto overscroll-x-contain px-4 pb-2 md:-mx-8 md:px-8 xl:mx-0 xl:overflow-visible xl:px-0">
+      {/* Fluides Raster mit Mindestbreiten; reicht der Platz nicht (1024/1280, Seitenleiste), scrollt nur das Board horizontal. */}
+      <div className="-mx-4 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pb-2 md:-mx-8 md:px-8">
         <div
-          className="grid min-w-max grid-cols-[repeat(4,16.5rem)_repeat(2,14rem)] gap-3 xl:min-w-0 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(2,minmax(0,0.9fr))]"
+          className="grid grid-cols-[repeat(4,minmax(11.5rem,1fr))_repeat(2,minmax(10rem,0.9fr))] gap-3"
           role="list"
           aria-label="Akquise-Pipeline"
         >
@@ -210,14 +307,14 @@ export function DesktopBoard({
               ids={idCols[s]}
               byId={byId}
               onMove={onMove}
-              highlighted={!!drag && overStatus === s && drag.from !== s}
+              dragging={dragging}
+              highlighted={dragging && overStatus === s && drag?.from !== s}
             />
           ))}
         </div>
       </div>
-      <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
-        {active ? <OpportunityCard opp={active} onMove={() => {}} overlay style={{ width: drag?.width }} /> : null}
-      </DragOverlay>
+      {/* Portal: Vorfahren mit transform (Seitenübergang im Shell) würden das fixierte Overlay sonst versetzen. */}
+      {mounted ? createPortal(overlay, document.body) : null}
     </DndContext>
   );
 }
@@ -228,6 +325,7 @@ function Column({
   byId,
   onMove,
   highlighted,
+  dragging,
   result,
 }: {
   status: OpportunityStatus;
@@ -235,22 +333,24 @@ function Column({
   byId: Map<string, Opportunity>;
   onMove: (opp: Opportunity, status: OpportunityStatus) => void;
   highlighted: boolean;
+  dragging: boolean;
   result: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: "column" } });
-  const active = highlighted || (isOver && ids.length === 0);
+  // Ganze Spalte (Kopf + Leerraum) ist Ablagefläche
+  const { setNodeRef } = useDroppable({ id: status, data: { type: "column" } });
   return (
     <section
+      ref={setNodeRef}
       role="listitem"
       aria-label={`${statusFull(status)}, ${ids.length} ${ids.length === 1 ? "Ausschreibung" : "Ausschreibungen"}`}
       className={cn(
-        "flex min-h-[calc(100dvh-14rem)] flex-col rounded-lg p-1.5 transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
-        active ? "bg-brand-50" : result ? "bg-muted/60" : "bg-muted",
+        "flex min-h-[calc(100dvh-14rem)] min-w-0 flex-col rounded-lg p-1.5 transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
+        highlighted ? "bg-brand-50" : result ? "bg-muted/60" : "bg-muted",
       )}
     >
-      <ColumnHeader status={status} count={ids.length} active={active} />
+      <ColumnHeader status={status} count={ids.length} active={highlighted} />
       <SortableContext id={status} items={ids} strategy={verticalListSortingStrategy}>
-        <div ref={setNodeRef} className="flex flex-1 flex-col gap-2 p-0.5">
+        <div className="flex flex-1 flex-col gap-2 p-0.5">
           {ids.map((id) => {
             const o = byId.get(id);
             return o ? <SortableCard key={id} opp={o} onMove={onMove} /> : null;
@@ -259,10 +359,10 @@ function Column({
             <div
               className={cn(
                 "grid min-h-24 place-items-center rounded-lg border border-dashed px-3 text-center text-xs transition-colors",
-                active ? "border-brand/50 text-brand" : "text-muted-foreground border-border",
+                highlighted ? "border-brand/50 text-brand" : "text-muted-foreground border-border",
               )}
             >
-              {active
+              {highlighted || dragging
                 ? "Hier ablegen"
                 : status === "won"
                   ? "Noch kein Zuschlag"

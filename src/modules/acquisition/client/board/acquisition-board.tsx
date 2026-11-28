@@ -45,18 +45,18 @@ const btnPrimary =
 
 export function AcquisitionBoard() {
   const q = useOpportunities();
-  const { move } = useMoveOpportunity();
+  const { moveMany } = useMoveOpportunity();
   const isDesktop = useIsDesktop();
   const items = useMemo(() => q.data ?? [], [q.data]);
 
-  const commit = (opp: Opportunity, status: BoardStatus, position: number) => {
+  const commit = (opp: Opportunity, status: BoardStatus, positions: { id: string; position: number }[]) => {
     const from = boardStatusOf(opp);
-    move({ id: opp.id, status, position });
+    moveMany(status, positions);
     if (status !== from) toast(`Verschoben nach „${statusFull(status)}“`, { duration: 2200 });
   };
   const moveTo = (opp: Opportunity, status: BoardStatus) => {
     if (status === boardStatusOf(opp)) return;
-    commit(opp, status, endPosition(items, status, opp.id));
+    commit(opp, status, [{ id: opp.id, position: endPosition(items, status, opp.id) }]);
   };
 
   return (
