@@ -1,4 +1,4 @@
-import type { PublicStats } from "@/shared/contracts/presentation";
+import type { PublicStats } from "@/shared/view-models/presentation";
 
 /**
  * Deterministisches Radial-Layout „Vermessungsplan“.

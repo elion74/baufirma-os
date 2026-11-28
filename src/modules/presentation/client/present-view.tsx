@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { PublicStats } from "@/shared/contracts/presentation";
+import type { PublicStats } from "@/shared/view-models/presentation";
 import { cn } from "@/shared/lib/utils";
 import { FlapNumber } from "./flap-counter";
 import { computeLayout } from "./layout";

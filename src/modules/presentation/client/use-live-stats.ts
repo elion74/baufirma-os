@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useApiQuery } from "@/shared/api/hooks";
-import type { PublicStats } from "@/shared/contracts/presentation";
+import type { PublicStats } from "@/shared/view-models/presentation";
 
 /** Wie lange ein neues Unternehmen als „Neu“ hervorgehoben wird. */
 export const FRESH_MS = 7000;
