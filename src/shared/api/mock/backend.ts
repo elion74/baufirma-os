@@ -161,6 +161,7 @@ function buildMatch(company: CompanyProfile, t: Tender, opps: Opportunity[]): Ma
     recommendation,
     distanceKm,
     status: "scored",
+    matchingServices: matched,
     opportunityId: opps.find((o) => o.matchId === `m-${t.id}`)?.id ?? null,
   };
 }

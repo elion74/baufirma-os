@@ -29,7 +29,7 @@ export function Home() {
         <PresentLink className="hidden md:flex" />
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1280px] flex-1 grid-cols-1 content-center gap-y-12 px-6 pb-10 pt-6 lg:grid-cols-12 md:gap-x-10 md:px-10 md:py-12 lg:gap-x-16">
+      <main className="mx-auto grid w-full max-w-[1280px] flex-1 grid-cols-1 content-start gap-y-12 px-6 pb-10 pt-4 md:content-center lg:grid-cols-12 md:gap-x-10 md:px-10 md:py-12 lg:gap-x-16">
         <section className="fs-enter lg:col-span-7 lg:self-center">
           <h1 className="max-w-[13ch] text-[36px] leading-[1.08] font-semibold tracking-[-0.02em] text-balance sm:text-[44px] lg:text-[56px] lg:leading-[1.04]">
             Entdecken Sie Ihre nächste Baustelle.

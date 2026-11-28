@@ -243,6 +243,7 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
 
   const missing = m ? missingFields(m) : [];
   const services = m?.matchingServices ?? [];
+  const servicesReported = m?.matchingServices !== undefined;
 
   return (
     <div className="mx-auto max-w-[1120px] px-4 pt-5 pb-16 md:px-8 lg:pt-8">
@@ -294,7 +295,9 @@ export function MatchDetail({ matchId, backHref }: { matchId: string; backHref: 
                       </ul>
                     ) : (
                       <p className="text-muted-foreground text-[0.8125rem]">
-                        Keine passenden Leistungen vom Matching gemeldet.
+                        {servicesReported
+                          ? "Das Matching hat keine übereinstimmenden Leistungen benannt."
+                          : "Keine Einzelaufstellung vorhanden – siehe Begründung oben."}
                       </p>
                     )}
                   </div>
