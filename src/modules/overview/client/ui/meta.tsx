@@ -1,5 +1,6 @@
 import { deadlineTier, formatDeadline, scoreTier } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
+import { StatusDot, type StatusTone } from "@/shared/ui/status-dot";
 
 /** Score-Zahl mit dünnem Balken. ≥ 80 Akzent, 60–79 Vordergrund, sonst gedämpft, null = „–“. */
 export function Score({
@@ -53,7 +54,15 @@ export function Score({
   );
 }
 
-/** Frist als Punkt + Text. ≤ 7 Tage danger, ≤ 21 warning, sonst gedämpft, abgelaufen durchgestrichen. */
+const DEADLINE_TONE: Record<ReturnType<typeof deadlineTier>, StatusTone> = {
+  urgent: "danger",
+  soon: "warning",
+  ok: "neutral",
+  expired: "neutral",
+  unknown: "neutral",
+};
+
+/** Frist als Punkt + Text (shared StatusDot). ≤ 7 Tage danger, ≤ 21 warning, abgelaufen durchgestrichen. */
 export function DeadlineStatus({
   deadline,
   className,
@@ -63,24 +72,12 @@ export function DeadlineStatus({
 }) {
   const tier = deadlineTier(deadline);
   return (
-    <span
-      className={cn(
-        "text-muted-foreground inline-flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap tabular-nums",
-        tier === "expired" && "line-through",
-        className,
-      )}
+    <StatusDot
+      tone={DEADLINE_TONE[tier]}
+      struck={tier === "expired"}
+      className={cn("tabular-nums", className)}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-1.5 shrink-0 rounded-full",
-          tier === "urgent" && "bg-danger",
-          tier === "soon" && "bg-warning",
-          (tier === "ok" || tier === "expired" || tier === "unknown") &&
-            "bg-muted-foreground/50",
-        )}
-      />
       {formatDeadline(deadline)}
-    </span>
+    </StatusDot>
   );
 }

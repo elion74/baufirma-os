@@ -37,19 +37,15 @@ function useWebGL() {
 function Diorama(props: DioramaProps) {
   const gl = useWebGL();
   if (gl === null) return <DioramaPlaceholder />;
-  if (!gl) return <Poster className={props.className} highlights={props.highlights} />;
+  if (!gl)
+    return <Poster className={props.className} highlights={props.highlights} />;
   return <Diorama3D {...props} />;
 }
 
-/** Rahmen + Slot für die 3D-Welt. Die Szene selbst füllt den Rahmen vollständig. */
+/** Slot für die 3D-Welt (ohne eigenen Rahmen – Größe/Rahmen bestimmt der Aufrufer). Die Szene füllt den Slot vollständig. */
 export function DioramaSlot({ className, ...props }: DioramaProps) {
   return (
-    <div
-      className={cn(
-        "bg-muted relative aspect-[4/3] w-full overflow-hidden rounded-xl border sm:aspect-[16/9]",
-        className,
-      )}
-    >
+    <div className={cn("bg-muted relative w-full overflow-hidden", className)}>
       <Diorama {...props} className="absolute inset-0 size-full" />
     </div>
   );

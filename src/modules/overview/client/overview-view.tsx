@@ -8,6 +8,9 @@ import { useCompany } from "@/modules/auth/client/use-session";
 import { useApiQuery } from "@/shared/api/hooks";
 import type { Match } from "@/shared/view-models";
 import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Kpi } from "@/shared/ui/kpi";
+import { PageHeader } from "@/shared/ui/page-header";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { BestProjects, BestProjectsSkeleton } from "./best-projects";
 import { DioramaSlot } from "./diorama-slot";
@@ -16,8 +19,7 @@ import {
   overviewStats,
   summarySentence,
 } from "./stats";
-import { CountUp } from "./ui/count-up";
-import { ZoneLegend, ZonePreview } from "./zone-panel";
+import { ZoneChips, ZoneList, ZonePreview } from "./zone-panel";
 import { byScoreDesc, highlightsFromMatches, matchesInZone } from "./zones";
 
 const MATCH_INPUT = { sort: "score" } as const;
@@ -45,38 +47,51 @@ export function OverviewView() {
   const empty = !!list.data && matches.length === 0;
   const matchingRunning = list.data?.matching.status === "running";
 
+  const description =
+    loading || company.isPending ? (
+      <span className="bg-muted mt-1 inline-block h-4 w-[26rem] max-w-full animate-pulse rounded-md" />
+    ) : failed ? (
+      "Die Ausschreibungen konnten nicht geladen werden."
+    ) : matchingRunning && matches.length === 0 ? (
+      "Die Bewertung läuft – die ersten Ergebnisse erscheinen in Kürze."
+    ) : (
+      summarySentence({
+        matches: stats.matches,
+        top: stats.top,
+        radiusKm: c?.searchRadiusKm ?? null,
+        location: c?.location.label ?? null,
+      })
+    );
+
+  const kpis: Array<{ label: string; value: number | null | undefined }> = [
+    {
+      label: "Passende Ausschreibungen",
+      value: loading ? null : stats.matches,
+    },
+    { label: "Top-Treffer (Score ≥ 80)", value: loading ? null : stats.top },
+    { label: "Fristen in 7 Tagen", value: loading ? null : stats.dueSoon },
+    {
+      label: "In Akquise",
+      value: acquisition.isPending
+        ? null
+        : acquisition.isError
+          ? undefined
+          : activeAcquisitionCount(acquisition.data),
+    },
+  ];
+
   return (
-    <div className="mx-auto w-full max-w-[1240px] 2xl:max-w-[1360px] px-6 pt-8 pb-16 lg:px-10 lg:pt-10">
-      {/* Kopf */}
-      <header className="max-w-3xl">
-        {company.isPending ? (
-          <Skeleton className="h-8 w-72" />
-        ) : (
-          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-balance lg:text-[2rem]">
-            {c?.name ?? "Übersicht"}
-          </h1>
-        )}
-        <div className="mt-2 min-h-6">
-          {loading || company.isPending ? (
-            <Skeleton className="mt-1 h-4 w-[26rem] max-w-full" />
-          ) : failed ? (
-            <p className="text-muted-foreground text-[0.9375rem]">
-              Die Ausschreibungen konnten nicht geladen werden.
-            </p>
+    <div className="mx-auto w-full max-w-[1320px] px-6 pt-8 pb-16 lg:px-10 lg:pt-10 2xl:max-w-[1440px]">
+      <PageHeader
+        title={
+          company.isPending ? (
+            <Skeleton className="h-8 w-72" />
           ) : (
-            <p className="text-muted-foreground text-[0.9375rem] leading-relaxed text-pretty">
-              {matchingRunning && matches.length === 0
-                ? "Die Bewertung läuft – die ersten Ergebnisse erscheinen in Kürze."
-                : summarySentence({
-                    matches: stats.matches,
-                    top: stats.top,
-                    radiusKm: c?.searchRadiusKm ?? null,
-                    location: c?.location.label ?? null,
-                  })}
-            </p>
-          )}
-        </div>
-      </header>
+            (c?.name ?? "Übersicht")
+          )
+        }
+        description={description}
+      />
 
       {failed ? (
         <ErrorState onRetry={() => list.refetch()} retrying={list.isFetching} />
@@ -84,83 +99,100 @@ export function OverviewView() {
         <EmptyState running={matchingRunning} />
       ) : (
         <>
-          {/* Kennzahlen */}
-          <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 border-t pt-6 lg:mt-10 md:grid-cols-4 lg:gap-x-10">
-            <Kpi
-              label="Passende Ausschreibungen"
-              value={loading ? null : stats.matches}
-            />
-            <Kpi
-              label="Top-Treffer (Score ≥ 80)"
-              value={loading ? null : stats.top}
-            />
-            <Kpi
-              label="Fristen in den nächsten 7 Tagen"
-              value={loading ? null : stats.dueSoon}
-            />
-            <Kpi
-              label="In Akquise"
-              value={
-                acquisition.isPending
-                  ? null
-                  : acquisition.isError
-                    ? undefined
-                    : activeAcquisitionCount(acquisition.data)
-              }
-            />
-          </dl>
-
-          {/* 3D-Welt + Bereiche */}
-          <section aria-labelledby="ov-world" className="mt-10 lg:mt-12">
-            <div className="mb-4 flex items-baseline justify-between gap-4">
-              <h2
-                id="ov-world"
-                className="text-xl font-semibold tracking-[-0.01em]"
-              >
-                Nach Leistungsbereich
-              </h2>
-            </div>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
-              <figure className="m-0 min-w-0">
-                <DioramaSlot
-                  highlights={highlights}
-                  selectedZone={zone}
-                  onZoneSelect={setZone}
-                />
-                <figcaption className="text-muted-foreground mt-2.5 text-xs">
-                  Illustrative 3D-Welt – keine geografisch exakte Darstellung.
-                </figcaption>
-              </figure>
-
-              <div className="flex min-w-0 flex-col gap-4 md:grid md:grid-cols-2 md:items-start md:gap-6 lg:flex lg:flex-col lg:items-stretch lg:gap-4">
-                {loading ? (
-                  <div className="flex flex-col gap-2 px-1">
-                    {Array.from({ length: 5 }, (_, i) => (
-                      <Skeleton key={i} className="h-8 w-full" />
-                    ))}
-                  </div>
+          {/* Kennzahlen – kompakt, ruhig */}
+          <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 lg:mt-8 lg:gap-x-10">
+            {kpis.map((k) => (
+              <div key={k.label} className="min-w-0">
+                {k.value === null ? (
+                  <>
+                    <Skeleton className="h-6 w-12" />
+                    <Skeleton className="mt-2.5 h-3 w-28" />
+                  </>
                 ) : (
-                  <ZoneLegend
-                    highlights={highlights}
-                    selected={zone}
-                    onSelect={setZone}
-                  />
-                )}
-                {zone ? (
-                  <ZonePreview
-                    zone={zone}
-                    matches={zoneMatches}
-                    onClose={() => setZone(null)}
-                  />
-                ) : (
-                  !loading && (
-                    <p className="text-muted-foreground px-3 text-[0.8125rem] leading-relaxed">
-                      Wählen Sie einen Bereich – hier oder direkt in der 3D-Welt
-                      –, um die passenden Ausschreibungen zu sehen.
-                    </p>
-                  )
+                  <Kpi size="sm" value={k.value ?? null} label={k.label} />
                 )}
               </div>
+            ))}
+          </div>
+
+          {/* 3D-Welt – visuelles Zentrum */}
+          <section
+            aria-label="3D-Welt nach Leistungsbereich"
+            className="mt-6 lg:mt-8"
+          >
+            <div className="-mx-6 overflow-hidden border-y sm:mx-0 sm:rounded-xl sm:border lg:grid lg:grid-cols-[minmax(0,1fr)_320px]">
+              <DioramaSlot
+                highlights={highlights}
+                selectedZone={zone}
+                onZoneSelect={setZone}
+                className="aspect-[4/3] sm:aspect-[16/9] lg:aspect-auto lg:h-[560px] 2xl:h-[640px]"
+              />
+
+              {/* Bereichs-Panel (Desktop) – direkt im 3D-Rahmen */}
+              <aside
+                aria-label="Leistungsbereiche"
+                className="bg-card hidden min-h-0 flex-col border-l lg:flex lg:h-[560px] 2xl:h-[640px]"
+              >
+                <div className="flex items-baseline justify-between px-5 pt-5 pb-3">
+                  <h2 className="text-base font-semibold">Leistungsbereiche</h2>
+                  <span className="text-muted-foreground text-xs">Treffer</span>
+                </div>
+                <div className="px-2.5">
+                  {loading ? (
+                    <div className="flex flex-col gap-2 px-2.5">
+                      {Array.from({ length: 5 }, (_, i) => (
+                        <Skeleton key={i} className="h-7 w-full" />
+                      ))}
+                    </div>
+                  ) : (
+                    <ZoneList
+                      highlights={highlights}
+                      selected={zone}
+                      onSelect={setZone}
+                    />
+                  )}
+                </div>
+                <div className="mt-3 min-h-0 flex-1 overflow-y-auto border-t px-2.5">
+                  {zone ? (
+                    <ZonePreview
+                      bare
+                      zone={zone}
+                      matches={zoneMatches}
+                      onClose={() => setZone(null)}
+                    />
+                  ) : (
+                    !loading && (
+                      <p className="text-muted-foreground px-2.5 py-4 text-[0.8125rem] leading-relaxed">
+                        Bereich wählen – hier oder direkt in der 3D-Welt –, um
+                        die besten Ausschreibungen darin zu sehen.
+                      </p>
+                    )
+                  )}
+                </div>
+              </aside>
+            </div>
+            <p className="text-muted-foreground mt-2.5 text-xs">
+              Illustrative 3D-Welt – keine geografisch exakte Darstellung.
+            </p>
+
+            {/* Mobil/Tablet: Chips + Vorschau unter der Szene */}
+            <div className="mt-5 flex flex-col gap-4 lg:hidden">
+              {loading ? (
+                <Skeleton className="h-9 w-full" />
+              ) : (
+                <ZoneChips
+                  highlights={highlights}
+                  selected={zone}
+                  onSelect={setZone}
+                />
+              )}
+              {zone && (
+                <ZonePreview
+                  zone={zone}
+                  matches={zoneMatches}
+                  onClose={() => setZone(null)}
+                />
+              )}
             </div>
           </section>
 
@@ -197,34 +229,6 @@ export function OverviewView() {
   );
 }
 
-/** value: null = lädt, undefined = nicht verfügbar */
-function Kpi({
-  label,
-  value,
-}: {
-  label: string;
-  value: number | null | undefined;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col">
-      <dt className="text-muted-foreground order-2 mt-2 text-[0.8125rem] leading-snug">
-        {label}
-      </dt>
-      <dd className="order-1 text-[2rem] leading-none font-semibold tracking-[-0.02em] tabular-nums lg:text-[2.5rem]">
-        {value === null ? (
-          <Skeleton className="h-8 w-14 lg:h-10" />
-        ) : value === undefined ? (
-          <span className="text-muted-foreground" title="Nicht verfügbar">
-            –
-          </span>
-        ) : (
-          <CountUp value={value} />
-        )}
-      </dd>
-    </div>
-  );
-}
-
 function EmptyState({ running }: { running: boolean }) {
   return (
     <section className="bg-card mt-10 rounded-lg border px-6 py-10 sm:px-10 sm:py-14">
@@ -237,17 +241,12 @@ function EmptyState({ running }: { running: boolean }) {
             ? "Foresight prüft gerade die importierten Ausschreibungen gegen Ihr Profil. Den Fortschritt sehen Sie unter Ausschreibungen."
             : "Für Ihr Profil wurden noch keine Ausschreibungen bewertet. Starten Sie den Import und die Bewertung unter Ausschreibungen – danach erscheint hier Ihre Übersicht."}
         </p>
-        <Link
-          href="/opportunities"
-          className="bg-primary text-primary-foreground hover:bg-primary/85 mt-6 inline-flex h-9 items-center gap-2 rounded-md px-4 text-sm font-medium transition-colors"
-        >
-          Zu den Ausschreibungen
-          <ArrowRight
-            className="size-4"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-        </Link>
+        <Button asChild size="lg" className="mt-6 px-4">
+          <Link href="/opportunities">
+            Zu den Ausschreibungen
+            <ArrowRight strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+        </Button>
       </div>
     </section>
   );
@@ -271,19 +270,20 @@ function ErrorState({
       <p className="text-muted-foreground mt-1.5 text-[0.9375rem]">
         Der Server hat nicht geantwortet. Bitte versuchen Sie es erneut.
       </p>
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="lg"
         onClick={onRetry}
         disabled={retrying}
-        className="hover:bg-muted mt-5 inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium transition-colors disabled:opacity-60"
+        className="mt-5 px-4"
       >
         <RotateCcw
-          className={cn("size-3.5", retrying && "animate-spin")}
+          className={cn(retrying && "animate-spin")}
           strokeWidth={1.75}
           aria-hidden="true"
         />
         Erneut versuchen
-      </button>
+      </Button>
     </section>
   );
 }
