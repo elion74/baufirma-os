@@ -5,9 +5,10 @@ services:
     environment:
       POSTGRES_DB: baufirma
       POSTGRES_USER: baufirma
-      POSTGRES_PASSWORD: baufirma
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-baufirma}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Nur lokal erreichbar – auf dem VPS niemals öffentlich freigeben.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +21,7 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://baufirma:baufirma@db:5432/baufirma
+      DATABASE_URL: postgresql://baufirma:${POSTGRES_PASSWORD:-baufirma}@db:5432/baufirma
       MAX_ACTIVE_SESSIONS: ${MAX_ACTIVE_SESSIONS:-10}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-24}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-baufirma_session}
@@ -29,7 +30,8 @@ services:
       TED_API_URL: ${TED_API_URL:-https://api.ted.europa.eu/v3/notices/search}
       TED_IMPORT_LIMIT: ${TED_IMPORT_LIMIT:-20}
     ports:
-      - "${APP_PORT:-3000}:3000"
+      # Standard: nur localhost (Reverse Proxy davor). Öffentlich: APP_BIND=0.0.0.0
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
     depends_on:
       db:
         condition: service_healthy
@@ -41,7 +43,7 @@ services:
       context: .
       target: migrator
     environment:
-      DATABASE_URL: postgresql://baufirma:baufirma@db:5432/baufirma
+      DATABASE_URL: postgresql://baufirma:${POSTGRES_PASSWORD:-baufirma}@db:5432/baufirma
     depends_on:
       db:
         condition: service_healthy
