@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GeoBuilder, trs } from "../engine/builder";
 import { mulberry32, smooth } from "../engine/math";
 import { D } from "./palette";
@@ -51,14 +52,21 @@ function terrain(b: GeoBuilder, res: number) {
   const base = new THREE.Color(D.terrain);
   const dim = new THREE.Color(D.terrainDim);
   const soil = new THREE.Color(D.soil);
-  const site = new THREE.Color("#D3D3CF");
+  const site = new THREE.Color(D.site);
+  const light = new THREE.Color(D.grassLight);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
     c.copy(base);
-    if (y < -0.05) c.lerp(dim, Math.min(1, -y / 1.5));
-    if (inRect(x, z, -20, 36, -31, -5) || inRect(x, z, 26, 71, 20, 36)) c.copy(site);
+    // ruhige Flock-Variation (zwei Töne, großflächig) – kein Rauschen
+    const n = Math.sin(x * 0.09 + Math.sin(z * 0.07) * 1.7) * Math.cos(z * 0.11 - x * 0.03);
+    c.lerp(light, smooth(Math.min(1, Math.max(0, n * 0.9 + 0.35))) * 0.75);
+    if (y < -0.05) c.lerp(dim, Math.min(1, -y / 1.2));
+    // Ufer: Kiesstreifen am Wasser
+    if (y < RIVER.water + 0.35 && y > RIVER.water - 0.6) c.lerp(soil, 0.35);
+    if (inRect(x, z, -20, 36, -31, -5) || inRect(x, z, 26, 71, 20, 36) || inRect(x, z, 16, 24, -6, 9)) c.copy(site);
+    if (inRect(x, z, 16, 75, -44, -34)) c.lerp(site, 0.55);
     if (y < -TRENCH.depth + 0.4 && x > 0) c.copy(soil);
     col.setXYZ(i, c.r, c.g, c.b);
   }
@@ -91,20 +99,36 @@ function terrain(b: GeoBuilder, res: number) {
 
 /* ────────────────────────── Kontext ────────────────────────── */
 
-function house(b: GeoBuilder, x: number, z: number, w: number, d: number, h: number, ry = 0, roof = true) {
+function house(b: GeoBuilder, x: number, z: number, w: number, d: number, h: number, ry = 0, roof = true, wall: string = D.white, roofCol: string = D.roof) {
   const m = trs(x, 0, z, { ry });
   const g = new THREE.BoxGeometry(w, h, d);
   g.translate(0, h / 2 - 0.3, 0);
-  b.add(g, D.white, m);
+  b.add(g, wall, m);
+  // Sockel + Fensterreihe (Lochfassade) auf beiden Traufseiten
+  const sk = new THREE.BoxGeometry(w + 0.08, 0.5, d + 0.08);
+  sk.translate(0, -0.05, 0);
+  b.add(sk, D.concrete, m);
+  const floors = Math.max(1, Math.floor((h - 0.6) / 2.6));
+  const nx = Math.max(2, Math.round(w / 2.2));
+  for (let f = 0; f < floors; f++)
+    for (let i = 0; i < nx; i++) {
+      const wx = -w / 2 + (w / nx) * (i + 0.5);
+      const wy = 1.2 + f * 2.6;
+      for (const s of [-1, 1]) {
+        const win = new THREE.BoxGeometry(0.85, 1.15, 0.06);
+        win.translate(wx, wy, s * (d / 2 + 0.01));
+        b.add(win, D.glass, m);
+      }
+    }
   if (roof) {
     const s = new THREE.Shape();
-    s.moveTo(-w / 2 - 0.3, 0);
-    s.lineTo(w / 2 + 0.3, 0);
+    s.moveTo(-w / 2 - 0.4, 0);
+    s.lineTo(w / 2 + 0.4, 0);
     s.lineTo(0, w * 0.36);
     s.closePath();
-    const r = new THREE.ExtrudeGeometry(s, { depth: d + 0.6, bevelEnabled: false });
-    r.translate(0, h - 0.3, -d / 2 - 0.3);
-    b.add(r, D.paper, m);
+    const r = new THREE.ExtrudeGeometry(s, { depth: d + 0.7, bevelEnabled: false });
+    r.translate(0, h - 0.3, -d / 2 - 0.35);
+    b.add(r, roofCol, m);
   } else {
     const p = new THREE.BoxGeometry(w + 0.1, 0.5, d + 0.1);
     p.translate(0, h - 0.05, 0);
@@ -112,39 +136,75 @@ function house(b: GeoBuilder, x: number, z: number, w: number, d: number, h: num
   }
 }
 
-/** Fertige Bürogebäude mit Fensterbändern (Kontext, ganz weiß). */
-function block(b: GeoBuilder, x0: number, z0: number, w: number, d: number, floors: number) {
+/** Fertige Bürogebäude: Fensterbänder mit Pfostenraster, Attika, Dachaufbau, optional Balkone. */
+function block(b: GeoBuilder, x0: number, z0: number, w: number, d: number, floors: number, balconies = false, mat: string = D.white) {
   const fh = 3.1;
-  b.box(x0 + w / 2, -0.2, z0 + d / 2, w, 0.5, d, D.white);
+  const cx = x0 + w / 2;
+  const cz = z0 + d / 2;
+  b.box(cx, -0.2, cz, w, 0.5, d, D.concrete);
   for (let f = 0; f < floors; f++) {
     const y = 0.3 + f * fh;
-    b.box(x0 + w / 2, y, z0 + d / 2, w - 0.6, fh, d - 0.6, D.glass);
-    b.box(x0 + w / 2, y, z0 + d / 2, w, 1.0, d, D.white);
-    b.box(x0 + w / 2, y + fh - 0.3, z0 + d / 2, w, 0.3, d, D.white);
+    b.box(cx, y, cz, w - 0.6, fh, d - 0.6, D.glass);
+    b.box(cx, y, cz, w, 1.0, d, mat);
+    b.box(cx, y + fh - 0.3, cz, w, 0.3, d, mat);
+    // Pfostenraster (Fensterrhythmus)
+    for (let x = x0 + 1.4; x < x0 + w - 0.5; x += 1.4)
+      for (const zz of [z0 + 0.32, z0 + d - 0.32]) b.box(x, y + 1.0, zz, 0.14, fh - 1.3, 0.12, mat);
+    for (let z = z0 + 1.4; z < z0 + d - 0.5; z += 1.4)
+      for (const xx of [x0 + 0.32, x0 + w - 0.32]) b.box(xx, y + 1.0, z, 0.12, fh - 1.3, 0.14, mat);
+    if (balconies && f > 0)
+      for (let x = x0 + 2.2; x < x0 + w - 1.5; x += 4.2) {
+        b.box(x, y, z0 + d + 0.6, 2.6, 0.16, 1.2, D.concrete);
+        b.box(x, y + 0.16, z0 + d + 1.15, 2.6, 0.9, 0.06, D.glass);
+      }
   }
   const top = 0.3 + floors * fh;
-  b.box(x0 + w / 2, top, z0 + d / 2, w, 0.7, d, D.white);
-  b.box(x0 + w / 2 + w * 0.15, top + 0.7, z0 + d / 2, w * 0.3, 1.6, d * 0.4, D.paper);
+  b.box(cx, top, cz, w, 0.25, d, D.paper);
+  // Attika
+  for (const zz of [z0 + 0.15, z0 + d - 0.15]) b.box(cx, top, zz, w, 0.75, 0.3, mat);
+  for (const xx of [x0 + 0.15, x0 + w - 0.15]) b.box(xx, top, cz, 0.3, 0.75, d, mat);
+  b.box(cx + w * 0.15, top + 0.25, cz, w * 0.3, 1.5, d * 0.4, D.concrete);
+  b.box(cx - w * 0.22, top + 0.25, cz - d * 0.1, 1.2, 0.8, 1.2, D.steel);
 }
 
-function tree(b: GeoBuilder, x: number, z: number, s: number, light: boolean, rnd: () => number) {
+/** Laubbaum: Stamm + zwei überlagerte Kronen (weniger „Lollipop“). */
+function tree(b: GeoBuilder, x: number, z: number, s: number, tone: string, rnd: () => number) {
   const y = ground(x, z);
-  const h = 1.6 * s + 0.6;
-  b.cyl(x, y, z, 0.1 * s, 0.16 * s, h + 0.8 * s, 6, D.trunk);
+  const h = 1.5 * s + 0.6;
+  b.cyl(x, y, z, 0.1 * s, 0.17 * s, h + 0.8 * s, 6, D.trunk);
   const r = 1.35 * s;
-  const g = new THREE.SphereGeometry(r, 14, 10);
-  g.scale(1, 1.08 + rnd() * 0.15, 1);
-  b.geo(g, light ? D.treeLight : D.tree, x, y + h + r * 0.85, z);
+  const g = new THREE.IcosahedronGeometry(r, 1);
+  g.scale(1, 0.95 + rnd() * 0.2, 1);
+  b.geo(g, tone, x, y + h + r * 0.8, z);
+  const r2 = r * (0.55 + rnd() * 0.15);
+  const a = rnd() * Math.PI * 2;
+  b.geo(new THREE.IcosahedronGeometry(r2, 1), tone, x + Math.cos(a) * r * 0.55, y + h + r * 0.55, z + Math.sin(a) * r * 0.55);
 }
 
-function poplar(b: GeoBuilder, x: number, z: number, s: number) {
+/** Nadelbaum: zwei gestaffelte Kegel. */
+function conifer(b: GeoBuilder, x: number, z: number, s: number) {
   const y = ground(x, z);
-  b.cyl(x, y, z, 0.1, 0.14, 1.4, 6, D.trunk);
-  const g = new THREE.CylinderGeometry(0.9 * s, 1.0 * s, 5.5 * s, 12);
-  g.translate(0, 1.2 + 2.75 * s, 0);
-  b.geo(g, D.tree, x, y, z);
-  const cap = new THREE.SphereGeometry(0.9 * s, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-  b.geo(cap, D.tree, x, y + 1.2 + 5.5 * s, z);
+  b.cyl(x, y, z, 0.1, 0.14, 1.0, 6, D.trunk);
+  const g1 = new THREE.ConeGeometry(1.35 * s, 3.6 * s, 9);
+  g1.translate(0, 0.8 + 1.8 * s, 0);
+  b.geo(g1, D.conifer, x, y, z);
+  const g2 = new THREE.ConeGeometry(1.0 * s, 2.8 * s, 9);
+  g2.translate(0, 0.8 + 2.4 * s + 1.4 * s, 0);
+  b.geo(g2, D.conifer, x, y, z);
+}
+
+/** Niedriger Strauch. */
+function shrub(b: GeoBuilder, x: number, z: number, s: number, tone: string) {
+  const g = new THREE.IcosahedronGeometry(0.9 * s, 0);
+  g.scale(1.2, 0.7, 1);
+  b.geo(g, tone, x, ground(x, z) + 0.45 * s, z);
+}
+
+/** Hecke entlang einer Linie. */
+function hedge(b: GeoBuilder, x0: number, z0: number, x1: number, z1: number, h = 1.1, t = 1.0) {
+  const L = Math.hypot(x1 - x0, z1 - z0);
+  const ry = -Math.atan2(z1 - z0, x1 - x0);
+  b.box((x0 + x1) / 2, Math.max(0, ground((x0 + x1) / 2, (z0 + z1) / 2)) - 0.05, (z0 + z1) / 2, L, h, t, D.hedge, { ry });
 }
 
 function fence(b: GeoBuilder, pts: [number, number][]) {
@@ -241,7 +301,7 @@ function roadworkKey(b: GeoBuilder) {
   const hw = ROAD.half;
   b.box((x0 + fresh) / 2, -0.05, z, fresh - x0, 0.18, hw * 2 + 1.0, D.gravel);
   b.box((fresh + x1) / 2, -0.05, z, x1 - fresh, 0.27, hw * 2, D.asphalt);
-  for (const s of [-1, 1]) b.box((x0 + x1) / 2, -0.05, z + s * (hw + 0.25), x1 - x0, 0.36, 0.3, D.white);
+  for (const s of [-1, 1]) b.box((x0 + x1) / 2, -0.05, z + s * (hw + 0.25), x1 - x0, 0.36, 0.3, D.curb);
 }
 
 function bridgeKey(b: GeoBuilder) {
@@ -381,8 +441,14 @@ export function buildWorld(quality: "high" | "low") {
 
   const roadSeg = (xa: number, xb: number) => {
     b.box((xa + xb) / 2, -0.05, ROAD.z, xb - xa, 0.25, ROAD.half * 2, D.road);
-    for (const s of [-1, 1]) b.box((xa + xb) / 2, -0.05, ROAD.z + s * (ROAD.half + 0.9), xb - xa, 0.14, 1.4, "#E4E4E1");
-    for (let x = xa + 1.5; x < xb - 3; x += 6) b.box(x + 1.5, 0.2, ROAD.z, 3, 0.02, 0.16, D.white);
+    for (const s of [-1, 1]) {
+      // Bord + Gehweg
+      b.box((xa + xb) / 2, -0.05, ROAD.z + s * (ROAD.half + 0.12), xb - xa, 0.36, 0.24, D.curb);
+      b.box((xa + xb) / 2, -0.05, ROAD.z + s * (ROAD.half + 1.0), xb - xa, 0.3, 1.5, D.sidewalk);
+      // Randlinie
+      b.box((xa + xb) / 2, 0.2, ROAD.z + s * (ROAD.half - 0.35), xb - xa, 0.02, 0.12, D.marking);
+    }
+    for (let x = xa + 1.5; x < xb - 3; x += 6) b.box(x + 1.5, 0.2, ROAD.z, 3, 0.02, 0.16, D.marking);
   };
   roadSeg(PLATE.x0, BRIDGE.x0 - 1.1);
   roadSeg(ROADWORK.x1, PLATE.x1);
@@ -421,11 +487,13 @@ export function buildWorld(quality: "high" | "low") {
     [-70, 28, 7, 10, 5, 0],
     [-62, 39, 8, 8, 6, -0.1],
   ];
-  for (const [x, z, w, d, h, ry] of houses) house(b, x, z, w, d, h, ry, true);
-  block(b, -24, 31, 14, 10, 2);
-  block(b, -4, 34, 11, 8, 2);
-  block(b, 46, -27, 14, 10, 2);
-  block(b, 60, -15, 11, 9, 3);
+  houses.forEach(([x, z, w, d, h, ry], i) =>
+    house(b, x, z, w, d, h, ry, true, i === 2 ? D.brick : i % 2 ? D.white : "#E9E4DA", i % 3 === 1 ? D.brick : D.roof),
+  );
+  block(b, -24, 31, 14, 10, 2, true);
+  block(b, -4, 34, 11, 8, 2, false, "#E4E1DA");
+  block(b, 46, -27, 14, 10, 2, false, "#E4E1DA");
+  block(b, 60, -15, 11, 9, 3, true);
   house(b, 62, 2, 9, 7, 4, 0, false);
 
   const rects = [
@@ -466,10 +534,28 @@ export function buildWorld(quality: "high" | "low") {
     const p = z < -42 ? 0.95 : x < -52 ? 0.3 : 0.12;
     if (rnd() < p) tryTree(x, z, z < -42 ? 3.6 : 4.6);
   }
+  const tones = [D.tree, D.treeLight, D.treeDark];
   for (const [x, z] of trees) {
     const r = rnd();
-    if (r < 0.1) poplar(b, x, z, 0.85 + rnd() * 0.3);
-    else tree(b, x, z, 0.8 + rnd() * 0.5, r > 0.8, rnd);
+    const north = z < -40;
+    if (r < (north ? 0.45 : 0.14)) conifer(b, x, z, 0.85 + rnd() * 0.35);
+    else if (r > 0.9) shrub(b, x, z, 1 + rnd() * 0.5, tones[(rnd() * 3) | 0]);
+    else tree(b, x, z, 0.8 + rnd() * 0.5, tones[(rnd() * 3) | 0], rnd);
+  }
+  // Hecken / Grünstreifen als Übergänge zwischen Zonen und Kontext
+  hedge(b, -19.5, -31.5, 36.5, -31.5);
+  hedge(b, -21, -29, -21, -7);
+  hedge(b, 26, 36.5, 71, 36.5);
+  hedge(b, 4, ROAD.z + 6.2, 21, ROAD.z + 6.2, 0.9, 0.8);
+  hedge(b, -26, 26, -8, 26, 0.9, 0.8);
+  hedge(b, 44, -16, 58, -16, 0.9, 0.8);
+  // Fußweg (Kies) vom Wohngebiet zur Straße
+  b.box(-58, -0.04, -8, 1.6, 0.1, 30, D.gravel, { ry: 0.08 });
+  b.box(-12, -0.04, 21, 1.6, 0.1, 9, D.gravel);
+  // Sträucher entlang des Ufers
+  for (let z = PLATE.z0 + 6; z < PLATE.z1 - 4; z += 9) {
+    const sx = riverX(z) + (rnd() < 0.5 ? -1 : 1) * (RIVER.half + 2.4 + rnd());
+    if (Math.abs(z - ROAD.z) > 7) shrub(b, sx, z, 0.8 + rnd() * 0.4, tones[(rnd() * 3) | 0]);
   }
 
   b.box(CRANE.x, -0.1, CRANE.z, 4.5, 0.5, 4.5, D.concrete);
@@ -497,7 +583,14 @@ export function buildWorld(quality: "high" | "low") {
   mk("gleisbau", railKey);
   mk("tiefbau", trenchKey);
 
-  const water = new THREE.BoxGeometry(44, RIVER.water - RIVER.bed, PLATE.d - 0.12);
-  water.translate(-46, (RIVER.water + RIVER.bed) / 2, 0);
+  // Wasser: unterteilte Oberfläche (Wellen im Shader) + Schnittflächen an der Plattenkante
+  const wTop = new THREE.PlaneGeometry(44, PLATE.d - 0.12, 44, 64);
+  wTop.rotateX(-Math.PI / 2);
+  wTop.translate(-46, RIVER.water, 0);
+  const wBody = new THREE.BoxGeometry(44, RIVER.water - RIVER.bed - 0.03, PLATE.d - 0.12);
+  wBody.translate(-46, (RIVER.water - 0.03 + RIVER.bed) / 2, 0);
+  const water = mergeGeometries([wTop.toNonIndexed(), wBody.toNonIndexed()], false)!;
+  wTop.dispose();
+  wBody.dispose();
   return { geometry, keys, water, trees: trees.length };
 }
