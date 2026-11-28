@@ -4,8 +4,12 @@ Branch: `frontend/main`. Contract-Entwurf: `src/shared/contracts/`. **Bitte revi
 
 ## 1. So konsumiert das Frontend die API
 
-- `src/shared/contracts/procedures.ts` ist der **Prozedur-Katalog**: Pfad → `{ type, input, output }`, alles als Zod-Schemas.
-- Das Frontend nutzt den **untyped tRPC-v11-Client** (`createTRPCUntypedClient` + `httpBatchLink` auf `/api/trpc`). Es typisiert gegen den Katalog und **validiert jede Antwort clientseitig** mit dem Output-Schema. Ein Vertragsbruch fällt dadurch sofort auf (`CONTRACT_MISMATCH` in der Konsole).
+> **Stand Integration (frontend/integration):** Der Abschnitt unten ist der ursprüngliche Vorschlag. Tatsächlich
+> spricht das Frontend jetzt den **echten Router** an – über einen Live-Adapter (siehe Abschnitt 7). Der Katalog liegt
+> in `src/shared/view-models/procedures.ts` (UI-seitig), der Backend-Vertrag bleibt `src/shared/contracts/`.
+
+- `src/shared/view-models/procedures.ts` ist der **Prozedur-Katalog der UI**: Pfad → `{ type, input, output }`, alles als Zod-Schemas.
+- Live-Pfad: `src/shared/api/live/adapter.ts` bildet jeden Katalog-Pfad auf REST `/api/session` und den typisierten tRPC-Client (`createTRPCClient<AppRouter>`, `httpBatchLink` + **superjson**) ab. `transport.ts` **validiert jede Adapter-Antwort** mit dem View-Model-Schema (`CONTRACT_MISMATCH` in der Konsole).
 - Router-Vorschlag, damit der Katalog 1:1 übernommen wird:
   ```ts
   import { procedures as p } from "@/shared/contracts";
@@ -15,7 +19,7 @@ Branch: `frontend/main`. Contract-Entwurf: `src/shared/contracts/`. **Bitte revi
   });
   // appRouter = router({ session, company, opportunities, imports, coverLetter, acquisition, presentation })
   ```
-- **Kein Transformer** (kein superjson). Datumswerte sind ISO-Strings mit Offset (`new Date().toISOString()`).
+- Transformer: **superjson** (wie `src/shared/api/trpc.ts`). Datumswerte sind ISO-Strings mit Offset.
 - Prozeduren mit `z.void()`-Input werden ohne Input aufgerufen.
 - Fehler nutzen die tRPC-Codes `UNAUTHORIZED`, `NOT_FOUND`, `BAD_REQUEST`, `TOO_MANY_REQUESTS`. Das Frontend zeigt sie über `data.code` an.
 
@@ -61,3 +65,40 @@ Branch: `frontend/main`. Contract-Entwurf: `src/shared/contracts/`. **Bitte revi
 - `next.config.ts` setzt `output: "standalone"`. Daraus ergibt sich das Docker-Image (`node .next/standalone/server.js`, `.next/static` und `public` mitkopieren). Dockerfile und Compose gehören laut Prompt zu Elions Bereich, das Frontend liefert nur zu.
 - Build-ENV: `NEXT_PUBLIC_USE_MOCKS=false` für Produktion. Optional `NEXT_PUBLIC_MOCK_PATHS=presentation.stats`, falls ein Endpunkt noch fehlt.
 - Notfall: `?mock=1` schaltet ein einzelnes Gerät per Cookie auf Mocks um.
+
+## 7. Live-Adapter: Mapping-Entscheidungen (Frontend)
+
+| View-Model-Pfad | Backend | Mapping / Annahme |
+|---|---|---|
+| `session.get/create` | `GET/POST /api/session` | `authenticated:false` → `none`; 429 → `limit_reached` (`maxActiveSessions` aus Body, sonst `NEXT_PUBLIC_MAX_ACTIVE_SESSIONS`, sonst 100 als Anzeigewert); `hasCompany/companyId` via `company.get` |
+| `company.create` | `company.upsert` + `company.generateAiProfile` | `location` "80331 München" → `postalCode`+`city`; optionales `point` → `latitude/longitude`. KI-Profil wird im Client „fire and forget“ gestartet; Status in sessionStorage (`running` → `done`/`failed` + `profileError`, z. B. fehlender `GEMINI_API_KEY`) |
+| `company.get/update` | `company.get/upsert` | `services` = Nutzer-Leistungen ∪ `aiProfile.services`; `specializations` aus `aiProfile`; `locations` = `aiProfile.regions` (nur Label, `point:null`). `searchRadiusKm` (Default 80), `confirmed`, manuell geänderte `specializations` → localStorage pro companyId. Stammdaten-Änderung startet die Profil-Erzeugung neu |
+| `opportunities.listMatches/getMatch` | `matching.list` + `tender.list({limit:100,onlyOpen:false})` (+ `byId` für fehlende) + `opportunity.list` | Join clientseitig; `distanceKm` per Haversine nur wenn Firma **und** Ausschreibung Koordinaten haben; `recommendation`-Enum aus Score (≥72 pursue, ≥52 review, sonst skip), Backend-Freitext in `recommendationText`; `scoreBreakdown:null`; Filter/Sortierung clientseitig. Keine Matches → `items:[]`, `matching.status:"idle"` |
+| `opportunities.runMatching` | `matching.run({limit:10})` | synchron; Status `done` mit `candidates=evaluated` |
+| `imports.trigger/latest` | `tender.importFromTed({})` / — | `updatedCount` → `duplicates`; `latest` = `null` |
+| `coverLetter.*` | `acquisition.messages/generateMessage/updateMessage` (kind `cover_letter`) | pro Opportunity; `generate` legt Opportunity bei Bedarf an; `subject` wird als erste Zeile „Betreff: …“ in `body` gezeigt und beim Speichern wieder abgetrennt |
+| `acquisition.*` | `opportunity.list/create/update`, `acquisition.contacts/createContact/messages/generateMessage` | Match-Join (ohne Match-Datensatz: synthetischer Match `tender:<id>`, Score `null`, Status `rule_filtered`); Notizen = Zeilen `[ISO-Datum] Text` im Feld `notes`; `position` lokal; Kontakte: `role:null`, `organisation` aus Backend (UI-Rolle landet mangels Feld in `organisation`, wenn keine Organisation angegeben ist); Fristen nur TED-Frist; Checkliste = Zeilen der Nachricht kind `checklist`, Erledigt-Status lokal |
+| `presentation.stats` | — | `NOT_SUPPORTED`; Deployment nutzt `NEXT_PUBLIC_MOCK_PATHS=presentation.stats` |
+
+Prüfseite: `/lab/live-check` führt alle Schritte gegen das echte Backend aus (legt eine Session an!).
+
+## 8. REQUESTs an Elion (Lücken aus der Integration)
+
+| # | REQUEST | Warum / aktueller Workaround |
+|---|---|---|
+| R1 | **`presentation.stats`** als `publicProcedure` (siehe Abschnitt 4, Schema `src/shared/view-models/presentation.ts`) | fehlt; Beamer läuft per `NEXT_PUBLIC_MOCK_PATHS=presentation.stats` auf Mock |
+| R2 | **`searchRadiusKm`** (int, 10–500) an `companies` + `companyInputSchema` | nur localStorage pro Gerät; Matching kennt den Radius nicht |
+| R3 | **Geocoding**: `latitude/longitude` aus `postalCode/city` (Firma) und aus NUTS/Leistungsort (TED). Heute haben importierte TED-Ausschreibungen **keine** Koordinaten | `distanceKm` und Karte sind sonst fast immer `null` |
+| R4 | **`imports.latest`**: letzter Importlauf (`runId`, Status, Zeitpunkte, Zähler) lesbar machen | gibt `null` zurück |
+| R5 | **`scoreBreakdown`** (services, distance, technical, capacity, deadline, je 0–100 oder null) im `matchAnalysisSchema` – der Prompt gewichtet bereits so | `null` |
+| R6 | **Eigene Fristen** (Deadline-Tabelle oder `deadlines` an Opportunity) | `acquisition.addDeadline` wirft `NOT_SUPPORTED` |
+| R7 | **429-Body von `POST /api/session`** um `maxActiveSessions` ergänzen | Anzeigewert 100 bzw. `NEXT_PUBLIC_MAX_ACTIVE_SESSIONS` |
+| R8 | **Matching-Status**: asynchroner Lauf + Abfrage (`status`, `candidates`, `scored`, `updatedAt`) statt synchronem `matching.run` | Status nur im Tab bekannt (`running` während der Request läuft), `candidates:null` |
+| R9 | **`company.generateAiProfile` asynchron** (sofort antworten, Status `pending/running/done/failed` + Fehlertext am Company-Datensatz) | Client startet „fire and forget“, Status in sessionStorage; nach Reload > 2 min ohne Ergebnis → `failed` |
+| R10 | **`opportunity.create` ist ein Upsert und überschreibt `notes` mit `null`** bei bestehender Chance | Adapter prüft vorher `opportunity.list` |
+| R11 | Strukturierte **Notizen** (eigene Tabelle) statt Freitext ≤ 5000 Zeichen | Zeilenformat `[ISO] Text`; Limit wird clientseitig geprüft |
+| R12 | Kontakt-**`role`** neben `organisation`; Checklisten-Einträge strukturiert inkl. `done`; Opportunity-**`position`** | lokal bzw. gemappt (siehe Abschnitt 7) |
+| R13 | `opportunity.create` sollte `tender` mitliefern wie `list` | Adapter lädt neu |
+| R14 | **vitest.config.ts**: `new URL("./src", import.meta.url).pathname` ergibt unter Windows `/C:/...` (mit Leerzeichen als `%20`) → Alias `@` kaputt. Fix: `fileURLToPath(new URL("./src", import.meta.url))` aus `node:url` | Adapter-Tests nutzen relative Importe |
+| R15 | `npm run db:seed` (tsx) lädt `.env` nicht (`DATABASE_URL` undefined) – z. B. `tsx --env-file=.env` | lokal: `set -a; . ./.env; set +a` vor dem Seed |
+| R16 | `.env.development` (eingecheckt) setzt `NEXT_PUBLIC_USE_MOCKS=true` und überstimmt `.env` in `next dev` | Live-Dev: `NEXT_PUBLIC_USE_MOCKS=false npm run dev` |

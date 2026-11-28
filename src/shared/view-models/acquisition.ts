@@ -16,6 +16,8 @@ export const Contact = z.object({
   role: z.string().nullable(),
   email: z.string().email().nullable(),
   phone: z.string().nullable(),
+  /** Organisation des Kontakts (Backend-Feld `organisation`). Optional. */
+  organisation: z.string().nullable().optional(),
 });
 export type Contact = z.infer<typeof Contact>;
 
