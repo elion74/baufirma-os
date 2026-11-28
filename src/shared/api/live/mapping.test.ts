@@ -71,8 +71,8 @@ describe("tender mapping", () => {
     });
   });
 
-  it("returns null point when coordinates are missing", () => {
-    expect(toTenderView({ ...backendTender, latitude: null }).point).toBeNull();
+  it("returns null point when coordinates and NUTS region are missing", () => {
+    expect(toTenderView({ ...backendTender, latitude: null, nutsCodes: [] }).point).toBeNull();
   });
 });
 

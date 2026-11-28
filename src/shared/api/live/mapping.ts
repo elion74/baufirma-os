@@ -29,6 +29,7 @@ import type {
   Recommendation,
   Tender,
 } from "@/shared/view-models";
+import { NUTS_DE } from "./nuts-de";
 
 export type BackendMatch = z.infer<typeof matchSchema>;
 export type BackendMessage = z.infer<typeof messageSchema>;
@@ -52,9 +53,34 @@ export function haversineKm(a: GeoPoint, b: GeoPoint): number {
   return Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(h))));
 }
 
+/* ───────────── NUTS-Näherung (Stopgap bis Backend-Geocoding, REQUEST R3) ───────────── */
+
+export type NutsApprox = { code: string; point: GeoPoint; label: string };
+
+/**
+ * Sucht den ersten auflösbaren NUTS-Code (DE, Ebene 3 → 2 → 1) und liefert den GISCO-Label-Punkt
+ * der Region. Das ist ausdrücklich eine Näherung – das Label beginnt deshalb mit „≈ Region“.
+ * Kein Treffer → null (nichts erfinden).
+ */
+export function approxFromNuts(codes: readonly string[]): NutsApprox | null {
+  const valid = codes.map((c) => c.trim().toUpperCase()).filter((c) => /^DE[0-9A-Z]{1,3}$/.test(c));
+  // Feinste Ebene zuerst, dann schrittweise gröber.
+  for (const len of [5, 4, 3]) {
+    for (const c of valid) {
+      if (c.length < len) continue;
+      const code = c.slice(0, len);
+      const hit = NUTS_DE[code];
+      if (hit) return { code, point: { lat: hit[0], lng: hit[1] }, label: `≈ Region ${code} (${hit[2]})` };
+    }
+  }
+  return null;
+}
+
 /* ───────────── Tender ───────────── */
 
 export function toTenderView(t: TenderContract): Tender {
+  const exact = toPoint(t.latitude, t.longitude);
+  const approx = exact ? null : approxFromNuts(t.nutsCodes);
   return {
     id: t.id,
     source: "TED",
@@ -64,9 +90,9 @@ export function toTenderView(t: TenderContract): Tender {
     description: t.description,
     buyer: t.buyerName,
     cpvCodes: t.cpvCodes.map((code) => ({ code, label: null })),
-    // NUTS-Code ist die einzige Ortsangabe des Backends (kein Klartext-Ort).
-    locationLabel: t.nutsCodes.length ? t.nutsCodes.join(", ") : null,
-    point: toPoint(t.latitude, t.longitude),
+    // Ohne Backend-Koordinaten: NUTS-Region als gekennzeichnete Näherung („≈ Region …“).
+    locationLabel: approx?.label ?? (t.nutsCodes.length ? t.nutsCodes.join(", ") : null),
+    point: exact ?? approx?.point ?? null,
     publicationDate: t.publishedAt,
     deadline: t.deadline,
     estimatedValue: null,

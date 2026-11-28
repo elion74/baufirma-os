@@ -23,6 +23,13 @@ function errorText(e: ApiError | null | undefined) {
   return e.message || "Unbekannter Fehler.";
 }
 
+/** KI auf dem Server nicht verfügbar (z. B. GEMINI_API_KEY fehlt) – kein Nutzerfehler. */
+function isAiUnavailable(e: ApiError | null | undefined) {
+  return !!e && e.code === "PRECONDITION_FAILED" && /gemini|ki|api[_ ]?key/i.test(e.message);
+}
+
+const countText = (n: number) => `${n} offene ${n === 1 ? "Ausschreibung" : "Ausschreibungen"}`;
+
 /** Import (TED) und Matching (KI) auslösen – gemeinsam für Erstlauf-Panel und Menü. */
 export function usePipelineActions() {
   const importRun = useApiMutation("imports.trigger", {
@@ -89,7 +96,9 @@ const btn =
 export function FirstRunPanel({ lastImport, matchingState }: { lastImport: ImportRun | null; matchingState: MatchingState }) {
   const { importRun, matching, busy } = usePipelineActions();
   const imp = importRun.data ?? lastImport;
-  const importDone = !!imp && imp.status !== "failed";
+  /** Offene Ausschreibungen im Bestand (Kandidatenpool fürs Matching); null = unbekannt */
+  const stock = matchingState.candidates;
+  const importDone = (!!imp && imp.status !== "failed") || (stock ?? 0) > 0;
   const matchingRunning = matching.isPending || matchingState.status === "running";
 
   const importState = importRun.isPending ? "running" : importRun.isError ? "error" : importDone ? "done" : "open";
@@ -134,7 +143,10 @@ export function FirstRunPanel({ lastImport, matchingState }: { lastImport: Impor
                     : imp.status === "failed"
                       ? `Letzter Import fehlgeschlagen${imp.error ? `: ${imp.error}` : ""}`
                       : `${imp.fetched} abgerufen · ${imp.inserted} neu · ${imp.duplicates} Duplikate · ${relativeTime(imp.finishedAt ?? imp.startedAt)}`}
+                  {stock !== null && imp.status === "succeeded" && ` · ${countText(stock)} im Bestand`}
                 </span>
+              ) : stock ? (
+                <span className="text-ink-2">{countText(stock)} im Bestand.</span>
               ) : (
                 <span className="text-steel">Noch kein Import erfolgt.</span>
               )
@@ -172,12 +184,20 @@ export function FirstRunPanel({ lastImport, matchingState }: { lastImport: Impor
                 <span className="text-ink-2 flex items-center gap-2">
                   <Spinner /> Matching läuft. {MATCHING_HINT}
                 </span>
+              ) : isAiUnavailable(matching.error) ? (
+                <span className="text-deadline-urgent block">
+                  {stock ? `${countText(stock)} importiert – ` : ""}Bewertung benötigt KI, auf dem Server ist sie nicht
+                  verfügbar (Gemini-Schlüssel fehlt).
+                  <span className="text-steel mt-1 block">Server: {errorText(matching.error)}</span>
+                </span>
               ) : matching.isError ? (
                 <span className="text-deadline-urgent">Fehler: {errorText(matching.error)}</span>
               ) : matchingState.status === "failed" ? (
                 <span className="text-deadline-urgent">Letzter Matching-Lauf ist fehlgeschlagen.</span>
               ) : (
-                <span className="text-steel">{importDone ? "Bereit." : "Empfohlen nach Schritt 1."}</span>
+                <span className="text-steel">
+                  {stock ? `Bereit – ${countText(stock)} warten auf Bewertung.` : importDone ? "Bereit." : "Empfohlen nach Schritt 1."}
+                </span>
               )
             }
             action={
