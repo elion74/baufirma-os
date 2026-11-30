@@ -1,5 +1,9 @@
 # Deployment – Foresight auf dem Linux-VPS
 
+> Kurzweg für einen neuen Server mit Betriebsskript (Deploy mit Backup, Health-Check und Rollback, Secrets
+> interaktiv setzen): [`RESTORE.md`](RESTORE.md) und [`../deploy/vps/`](../deploy/vps/). Dieses Dokument beschreibt die
+> Grundlagen (Compose, Variablen, Proxy, Routen).
+
 Diese Anleitung ist so geschrieben, dass Claude (oder ein Mensch) die Anwendung auf einem frischen Linux-VPS selbstständig installieren und starten kann.
 
 | | |

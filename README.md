@@ -1,4 +1,16 @@
-# Baufirma OS
+# Foresight (Repository: baufirma-os)
+
+> **Status: archiviert nach dem Hackathon (28.11.2026).** Letzter Produktionsstand: Tag `hackathon-2026-final`.
+> Wiederinbetriebnahme: [`docs/RESTORE.md`](docs/RESTORE.md) · Architektur: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ·
+> Rückblick und Einschränkungen: [`docs/HACKATHON_RECAP.md`](docs/HACKATHON_RECAP.md) · Betrieb auf dem VPS: [`deploy/vps/`](deploy/vps/)
+
+Foresight findet für Bauunternehmen passende öffentliche Ausschreibungen aus TED (Tenders Electronic Daily) und bewertet
+sie mit Gemini: eigenes Unternehmen eingeben, KI-Profil, automatischer Import und Matching, 3D-Übersicht, Akquise-Kanban.
+Dazu kommen ein Pitch-Deck, eine Live-Präsentation mit Deutschlandkarte und ein Control Room für das Team.
+
+---
+
+## Ursprüngliches Konzept (Baufirma OS)
 
 ## Projektidee
 

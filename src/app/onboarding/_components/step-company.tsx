@@ -1,105 +1,29 @@
 "use client";
 
 import { ChoiceChips } from "@/modules/company/client/components/choice-chips";
-import { COMPANY_PRESETS, SERVICE_AREAS } from "@/modules/company/client/presets";
+import { SERVICE_AREAS } from "@/modules/company/client/presets";
 import type { CompanyDraft, DraftErrors } from "@/modules/company/client/use-onboarding";
-import { cn } from "@/shared/lib/utils";
 import { Field, PageTitle, inputClass } from "./chrome";
 
 export type Choice = string | "own" | null;
 
 type Props = {
-  choice: Choice;
-  onChoice: (c: Choice) => void;
   draft: CompanyDraft;
   errors: DraftErrors;
   patch: (p: Partial<CompanyDraft>) => void;
-  choiceError: boolean;
 };
 
-export function StepCompany({ choice, onChoice, draft, errors, patch, choiceError }: Props) {
-  const own = choice === "own";
+/** Unternehmen wird immer selbst eingegeben – keine Beispielfirmen (Vorgabe nach der Live-Probe). */
+export function StepCompany({ draft, errors, patch }: Props) {
   return (
     <div className="space-y-8">
       <PageTitle
         title="Ihr Unternehmen"
-        text="Wählen Sie ein Beispiel oder tragen Sie Ihre Firma ein. Daraus erstellen wir ein Leistungsprofil für die Suche."
+        text="Tragen Sie Ihre Firma ein. Daraus erstellen wir ein Leistungsprofil für die Suche."
       />
 
-      <div>
-        <div
-          id="company-choice"
-          role="radiogroup"
-          aria-label="Unternehmen"
-          aria-describedby={choiceError ? "choice-error" : undefined}
-          className={cn("bg-card divide-y overflow-hidden rounded-lg border", choiceError && "border-danger")}
-        >
-          {COMPANY_PRESETS.map((p) => (
-            <Option
-              key={p.key}
-              checked={choice === p.key}
-              onSelect={() => onChoice(p.key)}
-              title={p.short}
-              meta={`${p.location} · ${p.services.slice(0, 3).join(", ")}`}
-            />
-          ))}
-          <Option
-            checked={own}
-            onSelect={() => onChoice("own")}
-            title="Eigenes Unternehmen"
-            meta="Name, Ort und Tätigkeitsbereiche eingeben"
-          />
-        </div>
-        {choiceError ? (
-          <p id="choice-error" role="alert" className="text-danger mt-1.5 text-[0.8125rem]">
-            Bitte wählen Sie ein Beispiel oder tragen Sie Ihr Unternehmen ein.
-          </p>
-        ) : (
-          <p className="text-muted-foreground mt-1.5 text-[0.8125rem]">Die Beispiele sind fiktive Firmen aus Ostbayern.</p>
-        )}
-      </div>
-
-      {own && <OwnCompany draft={draft} errors={errors} patch={patch} />}
+      <OwnCompany draft={draft} errors={errors} patch={patch} />
     </div>
-  );
-}
-
-function Option({
-  checked,
-  onSelect,
-  title,
-  meta,
-}: {
-  checked: boolean;
-  onSelect: () => void;
-  title: string;
-  meta: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={checked}
-      onClick={onSelect}
-      className={cn(
-        "flex min-h-16 w-full items-center gap-3.5 px-4 py-3 text-left transition-colors duration-150",
-        checked ? "bg-brand-50" : "hover:bg-muted",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "grid size-[1.125rem] shrink-0 place-items-center rounded-full border transition-colors duration-150",
-          checked ? "border-brand bg-brand" : "border-muted-foreground/40 bg-card",
-        )}
-      >
-        {checked && <span className="size-1.5 rounded-full bg-white" />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[0.9375rem] font-medium">{title}</span>
-        <span className="text-muted-foreground mt-0.5 block truncate text-[0.8125rem]">{meta}</span>
-      </span>
-    </button>
   );
 }
 

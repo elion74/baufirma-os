@@ -31,8 +31,8 @@ export function OnboardingFlow() {
   const { create, update } = useCompanyMutations();
   const { draft, errors, patch, check } = useCompanyDraft();
 
-  const [choice, setChoice] = useState<Choice>(null);
-  const [choiceError, setChoiceError] = useState(false);
+  const [choice, setChoice] = useState<Choice>("own");
+  const [, setChoiceError] = useState(false);
   /** Nutzer will neu erfassen, obwohl schon ein Profil existiert */
   const [forceForm, setForceForm] = useState(false);
   /** Nach fehlgeschlagener Analyse mit den eigenen Angaben weiter */
@@ -184,15 +184,9 @@ export function OnboardingFlow() {
             }}
           >
             <StepCompany
-              choice={choice}
-              onChoice={(c) => {
-                setChoice(c);
-                setChoiceError(false);
-              }}
               draft={draft}
               errors={errors}
               patch={patch}
-              choiceError={choiceError}
             />
             {create.isError && (
               <p role="alert" className="text-danger mt-6 text-[0.8125rem]">
