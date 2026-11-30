@@ -1,0 +1,28 @@
+# Vorlage: Caddy-Block für Foresight (System-Caddy). In /etc/caddy/Caddyfile ergänzen, Domain anpassen,
+# vorher sichern, mit 'caddy validate --config /etc/caddy/Caddyfile' prüfen, dann 'systemctl reload caddy'
+# (bzw. 'systemctl restart caddy', wenn die Admin-API mit 'admin off' abgeschaltet ist).
+# Caddy holt TLS-Zertifikate automatisch (Let's Encrypt) und leitet HTTP auf HTTPS um.
+
+foresight.example.de {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
+		-Server
+		-X-Powered-By
+	}
+	request_body {
+		max_size 1MB
+	}
+	# Entwicklerseiten (die App liefert sie in Produktion ohnehin als 404)
+	@intern path /lab /lab/*
+	respond @intern 404
+	reverse_proxy 127.0.0.1:3000 {
+		# interner Next.js-Header (Umgehung der Middleware, CVE-2025-29927): kommt von außen nie an
+		header_up -X-Middleware-Subrequest
+	}
+}

@@ -1,0 +1,280 @@
+#!/usr/bin/env bash
+# Foresight – Betrieb und Deployment auf dem VPS.
+# Doku: docs/DEPLOYMENT.md und docs/RESTORE.md im Repository.
+# Pfade per Umgebung anpassbar: FORESIGHT_BASE (Standard /opt/foresight), FORESIGHT_ENV (Standard /etc/foresight/foresight.env).
+# Erwartete Struktur: $FORESIGHT_BASE/app (Git-Klon), $FORESIGHT_BASE/compose.prod.yml, state/, backups/db/.
+#
+#   foresight status                 Container, Health, deployter Commit
+#   foresight start | stop | restart
+#   foresight logs [dienst]          z. B. foresight logs app
+#   foresight backup                 pg_dump nach backups/db/
+#   foresight deploy [ref]           neuesten Stand von origin/main (oder ref) bauen und ausrollen
+#   foresight rollback               auf den vorher deployten Commit zurück
+#   foresight restore <datei.sql.gz> Datenbank aus Backup wiederherstellen
+#   foresight set-gemini-key         Gemini-Key verdeckt eingeben und App neu starten
+#   foresight set-team-password      Team-Passwort für /present und /pitch setzen
+set -euo pipefail
+
+BASE=${FORESIGHT_BASE:-/opt/foresight}
+REPO=$BASE/app
+ENV_FILE=${FORESIGHT_ENV:-/etc/foresight/foresight.env}
+STATE=$BASE/state
+BACKUPS=$BASE/backups/db
+LOCAL_HEALTH=http://127.0.0.1:3000/api/health
+PUBLIC_URL=$(grep -E "^PUBLIC_BASE_URL=" "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
+PUBLIC_URL=${PUBLIC_URL:-https://foresight.example.de}
+KEEP_IMAGES=4
+
+log() { printf '[foresight %s] %s\n' "$(date '+%F %T')" "$*"; }
+die() { log "FEHLER: $*" >&2; exit 1; }
+
+[[ $EUID -eq 0 ]] || die "bitte als root ausführen"
+
+current_tag() { cat "$STATE/current" 2>/dev/null || true; }
+previous_tag() { cat "$STATE/previous" 2>/dev/null || true; }
+
+dc() {
+  local tag=${FORESIGHT_TAG:-$(current_tag)}
+  [[ -n $tag ]] || die "noch kein Deployment vorhanden (foresight deploy)"
+  FORESIGHT_TAG=$tag docker compose --project-directory "$REPO" --env-file "$ENV_FILE" \
+    -f "$REPO/docker-compose.yml" -f "$BASE/compose.prod.yml" "$@"
+}
+
+wait_healthy() {
+  local i
+  for i in $(seq 1 40); do
+    if curl -fsS --max-time 5 "$LOCAL_HEALTH" 2>/dev/null | grep -q '"ok"'; then
+      return 0
+    fi
+    sleep 3
+  done
+  return 1
+}
+
+check_public() {
+  curl -fsS --max-time 10 "$PUBLIC_URL/api/health" 2>/dev/null | grep -q '"ok"'
+}
+
+backup() {
+  mkdir -p "$BACKUPS"
+  if ! dc ps --status running db 2>/dev/null | grep -q db; then
+    log "Datenbank läuft nicht – kein Backup erstellt"
+    return 0
+  fi
+  local file="$BACKUPS/foresight-$(date +%Y%m%d-%H%M%S)-$(current_tag).sql.gz"
+  dc exec -T db pg_dump -U baufirma -d baufirma --clean --if-exists | gzip > "$file"
+  chmod 600 "$file"
+  log "Backup: $file ($(du -h "$file" | cut -f1))"
+  # die letzten 30 Backups behalten
+  ls -1t "$BACKUPS"/*.sql.gz 2>/dev/null | tail -n +31 | xargs -r rm -f
+}
+
+prune_images() {
+  local keep
+  keep=$( { current_tag; previous_tag; } | sort -u)
+  for repo in foresight-app foresight-migrate; do
+    docker image ls "$repo" --format '{{.Tag}} {{.CreatedAt}}' | sort -k2 -r | awk '{print $1}' \
+      | tail -n +$((KEEP_IMAGES + 1)) | while read -r t; do
+        grep -qx "$t" <<<"$keep" || docker image rm "$repo:$t" >/dev/null 2>&1 || true
+      done
+  done
+}
+
+deploy() {
+  local ref=${1:-origin/main}
+  exec 9>"$STATE/deploy.lock"
+  flock -n 9 || die "es läuft bereits ein Deployment"
+
+  git -C "$REPO" diff --quiet && git -C "$REPO" diff --cached --quiet \
+    || die "lokale Änderungen im Repository $REPO – bitte prüfen"
+  git -C "$REPO" fetch --prune origin
+  local sha old
+  sha=$(git -C "$REPO" rev-parse --short=12 "$ref^{commit}")
+  old=$(current_tag)
+  log "bisher deployt: ${old:-keins} → neu: $sha ($(git -C "$REPO" log -1 --format='%s' "$sha"))"
+  [[ $sha != "$old" ]] || { log "bereits deployt, nichts zu tun"; return 0; }
+  if [[ -n $(env_value GEMINI_API_KEY) ]] && ! has_cost_protection "$sha" && [[ ${FORESIGHT_ALLOW_UNLIMITED:-} != 1 ]]; then
+    die "$sha enthält keinen Kostenschutz (limitedProcedure), aber ein Gemini-Key ist gesetzt – Abbruch. (Bewusst übergehen: FORESIGHT_ALLOW_UNLIMITED=1)"
+  fi
+
+  [[ -n $old ]] && backup
+
+  git -C "$REPO" checkout -q --detach "$sha"
+  log "baue Images foresight-app:$sha und foresight-migrate:$sha"
+  if ! FORESIGHT_TAG=$sha dc build --pull; then
+    [[ -n $old ]] && git -C "$REPO" checkout -q --detach "$old"
+    die "Build fehlgeschlagen – laufende Version $old unverändert"
+  fi
+
+  log "starte (Migrationen laufen im Container migrate vor der App)"
+  if FORESIGHT_TAG=$sha dc up -d --wait --wait-timeout 180 --no-build && wait_healthy; then
+    [[ -n $old ]] && echo "$old" > "$STATE/previous"
+    echo "$sha" > "$STATE/current"
+    echo "$(date -Is) deploy $sha (vorher ${old:-keins})" >> "$STATE/history.log"
+    if check_public; then log "öffentlicher Health-Check OK: $PUBLIC_URL"; else log "WARNUNG: öffentlicher Health-Check fehlgeschlagen"; fi
+    prune_images
+    log "Deployment $sha erfolgreich"
+    return 0
+  fi
+
+  log "Health-Check fehlgeschlagen – Logs:"
+  FORESIGHT_TAG=$sha dc logs --tail 40 app migrate || true
+  [[ -n $old ]] || die "erstes Deployment fehlgeschlagen"
+  if git -C "$REPO" diff --quiet "$old" "$sha" -- drizzle; then
+    log "automatischer Rollback auf $old (keine Migrationsänderung)"
+    git -C "$REPO" checkout -q --detach "$old"
+    FORESIGHT_TAG=$old dc up -d --wait --wait-timeout 180 --no-build && wait_healthy \
+      && log "Rollback auf $old erfolgreich" || log "Rollback ebenfalls fehlgeschlagen!"
+    echo "$(date -Is) deploy $sha FEHLGESCHLAGEN, zurück auf $old" >> "$STATE/history.log"
+  else
+    log "Migrationen haben sich geändert – kein automatischer Rollback."
+    log "Prüfen, dann: foresight rollback  und ggf. foresight restore <letztes Backup>"
+  fi
+  exit 1
+}
+
+rollback() {
+  local old cur
+  cur=$(current_tag); old=$(previous_tag)
+  [[ -n $old ]] || die "kein vorheriger Stand bekannt"
+  docker image inspect "foresight-app:$old" >/dev/null 2>&1 || die "Image foresight-app:$old nicht mehr vorhanden – foresight deploy $old"
+  if ! git -C "$REPO" diff --quiet "$old" "$cur" -- drizzle; then
+    log "ACHTUNG: zwischen $old und $cur haben sich Migrationen geändert."
+    log "Die Datenbank ist evtl. nicht abwärtskompatibel. Ggf. danach: foresight restore <Backup vor $cur>"
+    read -r -p "Trotzdem zurückrollen? [ja/NEIN] " answer
+    [[ $answer == ja ]] || die "abgebrochen"
+  fi
+  backup
+  git -C "$REPO" checkout -q --detach "$old"
+  FORESIGHT_TAG=$old dc up -d --wait --wait-timeout 180 --no-build
+  wait_healthy || die "Rollback-Version ist nicht gesund"
+  echo "$old" > "$STATE/current"; echo "$cur" > "$STATE/previous"
+  echo "$(date -Is) rollback $cur → $old" >> "$STATE/history.log"
+  log "Rollback auf $old erfolgreich"
+}
+
+restore() {
+  local file=${1:-}
+  [[ -f $file ]] || die "Backup-Datei angeben: foresight restore $BACKUPS/<datei>.sql.gz"
+  read -r -p "Datenbank mit $file ÜBERSCHREIBEN? [ja/NEIN] " answer
+  [[ $answer == ja ]] || die "abgebrochen"
+  backup
+  dc stop app
+  gunzip -c "$file" | dc exec -T db psql -q -v ON_ERROR_STOP=1 -U baufirma -d baufirma
+  dc up -d --wait --no-build
+  wait_healthy && log "Wiederherstellung abgeschlossen"
+}
+
+has_cost_protection() { # $1 = Commit
+  git -C "$REPO" show "$1:src/shared/api/trpc.ts" 2>/dev/null | grep -q limitedProcedure
+}
+
+env_value() { grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2-; }
+
+# Ersetzt/ergänzt KEY=VALUE in der env-Datei, ohne den Wert in Argumente externer Prozesse zu legen.
+write_env_value() { # $1 = Name, $2 = Wert
+  local tmp line done=0
+  tmp=$(mktemp "$ENV_FILE.XXXXXX")
+  while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line == "$1="* ]]; then printf '%s=%s\n' "$1" "$2"; done=1; else printf '%s\n' "$line"; fi
+  done < "$ENV_FILE" > "$tmp"
+  [[ $done == 1 ]] || printf '%s=%s\n' "$1" "$2" >> "$tmp"
+  chmod 600 "$tmp"
+  mv -f "$tmp" "$ENV_FILE"
+}
+
+# Minimaler authentifizierter Aufruf (Modell-Metadaten, kostenlos). Key nur per stdin an curl (nicht in ps/URL).
+gemini_check() { # $1 = Key, $2 = Pfad; gibt HTTP-Code aus, Antwort in $GEMINI_BODY
+  printf 'header = "x-goog-api-key: %s"\n' "$1" | curl -sS -K - --max-time 20 -o "$GEMINI_BODY" -w '%{http_code}' \
+    "https://generativelanguage.googleapis.com/v1beta/$2" 2>/dev/null || echo 000
+}
+
+set_gemini_key() {
+  local key model code
+  local cur; cur=$(current_tag)
+  has_cost_protection "$cur" || die "Der deployte Stand $cur hat keinen Kostenschutz (Rate-Limits) – Key wird nicht gesetzt"
+  [[ -n $(env_value GEMINI_MAX_CALLS_PER_HOUR) ]] || die "GEMINI_MAX_CALLS_PER_HOUR fehlt in $ENV_FILE"
+
+  read -r -s -p "Gemini-API-Key (Eingabe unsichtbar): " key; echo
+  # Bereinigen: Leerzeichen/Tabs/Zeilenumbrüche (auch \r), umschließende Anführungszeichen, versehentliches "GEMINI_API_KEY="
+  key=${key//[[:space:]]/}
+  key=${key#GEMINI_API_KEY=}
+  key=${key#\"}; key=${key%\"}; key=${key#\'}; key=${key%\'}
+  if [[ -z $key ]]; then die "leere Eingabe – nichts geändert"; fi
+  # Kein festes Präfix/keine feste Länge; nur Zeichen ausschließen, die die env-Datei brechen würden
+  if (( ${#key} < 10 || ${#key} > 512 )) || [[ ! $key =~ ^[[:graph:]]+$ || $key == *[\"\'\\\$\`]* ]]; then
+    die "Eingabe ungültig (Länge ${#key} Zeichen bzw. unzulässige Zeichen) – nichts geändert"
+  fi
+
+  GEMINI_BODY=$(mktemp); trap 'rm -f "$GEMINI_BODY"' EXIT
+  model=$(env_value GEMINI_MODEL); model=${model:-gemini-3.5-flash-lite}
+  log "prüfe Key bei der Gemini-API (Länge ${#key} Zeichen)"
+  code=$(gemini_check "$key" "models?pageSize=1")
+  if [[ $code != 200 ]]; then
+    log "Gemini-API lehnt den Key ab (HTTP $code): $(grep -o '"message": *"[^"]*"' "$GEMINI_BODY" | head -1 | cut -d'"' -f4)"
+    die "Key nicht gespeichert – bisherige Konfiguration unverändert"
+  fi
+  code=$(gemini_check "$key" "models/$model")
+  [[ $code == 200 ]] || die "Key gültig, aber Modell '$model' nicht verfügbar (HTTP $code) – nichts geändert. GEMINI_MODEL in $ENV_FILE prüfen."
+  log "Key gültig, Modell $model verfügbar"
+
+  cp -p "$ENV_FILE" "$ENV_FILE.bak"
+  write_env_value GEMINI_API_KEY "$key"
+  unset key
+  if dc up -d --wait --no-build app && wait_healthy; then
+    log "Gemini-Key hinterlegt, App neu gestartet (Key wird nicht ausgegeben)"
+  else
+    log "App nach Key-Änderung nicht gesund – stelle bisherige Konfiguration wieder her"
+    cp -p "$ENV_FILE.bak" "$ENV_FILE"
+    dc up -d --wait --no-build app; wait_healthy || true
+    die "Key-Änderung zurückgenommen"
+  fi
+}
+
+set_team_password() {
+  local pw pw2 hash
+  read -r -s -p "Neues Team-Passwort (mind. 12 Zeichen, Eingabe unsichtbar): " pw; echo
+  read -r -s -p "Wiederholen: " pw2; echo
+  [[ $pw == "$pw2" ]] || die "Eingaben stimmen nicht überein – nichts geändert"
+  (( ${#pw} >= 12 )) || die "zu kurz (mind. 12 Zeichen) – nichts geändert"
+  # scrypt-Hash scrypt$N$r$p$salt$hash; das Passwort geht nur über stdin an node
+  hash=$(printf '%s' "$pw" | node -e '
+    const c=require("node:crypto");let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+    const N=16384,r=8,p=1,salt=c.randomBytes(16);const h=c.scryptSync(s,salt,32,{N,r,p});
+    process.stdout.write(`scrypt$${N}$${r}$${p}$${salt.toString("base64")}$${h.toString("base64")}`);});')
+  unset pw pw2
+  [[ $hash == scrypt\$* ]] || die "Hash konnte nicht erzeugt werden"
+  cp -p "$ENV_FILE" "$ENV_FILE.bak"
+  # in einfachen Anführungszeichen: Compose ersetzt dann keine $-Ausdrücke im Hash
+  write_env_value TEAM_PASSWORD_HASH "'$hash'"
+  # neues Cookie-Secret meldet alle bisherigen Team-Geräte ab
+  write_env_value TEAM_COOKIE_SECRET "$(openssl rand -hex 32)"
+  dc up -d --wait --no-build app && wait_healthy
+  log "Team-Passwort gesetzt (bisherige Team-Anmeldungen sind abgemeldet)"
+}
+
+status() {
+  log "deployt: $(current_tag) | vorher: $(previous_tag)"
+  dc ps
+  printf 'lokal:      '; curl -sS --max-time 5 "$LOCAL_HEALTH" || true; echo
+  printf 'öffentlich: '; curl -sS --max-time 10 "$PUBLIC_URL/api/health" || true; echo
+  docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}' \
+    $(dc ps -q 2>/dev/null) 2>/dev/null || true
+}
+
+mkdir -p "$STATE"
+case ${1:-status} in
+  status)   status ;;
+  start)    dc up -d --wait --no-build ;;
+  stop)     dc stop ;;
+  restart)  dc restart app ;;
+  logs)     shift; dc logs -f --tail 200 "$@" ;;
+  backup)   backup ;;
+  deploy)   shift; deploy "$@" ;;
+  rollback) rollback ;;
+  restore)  shift; restore "$@" ;;
+  set-gemini-key) set_gemini_key ;;
+  set-team-password) set_team_password ;;
+  compose)  shift; dc "$@" ;;
+  *) sed -n '2,14p' "$0"; exit 1 ;;
+esac

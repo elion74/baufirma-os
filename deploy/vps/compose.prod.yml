@@ -1,0 +1,35 @@
+# Foresight – Produktions-Override (liegt bewusst außerhalb des Repos).
+# Liegt auf dem Server unter $FORESIGHT_BASE/compose.prod.yml; verwendet von deploy/vps/foresight zusammen mit app/docker-compose.yml.
+# - Datenbank ohne Host-Port (nur im internen Compose-Netz erreichbar)
+# - App nur auf 127.0.0.1:3000 (Caddy davor), Healthcheck, Ressourcenlimits, Log-Rotation
+services:
+  db:
+    ports: !reset []
+    mem_limit: 512m
+    cpus: 1.0
+    shm_size: 128m
+    logging: &logging
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  app:
+    image: foresight-app:${FORESIGHT_TAG:?FORESIGHT_TAG fehlt}
+    environment:
+      # Team-Zugang für /present und /pitch (fail closed, wenn leer) – gesetzt mit: foresight set-team-password
+      TEAM_PASSWORD_HASH: ${TEAM_PASSWORD_HASH:-}
+      TEAM_COOKIE_SECRET: ${TEAM_COOKIE_SECRET:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?PUBLIC_BASE_URL fehlt}
+    mem_limit: 768m
+    cpus: 2.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    logging: *logging
+
+  migrate:
+    image: foresight-migrate:${FORESIGHT_TAG:?FORESIGHT_TAG fehlt}
+    mem_limit: 384m
+    logging: *logging
